@@ -16,9 +16,12 @@ const ICONS = [MessageCircle, Clock, Mail];
 export function ChatStart({
   copy,
   consentText,
+  standard = false,
 }: {
   copy: { title: string; body: string; facts: string[] };
   consentText: string;
+  /** The standard assessment is offered too (admin setting): show a link to it. */
+  standard?: boolean;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -177,12 +180,14 @@ export function ChatStart({
           <p className="max-w-md text-center text-xs leading-relaxed text-muted">
             {consentText}
           </p>
-          <Link
-            href="/"
-            className="text-sm text-teal-deep underline-offset-4 hover:underline"
-          >
-            Prefer the standard assessment?
-          </Link>
+          {standard && (
+            <Link
+              href="/"
+              className="text-sm text-teal-deep underline-offset-4 hover:underline"
+            >
+              Prefer the standard assessment?
+            </Link>
+          )}
         </div>
       </form>
     </m.div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Info, Leaf, Mail, Phone, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Download, Info, Leaf, Mail, Phone, ShieldCheck, Sparkles } from "lucide-react";
 import type { AssessmentResult, ResultArea, SafetyNote } from "@/engine";
 import { Reveal } from "@/components/motion/Reveal";
 import { MatchBar, Stagger, StaggerItem, WordReveal } from "@/components/result/Motion";
@@ -33,13 +33,15 @@ async function loadResult(token: string) {
 }
 
 /**
- * The report — a wide, personal dashboard. A sticky sidebar (desktop) or
- * chapter bar (phones) follows four chapters: Summary → Focus areas →
- * Nutrition → Safety & next steps. The aim is to inform: the product is
- * described once, calmly, at the end — never pushed along the way.
+ * The report opens on a short summary (score, findings, focus areas, safety);
+ * "View detailed report" (?view=detailed) opens the full dashboard: a sticky
+ * sidebar (desktop) or chapter bar (phones) follows four chapters: Summary →
+ * Focus areas → Nutrition → Safety & next steps. The aim is to inform: the
+ * product is described once, calmly, at the end — never pushed along the way.
  */
-export default async function ResultPage({ params }: { params: Promise<{ token: string }> }) {
+export default async function ResultPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ view?: string }> }) {
   const { token } = await params;
+  const detailed = (await searchParams).view === "detailed";
   const doc = await loadResult(token);
   if (!doc) notFound();
 
@@ -62,6 +64,166 @@ export default async function ResultPage({ params }: { params: Promise<{ token: 
     { id: "next", label: "Safety & next steps" },
   ];
   const pdfHref = `/result/${token}/pdf`;
+  const detailHref = `/result/${token}?view=detailed`;
+  const emailNote =
+    doc.email_status === "sent"
+      ? `A copy of this report has been sent to ${maskEmail(doc.email)}.`
+      : "We couldn’t email you a copy this time — bookmark this page or download the PDF to keep your report.";
+
+  if (!detailed) {
+    return (
+      <>
+        <SmoothScroll />
+        <SiteHeader>
+          <Link href="/" className="text-sm font-medium text-teal-deep underline-offset-4 hover:underline">
+            Retake
+          </Link>
+        </SiteHeader>
+
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-4 sm:px-6 sm:pt-8">
+          <Reveal>
+            <p className="text-xs font-medium uppercase tracking-[0.22em] text-teal-deep">Your FUYL wellness report · summary · {created}</p>
+          </Reveal>
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+            <WordReveal
+              text={name ? `Made for ${name}` : "Made for you"}
+              accent={name ?? "you"}
+              className="text-balance font-display text-4xl leading-[1.05] text-forest sm:text-6xl"
+            />
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto print:hidden">
+              <a href={pdfHref} download className="glass inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium text-forest hover:bg-white/80 sm:flex-none sm:px-5">
+                <Download className="h-4 w-4 text-teal-deep" aria-hidden /> Download PDF
+              </a>
+              <Link href={detailHref} className="inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-forest px-4 text-sm font-medium text-white hover:bg-forest-soft sm:flex-none sm:px-5">
+                View detailed report <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
+          </div>
+          <h2 id="summary-heading" className="sr-only">
+            Summary
+          </h2>
+
+          {checks.length > 0 && (
+            <Reveal className="mt-6">
+              <a href="#safety" className="flex items-start gap-3 rounded-2xl border border-ember/30 bg-[#fff6ee]/90 p-4 text-sm text-forest hover:bg-[#fff1e4]">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-ember-deep" aria-hidden />
+                <span>
+                  <strong className="font-medium">Before you start anything new:</strong> {checks.length === 1 ? "one thing" : `${checks.length} things`} to check with your doctor.{" "}
+                  <span className="text-teal-deep underline underline-offset-4">See the safety notes</span>
+                </span>
+              </a>
+            </Reveal>
+          )}
+
+          <div className="mt-6 space-y-6">
+            {result.wellness && (
+              <Reveal>
+                <WellnessScore wellness={result.wellness} />
+              </Reveal>
+            )}
+            {result.findings && (
+              <Reveal>
+                <FindingsCard findings={result.findings} stats={result.showProduct ? stats : undefined} />
+              </Reveal>
+            )}
+
+            {result.areas.length > 0 && (
+              <section aria-labelledby="top-areas-heading">
+                <h2 id="top-areas-heading" className="font-display text-2xl text-forest sm:text-3xl">
+                  Your focus areas
+                </h2>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {result.areas.map((a) => (
+                    <Reveal key={a.key}>
+                      <article className="glass h-full rounded-[var(--radius-glass)] p-5 sm:p-6">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <h3 className="font-display text-xl text-forest">{a.name}</h3>
+                          <span className="rounded-full bg-sage px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.1em] text-forest">{LEVEL_LABEL[a.level]}</span>
+                        </div>
+                        <div className="mt-3">
+                          <MatchBar value={a.match} label={`${a.name} match`} />
+                        </div>
+                        <p className="mt-3 text-sm leading-relaxed text-muted">{a.isPriority ? "You chose this as a top priority" : (a.reasons[0] ?? a.copy)}</p>
+                      </article>
+                    </Reveal>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* The way into the full report. */}
+            <Reveal>
+              <div className="glass-strong flex flex-col gap-5 rounded-[var(--radius-glass)] p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <h2 className="font-display text-2xl text-forest">Want the full picture?</h2>
+                  <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-sm text-muted sm:grid-cols-2">
+                    {[
+                      "Why each focus area matters for you, and simple habits that help",
+                      "Every vitamin and mineral: your meals, one serve and safe limits",
+                      "What’s in one serve, blend by blend",
+                      "All your answers in one place",
+                    ].map((t) => (
+                      <li key={t} className="flex gap-2">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-deep" aria-hidden /> {t}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <Link href={detailHref} className="inline-flex h-14 shrink-0 items-center justify-center gap-2 rounded-full bg-forest px-8 text-[15px] font-medium text-white shadow-[0_12px_30px_-12px_rgba(18,41,31,0.6)] hover:bg-forest-soft">
+                  View detailed report <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              </div>
+            </Reveal>
+
+            {/* Safety stays in the summary, always. */}
+            <section id="safety" aria-labelledby="safety-heading" className="scroll-mt-24">
+              <h2 id="safety-heading" className="sr-only">
+                Safety and next steps
+              </h2>
+              <div className="grid items-start gap-6 xl:grid-cols-2">
+                <Reveal>
+                  {result.safety.notes.length > 0 ? (
+                    <SafetyCard level={result.safety.level} notes={result.safety.notes} />
+                  ) : (
+                    <div className="glass flex items-start gap-3 rounded-[var(--radius-glass)] p-6 sm:p-8">
+                      <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-teal-deep" aria-hidden />
+                      <div>
+                        <h3 className="font-display text-xl text-forest">No safety concerns</h3>
+                        <p className="mt-1 text-sm leading-relaxed text-muted">
+                          Nothing in your answers suggests you should avoid any ingredient. If your health or medicines change, take the assessment again.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </Reveal>
+                <Reveal className="h-full" delay={0.05}>
+                  {result.showProduct ? (
+                    <ProductCard product={product} result={result} token={token} />
+                  ) : (
+                    <div className="glass-strong h-full rounded-[var(--radius-glass)] p-6 sm:p-8">
+                      <h3 className="font-display text-2xl text-forest">Please speak to your doctor first</h3>
+                      <p className="mt-3 text-[15px] leading-relaxed text-muted">
+                        Based on your answers we can&rsquo;t recommend COMPLETE+ right now. Your doctor can advise on the right nutrition for you.
+                      </p>
+                    </div>
+                  )}
+                </Reveal>
+              </div>
+            </section>
+
+            <Reveal>
+              <SupportCard />
+            </Reveal>
+          </div>
+
+          <Reveal className="mt-10 text-center">
+            <p className="text-sm text-muted">{emailNote}</p>
+            <p className="mx-auto mt-6 max-w-2xl text-xs leading-relaxed text-muted">{DISCLAIMER}</p>
+          </Reveal>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
@@ -87,6 +249,9 @@ export default async function ResultPage({ params }: { params: Promise<{ token: 
           <div className="min-w-0 space-y-20">
             {/* ── ① Summary ── */}
             <section id="summary" aria-labelledby="summary-heading" className="scroll-mt-24">
+              <Link href={`/result/${token}`} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-teal-deep underline-offset-4 hover:underline print:hidden">
+                <ArrowLeft className="h-4 w-4" aria-hidden /> Back to summary
+              </Link>
               <Reveal>
                 <p className="text-xs font-medium uppercase tracking-[0.22em] text-teal-deep">Your FUYL wellness report · {created}</p>
               </Reveal>
@@ -238,11 +403,7 @@ export default async function ResultPage({ params }: { params: Promise<{ token: 
               </Reveal>
 
               <Reveal className="mt-10 text-center">
-                <p className="text-sm text-muted">
-                  {doc.email_status === "sent"
-                    ? `A copy of this report has been sent to ${maskEmail(doc.email)}.`
-                    : "We couldn’t email you a copy this time — bookmark this page or download the PDF to keep your report."}
-                </p>
+                <p className="text-sm text-muted">{emailNote}</p>
                 <p className="mx-auto mt-6 max-w-2xl text-xs leading-relaxed text-muted">{DISCLAIMER}</p>
               </Reveal>
             </section>

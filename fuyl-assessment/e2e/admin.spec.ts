@@ -216,6 +216,41 @@ test.describe("admin", () => {
     await expect(page.getByText("assisted.settings", { exact: true }).first()).toBeVisible();
   });
 
+  test("the standard assessment can be switched off, leaving only the assisted one", async ({ page, browser }) => {
+    await page.goto("/admin/assisted");
+    const standard = page.getByRole("checkbox", { name: /Show the standard assessment/ });
+    await expect(standard).toBeChecked();
+    await standard.uncheck();
+    await page.getByRole("button", { name: "Save settings" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+
+    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const visitor = await ctx.newPage();
+    await visitor.goto("/");
+    await expect(visitor.getByRole("button", { name: "Assisted assessment" })).toBeVisible();
+    await expect(visitor.getByRole("button", { name: "Start the assessment" })).toHaveCount(0);
+    // The server refuses standard starts too, not just the hidden button.
+    const res = await visitor.evaluate(async () => {
+      const r = await fetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ consent: true }) });
+      return { status: r.status, code: ((await r.json()) as { code?: string }).code };
+    });
+    expect(res).toEqual({ status: 403, code: "STANDARD_OFF" });
+    await visitor.goto("/chat");
+    await expect(visitor.getByRole("link", { name: "Prefer the standard assessment?" })).toHaveCount(0);
+    await ctx.close();
+
+    // Both can't be off at once.
+    await page.getByRole("checkbox", { name: /Show “Assisted assessment”/ }).uncheck();
+    await page.getByRole("button", { name: "Save settings" }).click();
+    await expect(page.getByText("Keep at least one assessment on the welcome screen.")).toBeVisible();
+
+    // Restore.
+    await page.getByRole("checkbox", { name: /Show “Assisted assessment”/ }).check();
+    await standard.check();
+    await page.getByRole("button", { name: "Save settings" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+  });
+
   test("drop-off: shows where people leave, question by question", async ({ page }) => {
     await page.goto("/admin/funnel");
     await expect(page.getByRole("heading", { name: "Drop-off", exact: true })).toBeVisible();

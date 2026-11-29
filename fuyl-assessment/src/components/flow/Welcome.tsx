@@ -16,13 +16,16 @@ export function Welcome({
   disclaimer,
   trust = [],
   assisted = false,
+  standard = true,
 }: {
   copy: { eyebrow: string; title: string; body: string; facts: string[] };
   consentText: string;
   disclaimer: string;
   trust?: string[];
-  /** Offer the Assisted (chat) assessment next to the standard one. */
+  /** Offer the Assisted (chat) assessment. */
   assisted?: boolean;
+  /** Offer the standard (tap-only) assessment. */
+  standard?: boolean;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -158,20 +161,29 @@ export function Welcome({
           transition={{ delay: 0.6, duration: 0.6 }}
           className="rounded-3xl bg-white/55 p-5 shadow-[inset_0_0_0_1px_rgba(18,41,31,0.06)] sm:p-6"
         >
-          <p className="text-sm font-medium text-forest">{assisted ? "Choose how you'd like to answer" : "Ready when you are"}</p>
+          <p className="text-sm font-medium text-forest">{assisted && standard ? "Choose how you'd like to answer" : "Ready when you are"}</p>
           <div className="mt-4 flex flex-col gap-3">
-            <div>
-              <Button size="lg" onClick={() => start("standard")} loading={loading === "standard"} disabled={loading !== null} className="w-full">
-                Start the assessment
-              </Button>
-              {assisted && <p className="mt-1.5 text-center text-xs text-muted">Tap an answer for each question</p>}
-            </div>
+            {standard && (
+              <div>
+                <Button size="lg" onClick={() => start("standard")} loading={loading === "standard"} disabled={loading !== null} className="w-full">
+                  Start the assessment
+                </Button>
+                {assisted && <p className="mt-1.5 text-center text-xs text-muted">Tap an answer for each question</p>}
+              </div>
+            )}
             {assisted && (
               <div>
-                <Button size="lg" variant="glass" onClick={() => router.push("/chat")} disabled={loading !== null} className="w-full">
-                  <Sparkles className="h-4 w-4 text-teal-deep" aria-hidden /> Assisted assessment
+                <Button
+                  size="lg"
+                  // The only option → the main (dark) button; next to the standard one → the secondary style.
+                  variant={standard ? "glass" : undefined}
+                  onClick={() => router.push("/chat")}
+                  disabled={loading !== null}
+                  className="w-full"
+                >
+                  <Sparkles className={standard ? "h-4 w-4 text-teal-deep" : "h-4 w-4"} aria-hidden /> Assisted assessment
                 </Button>
-                <p className="mt-1.5 text-center text-xs text-muted">Answer in your own words — our AI assistant understands you</p>
+                <p className="mt-1.5 text-center text-xs text-muted">Answer by tapping or in your own words — our AI assistant understands you</p>
               </div>
             )}
           </div>

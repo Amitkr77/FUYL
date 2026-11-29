@@ -6,6 +6,7 @@ import { clientIp, rateLimitShared } from "@/lib/rateLimit";
 import { verifyHuman } from "@/lib/humanCheck";
 import { createSession, loadSession, sessionAnswers } from "@/lib/session";
 import { CONSENT_VERSION } from "@/kb/copy";
+import { getAssistedSettings } from "@/lib/assisted";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,8 @@ export async function POST(req: Request) {
   if (!human.ok) return fail(human.error, 403, { code: "HUMAN_CHECK" });
   try {
     if (!(await isAssessmentLive())) return fail("The assessment isn't open yet. Please check back soon.", 503, { code: "NOT_LIVE" });
+    // The standard assessment can be switched off in the admin (only the assisted one is offered then).
+    if (!(await getAssistedSettings()).standardEnabled) return fail("Please use the assisted assessment.", 403, { code: "STANDARD_OFF" });
     const kb = await getKnowledgeBase();
     await createSession({ consentVersion: CONSENT_VERSION, kbVersion: kb.version, utm: body.data.utm });
     const state: FlowState = { view: frontierView(kb, {}, []), path: [] };

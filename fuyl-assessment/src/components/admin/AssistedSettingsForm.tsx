@@ -62,6 +62,21 @@ export function AssistedSettingsForm({ initial, canEdit, hasKey }: { initial: As
             <span className="block text-xs text-muted">Turning this off hides the option; assessments already in progress can still finish.</span>
           </span>
         </label>
+        <label className="flex items-center gap-3 text-sm text-forest">
+          <input
+            type="checkbox"
+            checked={s.standardEnabled}
+            onChange={(e) => setS({ ...s, standardEnabled: e.target.checked })}
+            className="h-4 w-4 accent-forest"
+          />
+          <span>
+            <span className="font-medium">Show the standard assessment (“Start the assessment”) on the welcome screen</span>
+            <span className="block text-xs text-muted">
+              The tap-only version. Turning this off leaves only the assisted assessment; anyone already partway through can still finish.
+            </span>
+          </span>
+        </label>
+        {issues.standardEnabled && <p className="text-xs text-[#a3301e]">{issues.standardEnabled}</p>}
 
         <Group label="AI provider">
           <Choice

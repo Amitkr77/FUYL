@@ -17,14 +17,15 @@ export default async function AssistedStartPage() {
     if (session.status === "submitted" && session.resultToken) redirect(`/result/${session.resultToken}`);
     if (session.status !== "submitted") redirect(session.status === "complete" ? "/summary" : "/q");
   }
-  if (!(await getAssistedSettings()).enabled) redirect("/");
+  const settings = await getAssistedSettings();
+  if (!settings.enabled) redirect("/");
 
   return (
     <>
       <SiteHeader />
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-6 sm:py-8">
         <Suspense>
-          <ChatStart copy={ASSISTED} consentText={CONSENT_TEXT} />
+          <ChatStart copy={ASSISTED} consentText={CONSENT_TEXT} standard={settings.standardEnabled} />
         </Suspense>
       </main>
     </>

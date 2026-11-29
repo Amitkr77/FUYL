@@ -107,6 +107,12 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   for (const area of ["Energy", "Sleep", "Gut Health", "Stress", "Immunity"]) {
     await expect(page.getByRole("heading", { name: area, exact: true }).first()).toBeVisible();
   }
+  // The report opens on the summary; the charts are in the detailed view.
+  await expect(page.getByText("Want the full picture?")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How one serve compares with your daily needs" })).toHaveCount(0);
+  await page.getByRole("link", { name: "View detailed report" }).first().click();
+  await page.waitForURL(/view=detailed/);
+  await expect(page.getByRole("link", { name: "Back to summary" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How one serve compares with your daily needs" })).toBeVisible();
   // Simple first (India only); the global comparison is opt-in, then starts on the person's own sex.
   await expect(page.getByRole("radio", { name: "Women" })).toHaveCount(0);
@@ -132,7 +138,7 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await expect(page.getByRole("heading", { name: "Your COMPLETE+, blend by blend" })).toBeVisible();
   // Chapters in the sidebar, a real PDF, and icon-only contact buttons.
   await expect(page.getByRole("navigation", { name: "Chapters" }).first()).toBeVisible();
-  const pdf = await page.request.get(page.url() + "/pdf");
+  const pdf = await page.request.get(new URL(page.url()).pathname + "/pdf");
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   expect(pdf.headers()["content-disposition"]).toMatch(/FUYL-report-Riya\.pdf/);

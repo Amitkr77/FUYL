@@ -69,6 +69,8 @@ async function seedAdmins(uri: string) {
       updatedAt: new Date(),
     });
   }
+  // The suite exercises both assessments, so the standard one is switched on here (it's off by default).
+  await mongoose.connection.collection("app_settings").insertOne({ _id: "assisted" as never, value: { standardEnabled: true }, createdAt: new Date(), updatedAt: new Date() });
   await mongoose.disconnect();
 }
 
