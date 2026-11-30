@@ -16,12 +16,18 @@ import type { FoodSource } from "@/engine";
 const grid = (row: string) => ({ question: "diet_week", row });
 
 export const FOODS: FoodSource[] = [
-  // Everyday cereals everyone eats (rice / roti), ~3 servings a day.
+  // Staples, from the person's own answers (rice-based and wheat-based diets differ a lot in iron and magnesium).
   {
-    key: "cereals",
-    name: "Everyday rice or roti",
-    from: { always: 3 },
-    nutrients: { iron: 1.0, zinc: 0.6, magnesium: 25, "vitamin-b1": 0.1, "vitamin-b2": 0.03, folate: 8 },
+    key: "rice",
+    name: "Rice (1 katori cooked, ~50 g raw milled rice)",
+    from: grid("rice"),
+    nutrients: { iron: 0.3, zinc: 0.6, magnesium: 10, "vitamin-b1": 0.03, "vitamin-b2": 0.03, folate: 4 },
+  },
+  {
+    key: "wheat",
+    name: "Roti or chapati (2 rotis, ~50 g whole-wheat atta)",
+    from: grid("wheat"),
+    nutrients: { iron: 2.0, zinc: 1.4, magnesium: 62, "vitamin-b1": 0.21, "vitamin-b2": 0.07, folate: 15 },
   },
   {
     key: "dairy",

@@ -201,6 +201,14 @@ test.describe("admin", () => {
       await b.user.locator("main select").selectOption({ label: place });
       await b.user.getByRole("button", { name: "Continue" }).click();
     }
+    for (const [q, v] of [
+      ["How tall are you?", "172"],
+      ["And your weight?", "70"],
+    ]) {
+      await expect(b.user.getByRole("heading", { name: q })).toBeVisible();
+      await b.user.locator("main form input").first().fill(v);
+      await b.user.getByRole("button", { name: "Continue" }).click();
+    }
     await expect(b.user.getByText(/top priorities right now/)).toBeVisible();
     await b.user.getByLabel("Answer in your own words").fill("energy; vegetarian");
     await b.user.getByRole("button", { name: "Send answer" }).click();

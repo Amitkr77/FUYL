@@ -25,7 +25,7 @@ describe("frontierView", () => {
   });
 
   it("never leaks scoring internals to the browser", () => {
-    const { answers, path } = answerAll({ name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 }, country: { values: ["in"] }, state: { values: ["delhi"] }, pregnancy: { values: ["no"] } });
+    const { answers, path } = answerAll({ name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 }, country: { values: ["in"] }, state: { values: ["delhi"] }, pregnancy: { values: ["no"] }, height: { number: 160 }, weight: { number: 58 } });
     const v = frontierView(kb, answers, path);
     expect(v.kind).toBe("question");
     const json = JSON.stringify(v);
@@ -62,6 +62,8 @@ describe("applyAnswer", () => {
       age: { number: 30 },
       country: { values: ["in"] },
       state: { values: ["delhi"] },
+      height: { number: 175 },
+      weight: { number: 70 },
       priorities: { values: ["energy"] },
       diet: { values: ["nonveg"] },
     });
@@ -76,6 +78,8 @@ describe("applyAnswer", () => {
       age: { number: 30 },
       country: { values: ["in"] },
       state: { values: ["delhi"] },
+      height: { number: 175 },
+      weight: { number: 70 },
       priorities: { values: ["energy"] },
       diet: { values: ["veg"] },
       checkin: { values: ["none"] },
@@ -85,7 +89,7 @@ describe("applyAnswer", () => {
       caffeine: { values: ["0-1"] },
       alcohol: { values: ["never"] },
       work: { values: ["desk"] },
-      diet_week: { grid: { dairy: "d1", pulses: "d1", greens: "w3", veg: "d1", fruits: "d1", nuts: "w1", millets: "w1" } },
+      diet_week: { grid: { rice: "d1", wheat: "d1", dairy: "d1", pulses: "d1", greens: "w3", veg: "d1", fruits: "d1", nuts: "w1", millets: "w1" } },
     });
     // Switch to non-veg: the grid gains eggs and meat rows, so its old (incomplete) answer is dropped and it's asked again.
     const r = applyAnswer(kb, answers, path, "diet", { values: ["nonveg"] });

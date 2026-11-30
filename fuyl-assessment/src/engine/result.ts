@@ -1,5 +1,6 @@
 import { prune } from "./flow";
-import { buildBlends, buildFindings, buildNutrients, buildWellness } from "./findings";
+import { buildBody } from "./body";
+import { buildBlends, buildFindings, buildNutrients, buildWellness, primaryGuideline } from "./findings";
 import { evaluateSafety } from "./safety";
 import { bandFor, buildContext, maxScores } from "./scoring";
 import { buildSummary } from "./summary";
@@ -135,6 +136,7 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
   const showProduct = safety.level !== "stop";
   const nutrients = buildNutrients(kb, answers);
   const wellness = showProduct ? buildWellness(kb, answers) : undefined;
+  const body = buildBody(answers, primaryGuideline(answers));
   const shownKeys = new Set(areas.map((a) => a.key));
   const profile = all
     .sort((x, y) => x.area.order - y.area.order)
@@ -144,8 +146,9 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
     name,
     profile,
     blends: buildBlends(kb, supporting),
-    findings: buildFindings({ name, areas, safety, showProduct, ingredientCount: supporting.size, nutrients, wellness }),
+    findings: buildFindings({ name, areas, safety, showProduct, ingredientCount: supporting.size, nutrients, wellness, body }),
     wellness,
+    ...(body ? { body } : {}),
     nutrients,
     summary: buildSummary(kb, answers),
     areas,

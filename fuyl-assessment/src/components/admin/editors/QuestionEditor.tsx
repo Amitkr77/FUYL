@@ -8,6 +8,18 @@ import { ConditionBuilder } from "./ConditionBuilder";
 import { EditorShell, type Issues } from "./EditorShell";
 import { EffectsEditor, FlagsInput } from "./EffectsEditor";
 import type { EditorMeta } from "./meta";
+import { REGION_STATES } from "@/kb/locations";
+
+/** Plain-language description of a regional-wording condition. */
+function describeWhen(c: NonNullable<GridRow["variants"]>[number]["when"]): string {
+  if ("answer" in c && c.answer === "country" && "notIn" in c) return "Outside India";
+  if ("answer" in c && c.answer === "state" && "in" in c) {
+    const region = (Object.keys(REGION_STATES) as (keyof typeof REGION_STATES)[]).find((r) => REGION_STATES[r].length === c.in.length && REGION_STATES[r].every((x) => c.in.includes(x)));
+    const names: Record<string, string> = { north: "North & central India", west: "West India", south: "South India", east: "East India", northeast: "North-east India" };
+    return region ? names[region] : `${c.in.length} states`;
+  }
+  return "Custom condition";
+}
 
 const opt = (s: string) => (s.trim() === "" ? undefined : s);
 const num = (s: string) => (s.trim() === "" ? undefined : Number(s));
@@ -261,6 +273,25 @@ export function QuestionEditor({
                   <div className="mt-3">
                     <ConditionBuilder label="Show this row only when" value={r.showIf} onChange={(c) => setRow(i, { showIf: c })} meta={meta} excludeQuestion={q.key} />
                   </div>
+                  {r.variants && r.variants.length > 0 && (
+                    <details className="mt-3">
+                      <summary className="cursor-pointer text-xs font-medium text-forest">Regional wording ({r.variants.length})</summary>
+                      <p className="mt-1 text-xs text-muted">Shown instead of the label above when the condition matches (first match wins).</p>
+                      <div className="mt-2 space-y-2">
+                        {r.variants.map((v, k) => (
+                          <div key={k} className="grid gap-2 sm:grid-cols-[14rem_1fr] sm:items-center">
+                            <span className="text-xs text-muted">{describeWhen(v.when)}</span>
+                            <input
+                              value={v.label}
+                              aria-label={`Wording when ${describeWhen(v.when)}`}
+                              onChange={(e) => setRow(i, { variants: r.variants!.map((x, j) => (j === k ? { ...x, label: e.target.value } : x)) })}
+                              className={inputCls}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                   <details className="mt-3">
                     <summary className="cursor-pointer text-xs font-medium text-forest">Scores &amp; reasons per answer</summary>
                     <div className="mt-2 space-y-3">

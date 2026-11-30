@@ -51,7 +51,15 @@ export function visibleRows(q: Question, ctx: EvalContext): string[] {
 function renderQuestion(q: Question, name: string | undefined, ctx?: EvalContext): RenderedQuestion {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { bands: _bands, ...rest } = q;
-  const rows = q.rows && ctx ? q.rows.filter((r) => evaluate(r.showIf, ctx)) : q.rows;
+  const rows =
+    q.rows && ctx
+      ? q.rows
+          .filter((r) => evaluate(r.showIf, ctx))
+          .map((r) => {
+            const v = r.variants?.find((x) => evaluate(x.when, ctx));
+            return v ? { ...r, label: v.label, helper: v.helper ?? r.helper } : r;
+          })
+      : q.rows;
   return { ...rest, ...(rows ? { rows } : {}), prompt: render(q.prompt, name), why: q.why ? render(q.why, name) : undefined };
 }
 

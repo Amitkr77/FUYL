@@ -19,7 +19,7 @@ function walk(script: Record<string, string | number | string[]>): string[] {
     asked.push(q.key);
     const v = script[q.key];
     if (q.type === "text") answers[q.key] = { text: String(v ?? "Sam") };
-    else if (q.type === "number") answers[q.key] = { number: Number(v ?? 30) };
+    else if (q.type === "number") answers[q.key] = { number: Number(v ?? (q.key === "height" ? 165 : q.key === "weight" ? 62 : 30)) };
     else if (q.type === "grid") answers[q.key] = { grid: Object.fromEntries((q.rows ?? []).map((r) => [r.key, "d1"])) };
     else {
       const opts = (q.options ?? []).map((o) => o.value);
@@ -39,15 +39,15 @@ const people = {
 
 describe("question paths are personalised", () => {
   it("someone with no concerns finishes in about a dozen questions", () => {
-    // Now includes location, work, the "typical week" diet grid and supplements.
-    expect(people.healthy.length).toBeLessThanOrEqual(22);
-    expect(people.runner.length).toBeLessThanOrEqual(22);
+    // Now includes location, height & weight, work, the "typical week" diet grid and supplements.
+    expect(people.healthy.length).toBeLessThanOrEqual(24);
+    expect(people.runner.length).toBeLessThanOrEqual(24);
   });
 
   it("only a small core is asked to everyone", () => {
     const all = Object.values(people);
     const common = all[0].filter((k) => all.every((p) => p.includes(k)));
-    expect(common.length).toBeLessThanOrEqual(20);
+    expect(common.length).toBeLessThanOrEqual(22);
   });
 
   it("deep dives appear only for areas the person ticked or prioritised", () => {

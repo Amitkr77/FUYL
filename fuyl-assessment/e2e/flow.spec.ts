@@ -52,7 +52,8 @@ test("editing an answer from the summary opens the new branch and updates the su
   await page.getByRole("radio", { name: "Non-vegetarian", exact: true }).click();
   // The "typical week" grid gains egg and meat rows for this branch, so it's asked again.
   await expect(page.getByRole("heading", { name: "In a typical week, how often do you eat these?" })).toBeVisible();
-  await expect(page.getByRole("radiogroup", { name: "Chicken, mutton or fish", exact: true })).toBeVisible();
+  // (Row wording is regional, e.g. "Fish (maachh), chicken or mutton" in the east.)
+  await expect(page.getByRole("radiogroup", { name: /chicken/i })).toBeVisible();
   const continueBtn = page.getByRole("button", { name: "Continue" });
   await expect(continueBtn).toBeDisabled();
   for (const g of await page.getByRole("radiogroup").all()) {

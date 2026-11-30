@@ -38,7 +38,7 @@ const NEUTRAL = ["None of these — I feel good", "None of these", "All good", "
 
 function neutralAnswer(q: ClientQuestion): string | string[] {
   if (q.type === "text") return "Sam";
-  if (q.type === "number") return "30";
+  if (q.type === "number") return q.key === "height" ? "165" : q.key === "weight" ? "62" : "30";
   if (q.type === "grid") return "Daily";
   const labels = (q.options ?? []).map((o) => o.label);
   const pick = NEUTRAL.find((n) => labels.includes(n)) ?? labels[0];
@@ -47,6 +47,9 @@ function neutralAnswer(q: ClientQuestion): string | string[] {
 
 /** Answer one question through the UI. */
 export async function answer(page: Page, q: ClientQuestion, value: Script[string]) {
+  // Wait for this question's card: the previous one animates out first, and two
+  // typed questions in a row (height → weight) would otherwise fill the old card.
+  await expect(page.getByRole("heading", { level: 1, name: q.prompt, exact: true })).toBeVisible();
   if (q.type === "grid") {
     const pick = (row: string) => (typeof value === "string" ? value : Array.isArray(value) ? value[0] : (value[row] ?? value["*"] ?? "Daily"));
     for (const r of q.rows ?? []) await page.getByRole("radiogroup", { name: r.label, exact: true }).getByRole("radio", { name: pick(r.label), exact: true }).click();

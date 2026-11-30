@@ -86,6 +86,9 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await expect(page.getByRole("heading", { name: /pregnant/ })).toBeVisible();
 
   await ownWords(page, "none of these");
+  // Height and weight (for BMI), typed with units.
+  await typeAnswer(page, "160 cm", "How tall are you?");
+  await typeAnswer(page, "58 kg", "And your weight?");
   await expect(page.getByText(/top priorities/)).toBeVisible();
   // No selection limit: pick five.
   await ownWords(page, "energy, sleep, gut, stress and immunity");
@@ -126,6 +129,8 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await expect(page.getByRole("img", { name: /^Wellness profile radar/ })).toBeVisible();
   // Overall wellness score (0–100) and the diet gap: meals + one serve vs the daily need.
   await expect(page.getByRole("img", { name: /^Wellness score \d+ out of 100/ })).toBeVisible();
+  // BMI from 160 cm / 58 kg = 22.7, healthy for Indian adults.
+  await expect(page.getByRole("img", { name: /^BMI 22\.7: Healthy range/ })).toBeVisible();
   await page.getByRole("switch", { name: "Compare with global guidelines" }).click(); // back to the simple view
   await expect(page.getByText("Your meals (estimated)")).toBeVisible();
   await expect(page.getByRole("img", { name: /^Iron: your meals give about \d+%/ })).toBeVisible();

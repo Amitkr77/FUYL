@@ -127,7 +127,7 @@ describe("assisted answers — full AI", () => {
     expect(r.answers.pregnancy).toEqual({ values: ["no"] });
     expect(r.answers.diet).toEqual({ values: ["veg"] });
     expect(r.understood).toEqual(["None of these", "Diet: Vegetarian"]);
-    expect(r.state.view.kind === "question" && r.state.view.question.key).toBe("priorities");
+    expect(r.state.view.kind === "question" && r.state.view.question.key).toBe("height");
   });
 
   it("ignores invented keys, already-answered questions and invalid values", async () => {

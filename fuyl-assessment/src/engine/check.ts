@@ -60,7 +60,7 @@ export function checkKnowledgeBase(kb: KnowledgeBase): CheckIssue[] {
 
   // ── Conditions must reference earlier questions that exist ──
   for (const q of kb.questions) {
-    for (const ref of [...referencedQuestions(q.showIf), ...(q.rows ?? []).flatMap((r) => [...referencedQuestions(r.showIf)])]) {
+    for (const ref of [...referencedQuestions(q.showIf), ...(q.rows ?? []).flatMap((r) => [...referencedQuestions(r.showIf), ...(r.variants ?? []).flatMap((v) => [...referencedQuestions(v.when)])])]) {
       if (!qKeys.has(ref)) err("unknown_reference", `"${q.key}" depends on unknown question "${ref}".`, q.key);
       else if ((position.get(ref) ?? 0) >= (position.get(q.key) ?? 0)) {
         err("forward_reference", `"${q.key}" depends on "${ref}", which is asked later — move it earlier.`, q.key);
@@ -160,7 +160,10 @@ function referencedValues(kb: KnowledgeBase): Map<string, Set<string>> {
   };
   for (const q of kb.questions) {
     visit(q.showIf);
-    q.rows?.forEach((r) => visit(r.showIf));
+    q.rows?.forEach((r) => {
+      visit(r.showIf);
+      r.variants?.forEach((v) => visit(v.when));
+    });
   }
   kb.safetyRules.forEach((r) => visit(r.when));
   return out;

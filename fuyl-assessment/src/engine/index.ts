@@ -9,3 +9,4 @@ export { buildResult, priorityAreas } from "./result";
 export { checkKnowledgeBase, simulateReachable, type CheckIssue } from "./check";
 export { firstName, render } from "./text";
 export { AGE_GROUPS, ageGroupOf, refForAge } from "./ages";
+export { BMI_CUTS, BMI_LABEL, buildBody } from "./body";

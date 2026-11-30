@@ -10,6 +10,8 @@
  *     (dairy, fish, fruit & veg, staple, protein) are retired
  *   - food groups for the diet estimate, supplement safety rules, wellness-score
  *     weights and a higher question cap
+ *   - regional wording in the "typical week" food question (by state / outside
+ *     India), rice and roti as their own rows, and height & weight (for BMI)
  *
  * Questions are synced to the seed (new ones added, changed ones replaced) —
  * the dry run lists every question that would change, so you can see if it
@@ -75,10 +77,10 @@ async function main() {
   for (const r of seed.safetyRules) {
     if (!kb.safetyRules.some((x) => x.key === r.key)) step("safety", r, undefined, r.key, `+ safety rule "${r.key}" (new)`);
   }
-  // 5. Food groups for the diet estimate (only if the draft has none yet).
-  if (!kb.foods?.length && seed.foods?.length) {
+  // 5. Food groups for the diet estimate: synced to the seed (added, or replaced when they've changed).
+  if (seed.foods?.length && canon(kb.foods ?? []) !== canon(seed.foods)) {
+    changes.push(kb.foods?.length ? `~ food groups for the diet estimate (${seed.foods.length}, e.g. rice and roti as their own rows)` : `+ ${seed.foods.length} food groups for the diet estimate`);
     kb = { ...kb, foods: seed.foods };
-    changes.push(`+ ${seed.foods.length} food groups for the diet estimate`);
   }
   // 6. Settings: wellness weights if missing; question cap raised to the seed's if lower.
   if (!kb.settings.wellness && seed.settings.wellness) {

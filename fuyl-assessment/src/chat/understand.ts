@@ -316,7 +316,29 @@ function understandText(q: Question, raw: string): Understood {
   return { ok: true, input: { text: t } };
 }
 
+/** "5 ft 6", "5'6\"", "1.68 m" → cm; "140 lbs" → kg; "62.5 kg" → 63. Undefined when there's no unit to convert. */
+export function convertUnits(q: Question, raw: string): number | undefined {
+  const t = raw.toLowerCase();
+  if (q.unit === "cm") {
+    const ft = t.match(/(\d)\s*(?:ft|feet|foot|')\s*(?:(\d{1,2})\s*(?:in|inch|inches|"|'')?)?/);
+    if (ft) return Math.round(Number(ft[1]) * 30.48 + Number(ft[2] ?? 0) * 2.54);
+    const m = t.match(/(\d(?:\.\d+)?)\s*(?:m|metre|meter|metres|meters)\b/);
+    if (m && Number(m[1]) < 3) return Math.round(Number(m[1]) * 100);
+  }
+  if (q.unit === "kg") {
+    const lb = t.match(/(\d+(?:\.\d+)?)\s*(?:lb|lbs|pounds?)\b/);
+    if (lb) return Math.round(Number(lb[1]) * 0.4536);
+  }
+  if (q.unit === "cm" || q.unit === "kg") {
+    const dec = t.match(/(\d+\.\d+)/);
+    if (dec) return Math.round(Number(dec[1]));
+  }
+  return undefined;
+}
+
 function understandNumber(q: Question, raw: string): Understood {
+  const converted = convertUnits(q, raw);
+  if (converted !== undefined) return { ok: true, input: { number: converted } };
   const nums = numbersIn(raw).filter((n) => Number.isInteger(n));
   const inRange = nums.filter((n) => (q.min === undefined || n >= q.min) && (q.max === undefined || n <= q.max));
   const pick = inRange[0] ?? nums[0];

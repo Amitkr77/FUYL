@@ -1,4 +1,4 @@
-import { AlertTriangle, Apple, CheckCircle2, FlaskConical, Gauge, Leaf, ShieldCheck, Sparkles, Target } from "lucide-react";
+import { AlertTriangle, Apple, CheckCircle2, FlaskConical, Gauge, Leaf, Scale, ShieldCheck, Sparkles, Target } from "lucide-react";
 import { CountUp } from "./charts/CountUp";
 import type { AssessmentResult, Finding, NutrientRow } from "@/engine";
 
@@ -10,6 +10,7 @@ const FINDING_ICON: Record<Finding["kind"], typeof Target> = {
   nutrition: FlaskConical,
   ingredients: Leaf,
   wellness: Gauge,
+  body: Scale,
   diet: Apple,
 };
 

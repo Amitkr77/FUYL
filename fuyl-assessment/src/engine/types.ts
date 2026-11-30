@@ -70,6 +70,12 @@ export interface GridRow {
   reasons?: Record<string, string>;
   /** Noun phrase for the summary, e.g. "dal or beans". */
   summary?: string;
+  /**
+   * Regional wording: the first variant whose condition holds replaces the
+   * label (and helper) — e.g. "Sambar, rasam or sundal" in South India. The
+   * answer scale, scoring and diet estimate stay the same.
+   */
+  variants?: { when: Condition; label: string; helper?: string }[];
 }
 
 /** For `number` questions: effects/flags keyed by value range (inclusive bounds). */
@@ -370,7 +376,7 @@ export interface BlendSummary {
 }
 
 export interface Finding {
-  kind: "focus" | "safety" | "nutrition" | "ingredients" | "wellness" | "diet";
+  kind: "focus" | "safety" | "nutrition" | "ingredients" | "wellness" | "diet" | "body";
   text: string;
 }
 
@@ -389,6 +395,18 @@ export interface AssessmentResult {
     primary?: "india" | "global";
     /** True when the diet questions were answered, so rows carry a diet estimate. */
     dietEstimated?: boolean;
+  };
+  /** BMI from height and weight (when both were answered). */
+  body?: {
+    heightCm: number;
+    weightKg: number;
+    bmi: number;
+    category: "underweight" | "healthy" | "overweight" | "obese";
+    label: string;
+    /** asian = Asian-Indian cut-offs (people in India); who = WHO international. */
+    standard: "asian" | "who";
+    /** Healthy weight range for this height, kg. */
+    healthyRange: [number, number];
   };
   /** Overall wellness score (higher = doing better) and its pillars. */
   wellness?: { score: number; label: string; pillars: { key: string; name: string; score: number }[] };

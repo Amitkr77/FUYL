@@ -71,7 +71,7 @@ export function findReferences(kb: KnowledgeBase, type: EntityType, key: string)
   const json = (v: unknown) => JSON.stringify(v ?? null);
   if (type === "question") {
     const pat = new RegExp(`"(answer|answered|number)":"${escapeRe(key)}"`);
-    kb.questions.forEach((q) => q.key !== key && pat.test(json([q.showIf, ...(q.rows ?? []).map((r) => r.showIf)])) && out.push(`question “${q.key}”`));
+    kb.questions.forEach((q) => q.key !== key && pat.test(json([q.showIf, ...(q.rows ?? []).flatMap((r) => [r.showIf, ...(r.variants ?? []).map((v) => v.when)])])) && out.push(`question “${q.key}”`));
     kb.safetyRules.forEach((r) => pat.test(json(r.when)) && out.push(`safety rule “${r.key}”`));
     (kb.foods ?? []).forEach((f) => f.from.question === key && out.push(`food group “${f.name}”`));
   }
@@ -105,7 +105,15 @@ function renameReferences(kb: KnowledgeBase, type: EntityType, from: string, to:
       questions: kb.questions.map((q) => ({
         ...q,
         showIf: swapCond(q.showIf, ["answer", "answered", "number"]),
-        ...(q.rows ? { rows: q.rows.map((r) => ({ ...r, showIf: swapCond(r.showIf, ["answer", "answered", "number"]) })) } : {}),
+        ...(q.rows
+          ? {
+              rows: q.rows.map((r) => ({
+                ...r,
+                showIf: swapCond(r.showIf, ["answer", "answered", "number"]),
+                ...(r.variants ? { variants: r.variants.map((v) => ({ ...v, when: swapCond(v.when, ["answer", "answered", "number"])! })) } : {}),
+              })),
+            }
+          : {}),
       })),
       safetyRules: kb.safetyRules.map((r) => ({ ...r, when: swapCond(r.when, ["answer", "answered", "number"]) })),
       ...(kb.foods ? { foods: kb.foods.map((f) => (f.from.question === from ? { ...f, from: { ...f.from, question: to } } : f)) } : {}),

@@ -72,6 +72,10 @@ export const GridRowSchema = z
     effects: z.record(z.string(), z.array(EffectSchema).max(20)).optional(),
     reasons: z.record(z.string(), Text(200)).optional(),
     summary: Text(80).optional(),
+    variants: z
+      .array(z.object({ when: ConditionSchema, label: Req(120), helper: Text(160).optional() }).strict())
+      .max(12)
+      .optional(),
   })
   .strict();
 

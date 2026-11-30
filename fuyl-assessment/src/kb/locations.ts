@@ -68,3 +68,29 @@ export const STATE_OPTIONS: Option[] = STATES.map((s) => ({
   label: s,
   summary: s,
 }));
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+/**
+ * Broad food regions of India (state → region), for regional wording in the
+ * food questions. Central India eats much like the north (wheat, dal), so it's
+ * grouped there.
+ */
+export const REGIONS = {
+  north: ["Chandigarh", "Delhi", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Ladakh", "Punjab", "Rajasthan", "Uttar Pradesh", "Uttarakhand", "Madhya Pradesh", "Chhattisgarh"],
+  west: ["Gujarat", "Maharashtra", "Goa", "Dadra and Nagar Haveli and Daman and Diu"],
+  south: ["Andhra Pradesh", "Karnataka", "Kerala", "Tamil Nadu", "Telangana", "Puducherry", "Lakshadweep"],
+  east: ["Bihar", "Jharkhand", "Odisha", "West Bengal", "Andaman and Nicobar Islands"],
+  northeast: ["Arunachal Pradesh", "Assam", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Sikkim", "Tripura"],
+} as const;
+
+export type Region = keyof typeof REGIONS;
+
+/** State values (slugs, as stored in answers) for each region. */
+export const REGION_STATES: Record<Region, string[]> = Object.fromEntries(
+  Object.entries(REGIONS).map(([r, states]) => [r, states.map(slug)]),
+) as Record<Region, string[]>;

@@ -1,5 +1,5 @@
-import type { Option, Question } from "@/engine";
-import { COUNTRY_OPTIONS, STATE_OPTIONS } from "./locations";
+import type { GridRow, Option, Question } from "@/engine";
+import { COUNTRY_OPTIONS, REGION_STATES, STATE_OPTIONS, type Region } from "./locations";
 
 /**
  * The adaptive question graph (draft — for nutritionist review).
@@ -122,9 +122,39 @@ const about: Question[] = [
     ],
   },
   {
-    key: "priorities",
+    key: "height",
     block: "about",
     order: 7,
+    type: "number",
+    tier: "core",
+    prompt: "How tall are you?",
+    helper: "In centimetres — for example 165 cm is about 5 ft 5 in.",
+    why: "With your weight, this gives your BMI — a quick check of whether your weight is in a healthy range for your height.",
+    placeholder: "Height in cm",
+    min: 120,
+    max: 220,
+    unit: "cm",
+    summaryTemplate: "You're {answer} tall.",
+  },
+  {
+    key: "weight",
+    block: "about",
+    order: 8,
+    type: "number",
+    tier: "core",
+    prompt: "And your weight?",
+    helper: "In kilograms — a rough figure is fine.",
+    why: "With your height, this gives your BMI. It stays private and is only used for your report.",
+    placeholder: "Weight in kg",
+    min: 30,
+    max: 200,
+    unit: "kg",
+    summaryTemplate: "You weigh {answer}.",
+  },
+  {
+    key: "priorities",
+    block: "about",
+    order: 9,
     type: "multi",
     tier: "core",
     scoreTop: 3,
@@ -150,7 +180,7 @@ const about: Question[] = [
   {
     key: "diet",
     block: "about",
-    order: 8,
+    order: 10,
     type: "single",
     tier: "core",
     prompt: "How do you usually eat?",
@@ -331,6 +361,19 @@ const FREQUENCY: Option[] = [
 ];
 const low = (effects: Option["effects"]) => ({ never: effects ?? [], w1: effects ?? [] });
 
+/**
+ * Regional wording for a food row: the foods people actually call by name in
+ * each part of India (by state), and a global version for everyone outside
+ * India. The row's own label is the all-India default (no state given).
+ */
+const regional = (by: Partial<Record<Region, string>> & { global: string }): NonNullable<GridRow["variants"]> => [
+  ...(Object.entries(by).filter(([r]) => r !== "global") as [Region, string][]).map(([r, label]) => ({
+    when: { answer: "state", in: REGION_STATES[r] },
+    label,
+  })),
+  { when: { answer: "country", notIn: ["in"] }, label: by.global },
+];
+
 // ─── B2 · Work & food habits ─────────────────────────────────────────────────
 
 const habits: Question[] = [
@@ -371,12 +414,46 @@ const habits: Question[] = [
     options: FREQUENCY,
     rows: [
       {
+        key: "rice",
+        label: "Rice or rice dishes (pulao, khichdi…)",
+        summary: "rice",
+        variants: regional({
+          north: "Rice, pulao or khichdi",
+          west: "Rice, poha or khichdi",
+          south: "Rice, idli, dosa or appam",
+          east: "Rice (bhaat), chiura or muri",
+          northeast: "Rice (including red or sticky rice)",
+          global: "Rice",
+        }),
+      },
+      {
+        key: "wheat",
+        label: "Roti, chapati or paratha",
+        summary: "roti or chapati",
+        variants: regional({
+          north: "Roti, paratha or puri",
+          west: "Chapati, thepla or puran poli",
+          south: "Chapati or parotta",
+          east: "Roti, luchi or paratha",
+          northeast: "Roti or bread",
+          global: "Bread, pasta or other wheat foods",
+        }),
+      },
+      {
         key: "dairy",
         label: "Milk, curd, buttermilk or paneer",
         summary: "dairy",
         showIf: { not: { answer: "diet", in: ["vegan"] } },
         effects: { never: [{ area: "nutrients", weight: 3 }], w1: [{ area: "nutrients", weight: 2 }], w3: [{ area: "nutrients", weight: 1 }] },
         reasons: { never: "You rarely have dairy", w1: "You have dairy only once or twice a week" },
+        variants: regional({
+          north: "Milk, dahi, lassi or paneer",
+          west: "Milk, dahi, chaas or paneer",
+          south: "Milk, curd or buttermilk (mor / majjige)",
+          east: "Milk, doi or chhena",
+          northeast: "Milk or curd",
+          global: "Milk, yogurt or cheese",
+        }),
       },
       { key: "eggs", label: "Eggs", summary: "eggs", showIf: { answer: "diet", in: ["eggetarian", "nonveg"] } },
       {
@@ -386,6 +463,13 @@ const habits: Question[] = [
         showIf: { answer: "diet", in: ["nonveg"] },
         effects: low([{ area: "ageing", weight: 1 }, { area: "nutrients", weight: 1 }]),
         reasons: { never: "You rarely eat fish or meat", w1: "You eat fish or meat only now and then" },
+        variants: regional({
+          west: "Chicken, fish or mutton",
+          south: "Fish, chicken or mutton",
+          east: "Fish (maachh), chicken or mutton",
+          northeast: "Fish, chicken, pork or mutton",
+          global: "Chicken, meat or fish",
+        }),
       },
       {
         key: "pulses",
@@ -393,6 +477,14 @@ const habits: Question[] = [
         summary: "dal or beans",
         effects: low([{ area: "nutrients", weight: 2 }, { area: "fitness", weight: 1 }, { area: "energy", weight: 1 }]),
         reasons: { never: "You rarely eat dal or beans, a key protein and iron source", w1: "You eat dal or beans only once or twice a week" },
+        variants: regional({
+          north: "Dal, rajma or chole",
+          west: "Dal, usal, misal or chana",
+          south: "Sambar, rasam dal or sundal",
+          east: "Dal, ghugni or cholar dal",
+          northeast: "Dal, beans or fermented soybean",
+          global: "Beans, lentils, chickpeas or tofu",
+        }),
       },
       {
         key: "greens",
@@ -400,6 +492,14 @@ const habits: Question[] = [
         summary: "leafy greens",
         effects: low([{ area: "nutrients", weight: 2 }, { area: "energy", weight: 1 }]),
         reasons: { never: "You rarely eat green leafy vegetables", w1: "You eat leafy greens only once or twice a week" },
+        variants: regional({
+          north: "Leafy greens (sarson, palak, methi, bathua…)",
+          west: "Leafy greens (methi, palak, ambadi…)",
+          south: "Leafy greens (keerai / thotakura, drumstick leaves, palak…)",
+          east: "Leafy greens (saag — lal saag, palong, pui…)",
+          northeast: "Leafy greens (mustard leaves, lai patta, spinach…)",
+          global: "Leafy greens (spinach, kale, lettuce…)",
+        }),
       },
       {
         key: "veg",
@@ -407,6 +507,14 @@ const habits: Question[] = [
         summary: "other vegetables",
         effects: low([{ area: "nutrients", weight: 1 }, { area: "gut", weight: 1 }, { area: "ageing", weight: 1 }]),
         reasons: { never: "You rarely eat vegetables" },
+        variants: regional({
+          north: "Other vegetables (gobhi, bhindi, lauki…)",
+          west: "Other vegetables (bhindi, gavar, dudhi…)",
+          south: "Other vegetables (beans, brinjal, drumstick, gourds…)",
+          east: "Other vegetables (potol, lau, begun…)",
+          northeast: "Other vegetables (bamboo shoot, squash, beans…)",
+          global: "Other vegetables (carrots, peppers, broccoli…)",
+        }),
       },
       {
         key: "fruits",
@@ -414,9 +522,40 @@ const habits: Question[] = [
         summary: "fruit",
         effects: low([{ area: "nutrients", weight: 2 }, { area: "immunity", weight: 1 }, { area: "ageing", weight: 1 }]),
         reasons: { never: "You rarely eat fruit", w1: "You eat fruit only once or twice a week" },
+        variants: regional({
+          north: "Fruit (orange, guava, apple, banana…)",
+          west: "Fruit (banana, chikoo, mango, guava…)",
+          south: "Fruit (banana, papaya, mango, guava…)",
+          east: "Fruit (papaya, guava, banana, mango…)",
+          northeast: "Fruit (pineapple, orange, banana…)",
+          global: "Fruit (oranges, apples, bananas, berries…)",
+        }),
       },
-      { key: "nuts", label: "Nuts & seeds (almonds, peanuts, til, flax…)", summary: "nuts and seeds", effects: { never: [{ area: "nutrients", weight: 1 }] } },
-      { key: "millets", label: "Millets or whole grains (ragi, jowar, bajra, brown rice)", summary: "millets or whole grains", effects: { never: [{ area: "nutrients", weight: 1 }] } },
+      {
+        key: "nuts",
+        label: "Nuts & seeds (almonds, peanuts, til, flax…)",
+        summary: "nuts and seeds",
+        effects: { never: [{ area: "nutrients", weight: 1 }] },
+        variants: regional({
+          west: "Nuts & seeds (peanuts, til, almonds…)",
+          south: "Nuts & seeds (groundnut, til, cashew…)",
+          global: "Nuts & seeds (almonds, walnuts, seeds…)",
+        }),
+      },
+      {
+        key: "millets",
+        label: "Millets or whole grains (ragi, jowar, bajra, brown rice)",
+        summary: "millets or whole grains",
+        effects: { never: [{ area: "nutrients", weight: 1 }] },
+        variants: regional({
+          north: "Millets or whole grains (bajra, makki, jau, dalia…)",
+          west: "Millets (jowar or bajra bhakri, nachni…)",
+          south: "Millets (ragi, foxtail, little millet) or brown rice",
+          east: "Millets (ragi / mandia) or brown rice",
+          northeast: "Millets or red / brown rice",
+          global: "Whole grains (oats, brown rice, quinoa, whole-wheat)",
+        }),
+      },
     ],
   },
   {

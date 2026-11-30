@@ -12,6 +12,7 @@ import { FormulaBars } from "@/components/result/charts/FormulaBars";
 import { NutrientExplorer } from "@/components/result/charts/NutrientExplorer";
 import { ProfileRadar } from "@/components/result/charts/ProfileRadar";
 import { WellnessScore } from "@/components/result/charts/WellnessScore";
+import { BmiCard } from "@/components/result/charts/BmiCard";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { connectDB } from "@/lib/db";
@@ -119,6 +120,11 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
             {result.wellness && (
               <Reveal>
                 <WellnessScore wellness={result.wellness} />
+              </Reveal>
+            )}
+            {result.body && (
+              <Reveal>
+                <BmiCard body={result.body} />
               </Reveal>
             )}
             {result.findings && (
@@ -279,6 +285,11 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
               {result.wellness && (
                 <Reveal className="mt-6">
                   <WellnessScore wellness={result.wellness} />
+                </Reveal>
+              )}
+              {result.body && (
+                <Reveal className="mt-6">
+                  <BmiCard body={result.body} />
                 </Reveal>
               )}
 

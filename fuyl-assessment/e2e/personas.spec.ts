@@ -91,7 +91,8 @@ test("person with no issues → short path, clean result", async ({ page }) => {
   expect(end).toBe("summary");
   // Only what matters: no sleep, stress, gut or focus deep dives for someone who feels fine.
   // Now includes location, work, the "typical week" diet grid, salt, fortified foods and supplements.
-  expect(asked.length).toBeLessThanOrEqual(26);
+  // Includes location, height & weight, work, the diet grid, salt, fortified foods and supplements.
+  expect(asked.length).toBeLessThanOrEqual(28);
   for (const k of ["sleep", "stress", "gut", "focus", "colds"]) expect(asked).not.toContain(k);
   await unlock(page, "sam.e2e@example.com");
   await expect(page.locator("article h3").first()).toHaveText("Energy");
