@@ -79,6 +79,7 @@ const about: Question[] = [
   },
   {
     key: "country",
+    screen: "location",
     block: "about",
     order: 4,
     type: "single",
@@ -91,6 +92,7 @@ const about: Question[] = [
   },
   {
     key: "state",
+    screen: "location",
     block: "about",
     order: 5,
     type: "single",
@@ -123,6 +125,7 @@ const about: Question[] = [
   },
   {
     key: "height",
+    screen: "body",
     block: "about",
     order: 7,
     type: "number",
@@ -138,6 +141,7 @@ const about: Question[] = [
   },
   {
     key: "weight",
+    screen: "body",
     block: "about",
     order: 8,
     type: "number",
@@ -223,6 +227,7 @@ const about: Question[] = [
 const lifestyle: Question[] = [
   {
     key: "activity",
+    screen: "move",
     block: "lifestyle",
     order: 2,
     type: "single",
@@ -239,6 +244,7 @@ const lifestyle: Question[] = [
   },
   {
     key: "training",
+    screen: "move",
     block: "lifestyle",
     order: 3,
     type: "multi",
@@ -258,6 +264,7 @@ const lifestyle: Question[] = [
   },
   {
     key: "sun",
+    screen: "move",
     block: "lifestyle",
     order: 4,
     type: "single",
@@ -282,6 +289,7 @@ const lifestyle: Question[] = [
   },
   {
     key: "screen",
+    screen: "habits",
     block: "lifestyle",
     order: 5,
     type: "single",
@@ -298,6 +306,7 @@ const lifestyle: Question[] = [
   },
   {
     key: "caffeine",
+    screen: "habits",
     block: "lifestyle",
     order: 6,
     type: "single",
@@ -314,6 +323,7 @@ const lifestyle: Question[] = [
   },
   {
     key: "alcohol",
+    screen: "habits",
     block: "lifestyle",
     order: 7,
     type: "single",
@@ -331,6 +341,7 @@ const lifestyle: Question[] = [
   },
   {
     key: "smoke",
+    screen: "habits",
     block: "lifestyle",
     order: 8,
     type: "single",
@@ -379,6 +390,7 @@ const regional = (by: Partial<Record<Region, string>> & { global: string }): Non
 const habits: Question[] = [
   {
     key: "work",
+    screen: "day",
     block: "lifestyle",
     order: 10,
     type: "single",
@@ -404,7 +416,7 @@ const habits: Question[] = [
   {
     key: "diet_week",
     block: "lifestyle",
-    order: 11,
+    order: 13,
     type: "grid",
     tier: "core",
     prompt: "In a typical week, how often do you eat these?",
@@ -543,6 +555,36 @@ const habits: Question[] = [
         }),
       },
       {
+        key: "outside",
+        label: "Eating out, fried snacks or packaged food",
+        summary: "eating out or packaged food",
+        effects: {
+          w3: [{ area: "liver", weight: 1 }],
+          d1: [{ area: "liver", weight: 2 }, { area: "gut", weight: 1 }, { area: "nutrients", weight: 1 }, { area: "ageing", weight: 1 }],
+          d2: [{ area: "liver", weight: 3 }, { area: "gut", weight: 1 }, { area: "nutrients", weight: 1 }, { area: "ageing", weight: 1 }],
+        },
+        reasons: { d1: "You eat out or have fried or packaged food most days", d2: "You eat out or have fried or packaged food most days" },
+        variants: regional({
+          north: "Eating out, fried snacks or packaged food (samosa, pakora, chips…)",
+          west: "Eating out, fried snacks or packaged food (vada pav, farsan, chips…)",
+          south: "Eating out, fried snacks or packaged food (bajji, murukku, chips…)",
+          east: "Eating out, fried snacks or packaged food (telebhaja, chops, chips…)",
+          global: "Takeaway, fried snacks or packaged food",
+        }),
+      },
+      {
+        key: "sweets",
+        label: "Sweets, mithai or sugary drinks",
+        summary: "sweets or sugary drinks",
+        effects: {
+          w3: [{ area: "energy", weight: 1 }],
+          d1: [{ area: "energy", weight: 2 }, { area: "skin", weight: 1 }, { area: "ageing", weight: 1 }],
+          d2: [{ area: "energy", weight: 2 }, { area: "skin", weight: 1 }, { area: "ageing", weight: 1 }],
+        },
+        reasons: { d1: "You have sweets or sugary drinks every day", d2: "You have sweets or sugary drinks every day" },
+        variants: regional({ global: "Sweets, desserts or sugary drinks" }),
+      },
+      {
         key: "millets",
         label: "Millets or whole grains (ragi, jowar, bajra, brown rice)",
         summary: "millets or whole grains",
@@ -560,8 +602,9 @@ const habits: Question[] = [
   },
   {
     key: "meals",
+    screen: "day",
     block: "lifestyle",
-    order: 12,
+    order: 11,
     type: "single",
     tier: "core",
     prompt: "How regular are your meals?",
@@ -581,46 +624,10 @@ const habits: Question[] = [
     ],
   },
   {
-    key: "eatout",
-    block: "lifestyle",
-    order: 13,
-    type: "single",
-    tier: "core",
-    prompt: "How often do you eat out, order in or have packaged food?",
-    why: "Restaurant, delivery and packaged food tend to be higher in salt, oil and sugar, and lower in micronutrients.",
-    summaryTemplate: "You eat out or have packaged food {answer}.",
-    options: [
-      { value: "rarely", label: "Rarely", summary: "rarely" },
-      { value: "weekly", label: "A few times a week", summary: "a few times a week", effects: [{ area: "liver", weight: 1 }] },
-      { value: "most", label: "Most days", summary: "most days", reason: "You eat out or have packaged food most days", effects: [{ area: "liver", weight: 2 }, { area: "gut", weight: 1 }, { area: "nutrients", weight: 1 }, { area: "ageing", weight: 1 }] },
-    ],
-  },
-  {
-    key: "sugar",
-    block: "lifestyle",
-    order: 14,
-    type: "single",
-    tier: "core",
-    prompt: "How often do you have sweets or sugary drinks?",
-    why: "Sugar spikes and dips affect energy, skin and long-term health.",
-    showIf: {
-      any: [
-        { answer: "checkin", in: ["tired", "skin"] },
-        { answer: "priorities", in: ["energy", "skin", "ageing"] },
-        { number: "age", gte: 40 },
-      ],
-    },
-    summaryTemplate: "You have sweets or sugary drinks {answer}.",
-    options: [
-      { value: "rarely", label: "Rarely", summary: "rarely" },
-      { value: "sometimes", label: "A few times a week", summary: "a few times a week", effects: [{ area: "energy", weight: 1 }] },
-      { value: "daily", label: "Every day", summary: "every day", reason: "You have sweets or sugary drinks every day", effects: [{ area: "energy", weight: 2 }, { area: "skin", weight: 1 }, { area: "ageing", weight: 1 }] },
-    ],
-  },
-  {
     key: "water",
+    screen: "day",
     block: "lifestyle",
-    order: 15,
+    order: 12,
     type: "single",
     tier: "core",
     prompt: "How much water do you drink in a day?",
@@ -647,6 +654,7 @@ const habits: Question[] = [
   },
   {
     key: "iodised",
+    screen: "salt",
     block: "lifestyle",
     order: 16,
     type: "single",
@@ -663,6 +671,7 @@ const habits: Question[] = [
   },
   {
     key: "fortified",
+    screen: "salt",
     block: "lifestyle",
     order: 17,
     type: "multi",
@@ -685,6 +694,7 @@ const feel: Question[] = [
   // Energy
   {
     key: "energy",
+    screen: "energy",
     block: "feel",
     order: 1,
     type: "single",
@@ -700,24 +710,8 @@ const feel: Question[] = [
     ],
   },
   {
-    key: "energy_when",
-    block: "feel",
-    order: 2,
-    type: "single",
-    tier: "followup",
-    prompt: "When does your energy dip the most?",
-    why: "The timing tells us a lot — morning tiredness points to sleep, after-meal dips to digestion.",
-    showIf: { answer: "energy", in: ["slump", "tired"] },
-    summaryTemplate: "It dips most {answer}.",
-    options: [
-      { value: "morning", label: "When I wake up", summary: "in the morning", reason: "You wake up tired", effects: [{ area: "energy", weight: 1 }, { area: "sleep", weight: 2 }] },
-      { value: "after-meals", label: "After meals", summary: "after meals", reason: "Your energy drops after meals", effects: [{ area: "energy", weight: 1 }, { area: "gut", weight: 2 }] },
-      { value: "afternoon", label: "Mid-afternoon", summary: "in the afternoon", reason: "Your energy dips mid-afternoon", effects: [{ area: "energy", weight: 2 }] },
-      { value: "all-day", label: "It's low all day", summary: "all day", reason: "Your energy stays low all day", effects: [{ area: "energy", weight: 2 }, { area: "nutrients", weight: 1 }] },
-    ],
-  },
-  {
     key: "energy_signs",
+    screen: "energy",
     block: "feel",
     order: 3,
     type: "multi",
@@ -739,6 +733,7 @@ const feel: Question[] = [
   // Sleep
   {
     key: "sleep",
+    screen: "sleep",
     block: "feel",
     order: 4,
     type: "single",
@@ -756,6 +751,7 @@ const feel: Question[] = [
   },
   {
     key: "sleep_hours",
+    screen: "sleep",
     block: "feel",
     order: 5,
     type: "single",
@@ -771,29 +767,11 @@ const feel: Question[] = [
       { value: "8+", label: "More than 8", summary: "more than 8 hours" },
     ],
   },
-  {
-    key: "sleep_habits",
-    block: "feel",
-    order: 6,
-    type: "multi",
-    tier: "followup",
-    prompt: "Do any of these sound like your evenings?",
-    helper: "Pick all that apply.",
-    why: "Small evening habits often make the biggest difference to sleep.",
-    showIf: { answer: "sleep", in: ["falling", "waking", "unrested"] },
-    summaryTemplate: "In the evenings: {answer}.",
-    options: [
-      { value: "screens", label: "Phone or laptop in bed", summary: "screens in bed", reason: "You use screens in bed", effects: [{ area: "sleep", weight: 1 }] },
-      { value: "late-caffeine", label: "Tea or coffee after 4 pm", summary: "late caffeine", reason: "You have caffeine late in the day", effects: [{ area: "sleep", weight: 1 }] },
-      { value: "irregular", label: "Different bedtime every night", summary: "an irregular bedtime", reason: "Your bedtime varies a lot", effects: [{ area: "sleep", weight: 1 }] },
-      { value: "racing", label: "A racing mind", summary: "a racing mind", reason: "Your mind races at bedtime", effects: [{ area: "sleep", weight: 1 }, { area: "stress", weight: 2 }] },
-      none(),
-    ],
-  },
 
   // Stress
   {
     key: "stress",
+    screen: "stress",
     block: "feel",
     order: 7,
     type: "single",
@@ -810,6 +788,7 @@ const feel: Question[] = [
   },
   {
     key: "stress_impact",
+    screen: "stress",
     block: "feel",
     order: 8,
     type: "multi",
@@ -831,6 +810,7 @@ const feel: Question[] = [
   // Gut
   {
     key: "gut",
+    screen: "gut",
     block: "feel",
     order: 9,
     type: "single",
@@ -846,6 +826,7 @@ const feel: Question[] = [
   },
   {
     key: "gut_issues",
+    screen: "gut",
     block: "feel",
     order: 10,
     type: "multi",
@@ -863,40 +844,11 @@ const feel: Question[] = [
       { value: "heavy", label: "Feeling heavy after meals", summary: "heaviness after meals", reason: "You feel heavy after meals", effects: [{ area: "gut", weight: 2 }] },
     ],
   },
-  {
-    key: "gut_freq",
-    block: "feel",
-    order: 11,
-    type: "single",
-    tier: "followup",
-    prompt: "How often does this happen?",
-    showIf: { any: [{ answer: "gut", in: ["issues"] }, { answer: "checkin", in: ["gut"] }] },
-    summaryTemplate: "It happens {answer}.",
-    options: [
-      { value: "daily", label: "Most days", summary: "most days", reason: "Your gut is uncomfortable most days", effects: [{ area: "gut", weight: 3 }] },
-      { value: "weekly", label: "A few times a week", summary: "a few times a week", effects: [{ area: "gut", weight: 2 }] },
-      { value: "sometimes", label: "Now and then", summary: "now and then", effects: [{ area: "gut", weight: 1 }] },
-    ],
-  },
-  {
-    key: "antibiotics",
-    block: "feel",
-    order: 12,
-    type: "single",
-    tier: "followup",
-    prompt: "Have you taken antibiotics in the last 3 months?",
-    why: "Antibiotics can disturb the balance of good bacteria in your gut for weeks afterwards.",
-    showIf: { any: [{ answer: "gut", in: ["issues"] }, { answer: "checkin", in: ["gut"] }] },
-    summaryTemplate: "{answer}.",
-    options: [
-      { value: "yes", label: "Yes", summary: "You've taken antibiotics recently", reason: "You've taken antibiotics recently", effects: [{ area: "gut", weight: 2 }] },
-      { value: "no", label: "No", summary: null },
-    ],
-  },
 
   // Immunity
   {
     key: "colds",
+    screen: "colds",
     block: "feel",
     order: 13,
     type: "single",
@@ -913,6 +865,7 @@ const feel: Question[] = [
   },
   {
     key: "recovery",
+    screen: "colds",
     block: "feel",
     order: 14,
     type: "single",
@@ -929,6 +882,7 @@ const feel: Question[] = [
   // Focus
   {
     key: "focus",
+    screen: "focus",
     block: "feel",
     order: 15,
     type: "single",
@@ -945,6 +899,7 @@ const feel: Question[] = [
   },
   {
     key: "focus_type",
+    screen: "focus",
     block: "feel",
     order: 16,
     type: "multi",
@@ -1003,22 +958,6 @@ const feel: Question[] = [
   },
 
   // Liver (unlocked by weekly alcohol or picking it as a priority)
-  {
-    key: "fried",
-    block: "feel",
-    order: 19,
-    type: "single",
-    tier: "followup",
-    prompt: "How often do you eat fried or processed food?",
-    why: "Fried and processed foods add to your liver's workload.",
-    showIf: { any: [{ answer: "alcohol", in: ["weekly", "most"] }, { answer: "priorities", in: ["liver"] }] },
-    summaryTemplate: "You eat fried or processed food {answer}.",
-    options: [
-      { value: "most", label: "Most days", summary: "most days", reason: "You eat fried or processed food most days", effects: [{ area: "liver", weight: 3 }] },
-      { value: "few", label: "A few times a week", summary: "a few times a week", effects: [{ area: "liver", weight: 2 }] },
-      { value: "rarely", label: "Rarely", summary: "rarely" },
-    ],
-  },
 
   // Periods (female, 19–55)
   {

@@ -145,9 +145,9 @@ describe("seed knowledge base — personas", () => {
     expect(result.areas.map((a) => a.key)).toContain("ageing");
   });
 
-  it("weekly drinker unlocks the liver question", () => {
-    const { asked, result } = persona({ alcohol: { values: ["weekly"] }, fried: { values: ["most"] } });
-    expect(asked).toContain("fried");
+  it("a weekly drinker who eats out or has fried food daily gets the liver area", () => {
+    const week = { rice: "d1", wheat: "d1", dairy: "d1", eggs: "w3", meat: "w3", pulses: "d1", greens: "w3", veg: "d1", fruits: "d1", nuts: "w1", millets: "w1", outside: "d2", sweets: "w1" };
+    const { result } = persona({ priorities: { values: ["liver"] }, alcohol: { values: ["weekly"] }, diet_week: { grid: week } });
     expect(result.areas.map((a) => a.key)).toContain("liver");
   });
 
@@ -200,29 +200,24 @@ describe("seed knowledge base — personas", () => {
       pregnancy: { values: ["no"] },
       priorities: { values: ["energy", "gut", "ageing"] },
       diet: { values: ["veg"] },
-      diet_week: { grid: { rice: "d2", wheat: "w1", dairy: "never", pulses: "w1", greens: "never", veg: "w3", fruits: "w1", nuts: "never", millets: "never" } },
+      diet_week: { grid: { rice: "d2", wheat: "w1", dairy: "never", pulses: "w1", greens: "never", veg: "w3", fruits: "w1", nuts: "never", millets: "never", outside: "w3", sweets: "d1" } },
       activity: { values: ["regular"] },
       training: { values: ["strength", "yoga"] },
       alcohol: { values: ["weekly"] },
       energy: { values: ["tired"] },
-      energy_when: { values: ["all-day"] },
       energy_signs: { values: ["hairfall", "cold"] },
       sleep: { values: ["waking"] },
       sleep_hours: { values: ["<5"] },
-      sleep_habits: { values: ["racing"] },
       stress: { values: ["high"] },
       stress_impact: { values: ["sleep"] },
       gut: { values: ["issues"] },
       gut_issues: { values: ["bloating"] },
-      gut_freq: { values: ["daily"] },
-      antibiotics: { values: ["yes"] },
       colds: { values: ["often"] },
       recovery: { values: ["slow"] },
       focus: { values: ["foggy"] },
       focus_type: { values: ["memory"] },
       skin: { values: ["hair"] },
       ageing_signs: { values: ["joints"] },
-      fried: { values: ["few"] },
       periods: { values: ["heavy"] },
       health_gate: { values: ["yes"] },
       conditions: { values: ["none"] },

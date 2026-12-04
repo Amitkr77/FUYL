@@ -197,18 +197,13 @@ test.describe("admin", () => {
     await b.user.getByRole("button", { name: "Continue" }).waitFor();
     await b.user.locator("main form input").first().fill("34");
     await b.user.getByRole("button", { name: "Continue" }).click();
-    for (const place of ["India", "Delhi"]) {
-      await b.user.locator("main select").selectOption({ label: place });
-      await b.user.getByRole("button", { name: "Continue" }).click();
-    }
-    for (const [q, v] of [
-      ["How tall are you?", "172"],
-      ["And your weight?", "70"],
-    ]) {
-      await expect(b.user.getByRole("heading", { name: q })).toBeVisible();
-      await b.user.locator("main form input").first().fill(v);
-      await b.user.getByRole("button", { name: "Continue" }).click();
-    }
+    await b.user.locator("main select").first().selectOption({ label: "India" });
+    await b.user.locator("main select").nth(1).selectOption({ label: "Delhi" });
+    await b.user.getByRole("button", { name: "Continue" }).click();
+    await expect(b.user.getByRole("heading", { name: "How tall are you?" })).toBeVisible();
+    await b.user.locator("main form input").first().fill("172");
+    await b.user.locator("main form input").nth(1).fill("70");
+    await b.user.getByRole("button", { name: "Continue" }).click();
     await expect(b.user.getByText(/top priorities right now/)).toBeVisible();
     await b.user.getByLabel("Answer in your own words").fill("energy; vegetarian");
     await b.user.getByRole("button", { name: "Send answer" }).click();

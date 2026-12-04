@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Answers } from "@/engine";
-import { applyAnswer, frontierView, questionView } from "@/flow/state";
+import { nextStep, type Answers } from "@/engine";
+import { applyAnswer, applyAnswers, frontierView, questionView } from "@/flow/state";
 import { seedKnowledgeBase } from "@/kb";
 
 const kb = seedKnowledgeBase();
@@ -89,7 +89,9 @@ describe("applyAnswer", () => {
       caffeine: { values: ["0-1"] },
       alcohol: { values: ["never"] },
       work: { values: ["desk"] },
-      diet_week: { grid: { rice: "d1", wheat: "d1", dairy: "d1", pulses: "d1", greens: "w3", veg: "d1", fruits: "d1", nuts: "w1", millets: "w1" } },
+      meals: { values: ["regular"] },
+      water: { values: ["2+"] },
+      diet_week: { grid: { rice: "d1", wheat: "d1", dairy: "d1", pulses: "d1", greens: "w3", veg: "d1", fruits: "d1", nuts: "w1", millets: "w1", outside: "w1", sweets: "w1" } },
     });
     // Switch to non-veg: the grid gains eggs and meat rows, so its old (incomplete) answer is dropped and it's asked again.
     const r = applyAnswer(kb, answers, path, "diet", { values: ["nonveg"] });
@@ -118,5 +120,73 @@ describe("hardening", () => {
       expect(applyAnswer(kb, {}, [], key, { values: ["x"] })).toMatchObject({ ok: false, status: 409 });
       expect(questionView(kb, {}, [], key)).toBeNull();
     }
+  });
+});
+
+describe("shared cards (several questions on one screen)", () => {
+  const basics = { name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 } };
+
+  it("country and state come on one card; state shows only for India", () => {
+    const { answers, path } = answerAll(basics);
+    const v = frontierView(kb, answers, path);
+    expect(v.kind === "question" && v.question.key).toBe("country");
+    const companions = v.kind === "question" ? v.question.companions : undefined;
+    expect(companions?.map((c) => c.key)).toEqual(["state"]);
+    expect(companions?.[0].onlyIf).toEqual({ key: "country", in: ["in"] });
+  });
+
+  it("saves a whole card at once and moves past it", () => {
+    const { answers, path } = answerAll(basics);
+    const r = applyAnswers(kb, answers, path, [
+      { key: "country", input: { values: ["in"] } },
+      { key: "state", input: { values: ["kerala"] } },
+    ]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.answers.state).toEqual({ values: ["kerala"] });
+    expect(r.path).toEqual(["name", "sex", "age", "country", "state"]);
+    expect(r.state.view.kind === "question" && r.state.view.question.key).toBe("pregnancy");
+  });
+
+  it("rejects mixing questions from different cards", () => {
+    const { answers, path } = answerAll(basics);
+    const r = applyAnswers(kb, answers, path, [
+      { key: "country", input: { values: ["in"] } },
+      { key: "diet", input: { values: ["veg"] } },
+    ]);
+    expect(r).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it("Back to a card's second question shows the whole card, pre-filled", () => {
+    const { answers, path } = answerAll({ ...basics, country: { values: ["in"] }, state: { values: ["kerala"] } });
+    const v = questionView(kb, answers, path, "state");
+    expect(v?.kind === "question" && v.question.key).toBe("country");
+    expect(v?.kind === "question" && v.question.companions?.[0]).toMatchObject({ key: "state", answer: { values: ["kerala"] } });
+  });
+
+  it("a health area's follow-up appears on the same card once the answer calls for it", () => {
+    // Walk to the sleep card with neutral answers (someone who prioritised sleep).
+    const script: Answers = { ...basics, country: { values: ["us"] }, pregnancy: { values: ["no"] }, height: { number: 160 }, weight: { number: 58 }, priorities: { values: ["sleep"] }, diet: { values: ["veg"] }, checkin: { values: ["sleep"] } };
+    let answers: Answers = {};
+    for (let i = 0; i < 40; i++) {
+      const s = nextStep(kb, answers);
+      if (s.kind !== "question" || s.question.key === "sleep") break;
+      const q = s.question;
+      answers = {
+        ...answers,
+        [q.key]:
+          script[q.key] ??
+          (q.type === "grid"
+            ? { grid: Object.fromEntries((q.rows ?? []).map((r) => [r.key, "d1"])) }
+            : q.type === "number"
+              ? { number: 30 }
+              : { values: [q.options!.find((o) => o.exclusive)?.value ?? q.options![0].value] }),
+      };
+    }
+    const v = frontierView(kb, answers, Object.keys(answers));
+    expect(v.kind === "question" && v.question.key).toBe("sleep");
+    const follow = v.kind === "question" ? v.question.companions?.find((c) => c.key === "sleep_hours") : undefined;
+    expect(follow?.onlyIf?.key).toBe("sleep");
+    expect(follow?.onlyIf?.in).toEqual(expect.arrayContaining(["falling", "waking", "unrested"]));
   });
 });

@@ -137,3 +137,23 @@ test("an email typo gets a 'Did you mean…?' prompt before the report is sent",
   await page.waitForURL("**/result/**", { timeout: 20_000 });
   await expect(page.getByText(/sent to ty\*\*\*@gmail\.com/)).toBeVisible();
 });
+
+test("Retake starts a fresh assessment; the old report keeps working", async ({ page }) => {
+  const tracker = trackView(page);
+  await startAssessment(page);
+  await runAssessment(page, tracker, { sex: "Male" });
+  await unlock(page, "retake.e2e@example.com");
+  const reportUrl = page.url();
+
+  await page.getByRole("button", { name: "Retake" }).click();
+  await page.waitForURL((u) => new URL(u).pathname === "/");
+  // No "Welcome back" for the finished assessment, and starting goes to the first question.
+  await expect(page.getByText("Welcome back! Your answers are saved.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Start the assessment" }).click();
+  await page.waitForURL("**/q");
+  await expect(page.getByRole("heading", { name: "Let's get started. What should we call you?" })).toBeVisible();
+
+  // The earlier report is still there at its own link.
+  await page.goto(reportUrl);
+  await expect(page.getByRole("heading", { name: /Made for/ })).toBeVisible();
+});

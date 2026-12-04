@@ -48,7 +48,7 @@ test("stressed desk worker on anxiety medicine → stress & sleep lead, consult 
   expect(areas.slice(0, 2).sort()).toEqual(["Sleep", "Stress"]);
   await expect(page.getByText("You chose this as a top priority").first()).toBeVisible();
 
-  const cta = page.getByRole("link", { name: /View COMPLETE\+ on fuyl\.in/ });
+  const cta = page.getByRole("link", { name: /Explore FUYL/ });
   const href = await cta.getAttribute("href");
   expect(href).toMatch(/^\/go\/[A-Za-z0-9_-]+$/);
   const go = await page.request.get(href!, { maxRedirects: 0 });
@@ -97,7 +97,7 @@ test("person with no issues → short path, clean result", async ({ page }) => {
   await unlock(page, "sam.e2e@example.com");
   await expect(page.locator("article h3").first()).toHaveText("Energy");
   await expect(page.getByRole("heading", { name: "Before you start" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /View COMPLETE\+ on fuyl\.in/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Explore FUYL/ })).toBeVisible();
 });
 
 test("thyroid medicine → consult note naming the right ingredients", async ({ page }) => {
@@ -107,7 +107,8 @@ test("thyroid medicine → consult note naming the right ingredients", async ({ 
   await unlock(page, "thyroid.e2e@example.com");
   await expect(page.getByText("Thyroid condition or medicine", { exact: true })).toBeVisible();
   await expect(page.getByText(/Relevant ingredients: KSM-66® Ashwagandha, Iodine, Selenium/)).toBeVisible();
-  await expect(page.getByText(/Please check with your doctor before starting — see the note above/)).toBeVisible();
+  // The "Where FUYL fits" section flags the doctor check (emphasised when there's a consult note).
+  await expect(page.getByText("Consult your doctor before use.")).toBeVisible();
 });
 
 test("over-55 → healthy-ageing deep dive and result", async ({ page }) => {
@@ -139,7 +140,7 @@ test("pregnancy → stop screen, no product", async ({ page }) => {
   const { end } = await runAssessment(page, tracker, { sex: "Female", pregnancy: "I'm pregnant" });
   expect(end).toBe("stopped");
   await expect(page.getByText(/aren’t recommended during pregnancy|aren't recommended during pregnancy/)).toBeVisible();
-  await expect(page.getByRole("link", { name: /View COMPLETE\+/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /View COMPLETE\+|Explore FUYL/ })).toHaveCount(0);
 });
 
 test("nobody can flood a stranger's inbox: at most 3 report emails per address per day", async ({ browser }) => {

@@ -109,6 +109,14 @@ export function QuestionEditor({
                 </select>
               </Field>
             )}
+            <Field label="Screen (optional)" hint="Questions with the same screen name are asked together on one card, e.g. “location” for country + state.">
+              <input
+                value={q.screen ?? ""}
+                onChange={(e) => set("screen", e.target.value.trim() ? e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "") : undefined)}
+                className={`${inputCls} font-mono`}
+                placeholder="e.g. location"
+              />
+            </Field>
             <Field label="Tier" hint="Follow-ups are dropped once the question cap is reached.">
               <select value={q.tier} onChange={(e) => set("tier", e.target.value as Question["tier"])} className={inputCls}>
                 <option value="core">Core — always asked when shown</option>

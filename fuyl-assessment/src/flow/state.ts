@@ -1,14 +1,19 @@
 import {
   buildContext,
+  evaluate,
   maxScores,
   nextStep,
+  orderedQuestions,
   prune,
+  renderForUser,
   renderQuestionByKey,
   validateAnswer,
   type Answer,
   type AnswerInput,
   type Answers,
+  type Condition,
   type KnowledgeBase,
+  type Question,
   type RenderedQuestion,
 } from "@/engine";
 
@@ -43,6 +48,16 @@ export interface ClientQuestion {
   max?: number;
   unit?: string;
   maxLength?: number;
+  /** The other questions asked on the same screen (card), in order. */
+  companions?: ClientCompanion[];
+}
+
+/** A question shown on the same card as the main one. */
+export interface ClientCompanion extends Omit<ClientQuestion, "companions"> {
+  /** Shown only while an earlier question on this card has one of these answers (e.g. state → country "in"). */
+  onlyIf?: { key: string; in: string[] };
+  /** Its current answer (when editing). */
+  answer?: Answer;
 }
 
 export type View =
@@ -121,15 +136,63 @@ export function insightFor(kb: KnowledgeBase, key: string, answer: Answer | unde
   return q.options?.find((o) => answer.values!.includes(o.value) && o.insight)?.insight;
 }
 
+/** A simple "answer X is one of …" clause on a question that's on the same card, if the condition has one. */
+function cardClause(cond: Condition | undefined, onCard: Set<string>): { key: string; in: string[] } | undefined {
+  if (!cond) return undefined;
+  if ("answer" in cond && "in" in cond && onCard.has(cond.answer)) return { key: cond.answer, in: cond.in };
+  if ("any" in cond) for (const c of cond.any) {
+    const hit = cardClause(c, onCard);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+/**
+ * The other questions on the lead question's screen: those visible now, plus
+ * any whose condition depends on an earlier answer on the same card (shown
+ * as soon as that answer is picked). Only questions after the lead, in order.
+ */
+function companionsFor(kb: KnowledgeBase, kept: Answers, lead: Question): ClientCompanion[] {
+  if (!lead.screen) return [];
+  const ctx = buildContext(kb, kept);
+  const ordered = orderedQuestions(kb);
+  const after = ordered.slice(ordered.findIndex((q) => q.key === lead.key) + 1).filter((q) => q.screen === lead.screen);
+  const onCard = new Set([lead.key]);
+  const out: ClientCompanion[] = [];
+  for (const q of after) {
+    const clause = cardClause(q.showIf, onCard);
+    if (!clause && !evaluate(q.showIf, ctx)) continue;
+    onCard.add(q.key);
+    const { companions: _c, ...client } = toClientQuestion(renderForUser(kb, kept, q));
+    void _c;
+    out.push({ ...client, ...(clause ? { onlyIf: clause } : {}), ...(has(kept, q.key) ? { answer: kept[q.key] } : {}) });
+  }
+  return out;
+}
+
+/** A screen's lead: the first question on that card that's answered or visible (so Back to "weight" shows height + weight). */
+function screenLead(kb: KnowledgeBase, kept: Answers, q: Question): Question {
+  if (!q.screen) return q;
+  const ctx = buildContext(kb, kept);
+  return orderedQuestions(kb).find((x) => x.screen === q.screen && (has(kept, x.key) || evaluate(x.showIf, ctx))) ?? q;
+}
+
+const withCompanions = (kb: KnowledgeBase, kept: Answers, lead: Question, cq: ClientQuestion): ClientQuestion => {
+  const companions = companionsFor(kb, kept, lead);
+  return companions.length ? { ...cq, companions } : cq;
+};
+
 /** The view at the frontier — the next unanswered question, a stop, or completion. */
 export function frontierView(kb: KnowledgeBase, answers: Answers, path: string[]): View {
   const step = nextStep(kb, answers);
   const backKey = path.at(-1);
   if (step.kind === "complete") return { kind: "complete" };
   if (step.kind === "stopped") return { kind: "stopped", title: step.rule.title, message: step.rule.message, backKey };
+  const kept = prune(kb, answers);
+  const lead = kb.questions.find((q) => q.key === step.question.key)!;
   return {
     kind: "question",
-    question: toClientQuestion(step.question),
+    question: withCompanions(kb, kept, lead, toClientQuestion(step.question)),
     progress: step.progress,
     backKey,
     answered: step.answeredCount,
@@ -147,13 +210,16 @@ export function questionView(kb: KnowledgeBase, answers: Answers, path: string[]
   if (!has(kept, key) && !isFrontier) return null;
   if (isFrontier) return frontierView(kb, kept, path);
 
+  // Questions on a shared card are shown (and edited) together, from the card's first question.
+  const lead = screenLead(kb, kept, kb.questions.find((x) => x.key === key)!);
+  if (lead.key !== key && has(kept, lead.key)) key = lead.key;
   const q = renderQuestionByKey(kb, kept, key);
   if (!q) return null;
   const idx = path.indexOf(key);
   const progress = frontier.kind === "question" ? frontier.progress : 1;
   return {
     kind: "question",
-    question: toClientQuestion(q),
+    question: withCompanions(kb, kept, lead.key === key ? lead : kb.questions.find((x) => x.key === key)!, toClientQuestion(q)),
     answer: kept[key],
     progress: Math.min(progress, path.length ? (idx + 1) / (path.length + 1) : 0),
     backKey: idx > 0 ? path[idx - 1] : undefined,
@@ -175,6 +241,7 @@ export function applyAnswer(
   path: string[],
   key: string,
   input: AnswerInput,
+  opts: { allowVisible?: boolean } = {},
 ): ApplyResult {
   const question = kb.questions.find((q) => q.key === key);
   if (!question) return { ok: false, error: "This question isn't available right now.", status: 409 };
@@ -182,7 +249,9 @@ export function applyAnswer(
   const frontier = nextStep(kb, kept);
   const isFrontier = frontier.kind === "question" && frontier.question.key === key;
   const isEdit = has(kept, key);
-  if (!isFrontier && !isEdit) return { ok: false, error: "This question isn't available right now.", status: 409 };
+  // On a shared card, a question can be answered as soon as it's visible (e.g. a sleep follow-up when editing).
+  const isVisible = Boolean(opts.allowVisible) && evaluate(question.showIf, buildContext(kb, kept));
+  if (!isFrontier && !isEdit && !isVisible) return { ok: false, error: "This question isn't available right now.", status: 409 };
 
   // Grid questions must answer exactly the rows shown to this person.
   const requiredRows = question.type === "grid" ? (renderQuestionByKey(kb, kept, key)?.rows ?? []).map((r) => r.key) : undefined;
@@ -198,4 +267,24 @@ export function applyAnswer(
     (followingKey && questionView(kb, nextAnswers, nextPath, followingKey)) || frontierView(kb, nextAnswers, nextPath);
 
   return { ok: true, answers: nextAnswers, path: nextPath, state: { view, path: nextPath } };
+}
+
+/**
+ * Save every answer on one card, in order (e.g. country then state). The
+ * first must be the card's lead question; the others must be on the same
+ * card. Afterwards the user moves on from the card's last question.
+ */
+export function applyAnswers(kb: KnowledgeBase, answers: Answers, path: string[], items: { key: string; input: AnswerInput }[]): ApplyResult & { failedKey?: string } {
+  if (!items.length) return { ok: false, error: "Nothing to save.", status: 400 };
+  const lead = kb.questions.find((q) => q.key === items[0].key);
+  if (items.length > 1 && (!lead?.screen || items.slice(1).some((i) => kb.questions.find((q) => q.key === i.key)?.screen !== lead.screen))) {
+    return { ok: false, error: "These questions aren't on the same screen.", status: 400 };
+  }
+  let cur: ApplyResult = { ok: true, answers, path, state: { view: { kind: "complete" }, path } };
+  for (const [n, item] of items.entries()) {
+    const r = applyAnswer(kb, cur.ok ? cur.answers : answers, cur.ok ? cur.path : path, item.key, item.input, { allowVisible: n > 0 });
+    if (!r.ok) return { ...r, failedKey: item.key };
+    cur = r;
+  }
+  return cur;
 }

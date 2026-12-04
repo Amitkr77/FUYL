@@ -27,7 +27,7 @@ describe("food questions use regional wording", () => {
   });
 
   it("rice- and wheat-based diets give different estimates", () => {
-    const week = (rice: string, wheat: string) => ({ rice, wheat, dairy: "d1", pulses: "d1", greens: "w3", veg: "d1", fruits: "d1", nuts: "w1", millets: "never" });
+    const week = (rice: string, wheat: string) => ({ rice, wheat, dairy: "d1", pulses: "d1", greens: "w3", veg: "d1", fruits: "d1", nuts: "w1", millets: "never", outside: "w1", sweets: "w1" });
     const iron = (rice: string, wheat: string) =>
       buildResult(kb, { ...base, country: { values: ["in"] }, pregnancy: { values: ["no"] }, priorities: { values: ["energy"] }, diet_week: { grid: week(rice, wheat) } }).nutrients!.rows.find(
         (r) => r.key === "iron",

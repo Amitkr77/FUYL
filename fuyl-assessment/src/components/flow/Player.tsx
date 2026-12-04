@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useIsPresent, useReducedMotion } from "motion/react";
 import { ArrowLeft, CheckCircle2, HeartPulse, Lightbulb, Printer, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
 import type { AnswerInput } from "@/engine";
 import type { FlowState, View } from "@/flow/state";
@@ -141,7 +141,8 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
     if (state?.view.kind === "complete") router.replace("/summary");
   }, [state, router]);
 
-  async function submit(input: AnswerInput) {
+  /** Save one answer, or every answer on a shared card (`items`). */
+  async function submit(input: AnswerInput, items?: { key: string; input: AnswerInput }[]) {
     if (!state || state.view.kind !== "question" || busy) return;
     setBusy(true);
     setError(null);
@@ -150,7 +151,7 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
     try {
       const r = await api<StateResponse>("/api/answer", {
         method: "POST",
-        body: JSON.stringify({ key: state.view.question.key, input }),
+        body: JSON.stringify(items ? { answers: items } : { key: state.view.question.key, input }),
       });
       setDirection(1);
       setMisses(0);
@@ -325,15 +326,18 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
         {!view ? (
           <Skeleton />
         ) : (
-          <AnimatePresence mode="wait" initial={false} custom={direction}>
+          // popLayout: the new card appears at once while the old one fades away (no waiting for it to leave).
+          <AnimatePresence mode="popLayout" initial={false} custom={direction}>
             <m.div
               key={viewKey(view)}
               custom={direction}
               initial={{ opacity: 0, y: offset * direction * 0.5, filter: reduce ? "none" : "blur(6px)" }}
               animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
               exit={{ opacity: 0, y: -offset * direction * 0.5, filter: reduce ? "none" : "blur(6px)" }}
-              transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+              // Quick swap: the old card leaves and the new one arrives in ~0.3 s in total.
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             >
+              <InertWhenLeaving>
               {view.kind === "question" && (
                 <QuestionCard
                   question={view.question}
@@ -341,6 +345,7 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
                   busy={busy}
                   error={error}
                   onSubmit={submit}
+                  onSubmitMany={(items) => submit(items[0].input, items)}
                   assist={
                     assisted
                       ? {
@@ -356,6 +361,7 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
               )}
               {view.kind === "stopped" && <StopScreen title={view.title} message={view.message} />}
               {view.kind === "complete" && <Skeleton />}
+              </InertWhenLeaving>
             </m.div>
           </AnimatePresence>
         )}
@@ -445,6 +451,19 @@ function StopScreen({ title, message }: { title: string; message: string }) {
           Visit fuyl.in
         </a>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The outgoing card fades out while the next one appears; while it leaves it's
+ * inert (can't be clicked, focused or read out), so only the new card is live.
+ */
+function InertWhenLeaving({ children }: { children: React.ReactNode }) {
+  const present = useIsPresent();
+  return (
+    <div inert={!present} aria-hidden={present ? undefined : true}>
+      {children}
     </div>
   );
 }

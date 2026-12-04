@@ -13,6 +13,7 @@ import { NutrientExplorer } from "@/components/result/charts/NutrientExplorer";
 import { ProfileRadar } from "@/components/result/charts/ProfileRadar";
 import { WellnessScore } from "@/components/result/charts/WellnessScore";
 import { BmiCard } from "@/components/result/charts/BmiCard";
+import { FocusAreaTiles, KpiStrip, NutritionSnapshot, WhereFuylFits } from "@/components/result/SummaryBlocks";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { connectDB } from "@/lib/db";
@@ -76,9 +77,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
       <>
         <SmoothScroll />
         <SiteHeader>
-          <Link href="/" className="text-sm font-medium text-teal-deep underline-offset-4 hover:underline">
-            Retake
-          </Link>
+          <RetakeButton />
         </SiteHeader>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-4 sm:px-6 sm:pt-8">
@@ -100,6 +99,11 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
               </Link>
             </div>
           </div>
+          {result.findings?.headline && (
+            <Reveal>
+              <p className="mt-3 max-w-2xl text-lg leading-snug text-muted">{result.findings.headline}</p>
+            </Reveal>
+          )}
           <h2 id="summary-heading" className="sr-only">
             Summary
           </h2>
@@ -116,106 +120,106 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
             </Reveal>
           )}
 
-          <div className="mt-6 space-y-6">
-            {result.wellness && (
-              <Reveal>
-                <WellnessScore wellness={result.wellness} />
-              </Reveal>
-            )}
-            {result.body && (
-              <Reveal>
-                <BmiCard body={result.body} />
-              </Reveal>
-            )}
-            {result.findings && (
-              <Reveal>
-                <FindingsCard findings={result.findings} stats={result.showProduct ? stats : undefined} />
-              </Reveal>
+          {/* At a glance */}
+          <Reveal className="mt-6">
+            <KpiStrip result={result} />
+          </Reveal>
+
+          <div className="mt-10 space-y-12">
+            {(result.wellness || result.body) && (
+              <div className="space-y-6">
+                {result.wellness && (
+                  <Reveal id="wellness" className="scroll-mt-24">
+                    <WellnessScore wellness={result.wellness} />
+                  </Reveal>
+                )}
+                {result.body && (
+                  <Reveal id="body" className="scroll-mt-24">
+                    <BmiCard body={result.body} />
+                  </Reveal>
+                )}
+              </div>
             )}
 
             {result.areas.length > 0 && (
-              <section aria-labelledby="top-areas-heading">
+              <section id="areas" aria-labelledby="top-areas-heading" className="scroll-mt-24">
                 <h2 id="top-areas-heading" className="font-display text-2xl text-forest sm:text-3xl">
                   Your focus areas
                 </h2>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {result.areas.map((a) => (
-                    <Reveal key={a.key}>
-                      <article className="glass h-full rounded-[var(--radius-glass)] p-5 sm:p-6">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <h3 className="font-display text-xl text-forest">{a.name}</h3>
-                          <span className="rounded-full bg-sage px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.1em] text-forest">{LEVEL_LABEL[a.level]}</span>
-                        </div>
-                        <div className="mt-3">
-                          <MatchBar value={a.match} label={`${a.name} match`} />
-                        </div>
-                        <p className="mt-3 text-sm leading-relaxed text-muted">{a.isPriority ? "You chose this as a top priority" : (a.reasons[0] ?? a.copy)}</p>
-                      </article>
-                    </Reveal>
-                  ))}
-                </div>
+                <Reveal className="mt-4">
+                  <FocusAreaTiles areas={result.areas} />
+                </Reveal>
               </section>
             )}
 
-            {/* The way into the full report. */}
-            <Reveal>
-              <div className="glass-strong flex flex-col gap-5 rounded-[var(--radius-glass)] p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <h2 className="font-display text-2xl text-forest">Want the full picture?</h2>
-                  <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-sm text-muted sm:grid-cols-2">
-                    {[
-                      "Why each focus area matters for you, and simple habits that help",
-                      "Every vitamin and mineral: your meals, one serve and safe limits",
-                      "What’s in one serve, blend by blend",
-                      "All your answers in one place",
-                    ].map((t) => (
-                      <li key={t} className="flex gap-2">
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-deep" aria-hidden /> {t}
-                      </li>
-                    ))}
-                  </ul>
+            {result.showProduct && result.nutrients && (
+              <section aria-labelledby="nutrition-glance-heading">
+                <h2 id="nutrition-glance-heading" className="font-display text-2xl text-forest sm:text-3xl">
+                  Your nutrition at a glance
+                </h2>
+                <Reveal className="mt-4">
+                  <NutritionSnapshot nutrients={result.nutrients} detailHref={detailHref} />
+                </Reveal>
+              </section>
+            )}
+
+            {result.showProduct ? (
+              <Reveal>
+                <WhereFuylFits areas={result.areas} goHref={`/go/${token}`} consult={checks.length > 0} />
+              </Reveal>
+            ) : (
+              <Reveal>
+                <div className="glass-strong rounded-[var(--radius-glass)] p-6 sm:p-8">
+                  <h2 className="font-display text-2xl text-forest">Please speak to your doctor first</h2>
+                  <p className="mt-3 text-[15px] leading-relaxed text-muted">
+                    Based on your answers we can&rsquo;t recommend COMPLETE+ right now. Your doctor can advise on the right nutrition for you.
+                  </p>
                 </div>
-                <Link href={detailHref} className="inline-flex h-14 shrink-0 items-center justify-center gap-2 rounded-full bg-forest px-8 text-[15px] font-medium text-white shadow-[0_12px_30px_-12px_rgba(18,41,31,0.6)] hover:bg-forest-soft">
-                  View detailed report <ArrowRight className="h-4 w-4" aria-hidden />
-                </Link>
-              </div>
-            </Reveal>
+              </Reveal>
+            )}
 
             {/* Safety stays in the summary, always. */}
             <section id="safety" aria-labelledby="safety-heading" className="scroll-mt-24">
               <h2 id="safety-heading" className="sr-only">
-                Safety and next steps
+                Safety
               </h2>
-              <div className="grid items-start gap-6 xl:grid-cols-2">
-                <Reveal>
-                  {result.safety.notes.length > 0 ? (
-                    <SafetyCard level={result.safety.level} notes={result.safety.notes} />
-                  ) : (
-                    <div className="glass flex items-start gap-3 rounded-[var(--radius-glass)] p-6 sm:p-8">
-                      <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-teal-deep" aria-hidden />
-                      <div>
-                        <h3 className="font-display text-xl text-forest">No safety concerns</h3>
-                        <p className="mt-1 text-sm leading-relaxed text-muted">
-                          Nothing in your answers suggests you should avoid any ingredient. If your health or medicines change, take the assessment again.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </Reveal>
-                <Reveal className="h-full" delay={0.05}>
-                  {result.showProduct ? (
-                    <ProductCard product={product} result={result} token={token} />
-                  ) : (
-                    <div className="glass-strong h-full rounded-[var(--radius-glass)] p-6 sm:p-8">
-                      <h3 className="font-display text-2xl text-forest">Please speak to your doctor first</h3>
-                      <p className="mt-3 text-[15px] leading-relaxed text-muted">
-                        Based on your answers we can&rsquo;t recommend COMPLETE+ right now. Your doctor can advise on the right nutrition for you.
-                      </p>
-                    </div>
-                  )}
-                </Reveal>
-              </div>
+              <Reveal>
+                {result.safety.notes.length > 0 ? (
+                  <SafetyCard level={result.safety.level} notes={result.safety.notes} />
+                ) : (
+                  <div className="glass flex items-center gap-3 rounded-[var(--radius-glass)] p-5">
+                    <ShieldCheck className="h-6 w-6 shrink-0 text-teal-deep" aria-hidden />
+                    <p className="text-sm text-forest">
+                      <strong className="font-medium">No safety concerns</strong> came up in your answers. If your health or medicines change, take the assessment again.
+                    </p>
+                  </div>
+                )}
+              </Reveal>
             </section>
+
+            {/* The way into the full report. */}
+            <Reveal>
+              <div className="flex flex-col gap-5 rounded-[var(--radius-glass)] bg-forest p-6 text-white sm:p-8 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <h2 className="font-display text-2xl">Want the full picture?</h2>
+                  <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-sm text-white/80 sm:grid-cols-2">
+                    {[
+                      "Why each focus area matters, with simple habits",
+                      "Every vitamin and mineral, your meals and safe limits",
+                      "What’s in one serve, blend by blend",
+                      "All your answers in one place",
+                    ].map((t) => (
+                      <li key={t} className="flex gap-2">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#9fd6c2]" aria-hidden /> {t}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <Link href={detailHref} className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-7 text-[15px] font-medium text-forest hover:bg-cream">
+                  View detailed report <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              </div>
+            </Reveal>
 
             <Reveal>
               <SupportCard />
@@ -235,9 +239,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
     <>
       <SmoothScroll />
       <SiteHeader wide>
-        <Link href="/" className="text-sm font-medium text-teal-deep underline-offset-4 hover:underline">
-          Retake
-        </Link>
+        <RetakeButton />
       </SiteHeader>
 
       <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-20 pt-4 sm:pt-8 lg:px-8">
@@ -640,5 +642,16 @@ function SupportCard() {
         </ul>
       </div>
     </section>
+  );
+}
+
+/** Start a fresh assessment: clears this browser's finished one (the report keeps its own link). */
+function RetakeButton() {
+  return (
+    <form action="/api/retake" method="post">
+      <button type="submit" className="text-sm font-medium text-teal-deep underline-offset-4 hover:underline">
+        Retake
+      </button>
+    </form>
   );
 }

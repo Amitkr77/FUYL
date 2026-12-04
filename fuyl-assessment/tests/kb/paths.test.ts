@@ -56,10 +56,34 @@ describe("question paths are personalised", () => {
     expect(people.stressed).toEqual(expect.arrayContaining(["sleep", "sleep_hours", "stress", "stress_impact", "focus"]));
     // Ticking digestive discomfort skips the "how's your digestion?" gate and goes straight to details.
     expect(people.gut60).not.toContain("gut");
-    expect(people.gut60).toEqual(expect.arrayContaining(["gut_issues", "gut_freq"]));
+    expect(people.gut60).toContain("gut_issues");
   });
 
   it("safety questions are still asked of everyone", () => {
     for (const p of Object.values(people)) expect(p).toEqual(expect.arrayContaining(["age", "health_gate", "allergies"]));
+  });
+});
+
+/** Screens (cards) a person sees: questions sharing a screen with an earlier asked question don't add one. */
+function screens(asked: string[]): number {
+  const seen = new Set<string>();
+  return asked.filter((k) => {
+    const scr = kb.questions.find((q) => q.key === k)?.screen;
+    if (!scr) return true;
+    if (seen.has(scr)) return false;
+    seen.add(scr);
+    return true;
+  }).length;
+}
+
+describe("the assessment is short", () => {
+  it("someone with no concerns sees about 15 screens", () => {
+    expect(screens(people.healthy)).toBeLessThanOrEqual(16);
+    expect(screens(people.runner)).toBeLessThanOrEqual(17);
+  });
+
+  it("someone with several concerns sees about 25 screens", () => {
+    expect(screens(people.stressed)).toBeLessThanOrEqual(26);
+    expect(screens(people.gut60)).toBeLessThanOrEqual(24);
   });
 });

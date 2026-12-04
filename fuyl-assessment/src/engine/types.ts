@@ -91,6 +91,12 @@ export interface NumberBand {
 export type QuestionType = "single" | "multi" | "number" | "text" | "grid";
 
 export interface Question {
+  /**
+   * Questions with the same screen name are asked together on one card (e.g.
+   * country + state). A later question whose condition depends on an earlier
+   * one on the same card appears as soon as that answer is picked.
+   */
+  screen?: string;
   key: string;
   block: BlockKey;
   /** Order within the block. */

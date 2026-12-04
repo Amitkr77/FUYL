@@ -5,7 +5,8 @@ import { ArrowUp, Check, ChevronDown, Info, Sparkles } from "lucide-react";
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Answer, AnswerInput } from "@/engine";
-import type { ClientOption, ClientQuestion } from "@/flow/state";
+import type { ClientCompanion, ClientOption, ClientQuestion } from "@/flow/state";
+import { convertUnits } from "@/chat/understand";
 import { Button } from "@/components/ui/Button";
 
 /**
@@ -31,6 +32,7 @@ export function QuestionCard({
   busy,
   error,
   onSubmit,
+  onSubmitMany,
   assist,
 }: {
   question: ClientQuestion;
@@ -38,8 +40,11 @@ export function QuestionCard({
   busy: boolean;
   error: string | null;
   onSubmit: (input: AnswerInput) => void;
+  /** Save every answer on a shared card at once. */
+  onSubmitMany?: (items: { key: string; input: AnswerInput }[]) => void;
   assist?: AssistProps;
 }) {
+  const multiCard = Boolean(question.companions?.length && onSubmitMany);
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   // After a question changes, move focus to its heading (choice questions) so
@@ -47,7 +52,12 @@ export function QuestionCard({
   // page body. Text/number questions focus their input instead.
   useEffect(() => {
     if (question.type === "number" || question.type === "text") return;
-    const t = setTimeout(() => headingRef.current?.focus({ preventScroll: true }), 50);
+    const t = setTimeout(() => {
+      // Don't take focus from someone already moving through this card's options.
+      const active = document.activeElement;
+      if (active && active !== document.body && headingRef.current?.parentElement?.contains(active)) return;
+      headingRef.current?.focus({ preventScroll: true });
+    }, 50);
     return () => clearTimeout(t);
   }, [question.key, question.type]);
 
@@ -64,6 +74,11 @@ export function QuestionCard({
       {question.helper && <p className="mt-3 text-center text-sm text-muted">{question.helper}</p>}
       {question.why && <WhyWeAsk text={question.why} />}
 
+      {multiCard ? (
+        <div className="mt-6">
+          <CardForm question={question} answer={answer} busy={busy} labelledBy={headingId} onSubmitMany={onSubmitMany!} />
+        </div>
+      ) : (
       <div className="mt-6">
         <div className={clsx("rounded-3xl transition-shadow duration-500", assist?.highlightOptions && "shadow-[0_0_0_3px_rgba(85,132,118,0.35)] p-2")}>
           {question.type === "single" && question.display === "select" && (!assist || assist.showOptions) && (
@@ -95,6 +110,8 @@ export function QuestionCard({
           </p>
         )}
       </div>
+
+      )}
 
       <p role="alert" aria-live="polite" className="mt-4 min-h-5 text-center text-sm text-ember-deep">
         {error}
@@ -253,7 +270,8 @@ function SingleChoice({
     setPicked(value);
     clearTimeout(timer.current);
     // A short beat so the selection registers visually before moving on.
-    timer.current = setTimeout(() => onSubmit({ values: [value] }), 260);
+    // Send straight away; the tile stays highlighted until the next card arrives.
+    timer.current = setTimeout(() => onSubmit({ values: [value] }), 0);
   };
   useNumberKeys(options.length, (i) => choose(options[i].value));
 
@@ -652,9 +670,236 @@ function GridChoice({
  * while the options scroll, then settles in place under them.
  */
 function StickyAction({ children }: { children: React.ReactNode }) {
+  // The soft backing only shows while the button is pinned over content (when the
+  // list is taller than the screen); otherwise the action just sits under the options.
+  const sentinel = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top > 0), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <div className="sticky bottom-0 z-10 -mx-5 mt-3 flex justify-center bg-gradient-to-t from-white/95 via-white/80 to-transparent px-5 pb-4 pt-6 sm:-mx-10 sm:px-10">
-      {children}
+    <>
+      <div
+        className={clsx(
+          "sticky bottom-0 z-10 -mx-5 mt-3 flex justify-center px-5 pb-4 pt-6 transition-[background-color] duration-200 sm:-mx-10 sm:px-10",
+          stuck ? "bg-gradient-to-t from-white/95 via-white/80 to-transparent" : "bg-transparent",
+        )}
+      >
+        {children}
+      </div>
+      <div ref={sentinel} aria-hidden className="h-px" />
+    </>
+  );
+}
+
+type CardItem = ClientQuestion | ClientCompanion;
+type CardValue = string | string[];
+
+const initialValue = (q: CardItem, a?: Answer): CardValue | undefined =>
+  q.type === "multi" ? a?.values : q.type === "number" ? (a?.number !== undefined ? String(a.number) : undefined) : q.type === "text" ? a?.text : a?.values?.[0];
+
+/** Typed number → whole number, understanding units ("5 ft 6", "140 lbs", "62.5"). */
+function parseNumber(q: CardItem, raw: string): number | undefined {
+  const t = raw.trim();
+  if (!t) return undefined;
+  if (/^\d+$/.test(t)) return Number(t);
+  return convertUnits({ unit: q.unit } as Parameters<typeof convertUnits>[0], t) ?? (/^\d+(\.\d+)?$/.test(t) ? Math.round(Number(t)) : undefined);
+}
+
+/**
+ * One card, several questions (e.g. where you live; height & weight; a health
+ * area and its follow-up). Later questions appear as soon as an earlier answer
+ * calls for them; one Continue saves them all.
+ */
+function CardForm({
+  question,
+  answer,
+  busy,
+  labelledBy,
+  onSubmitMany,
+}: {
+  question: ClientQuestion;
+  answer?: Answer;
+  busy: boolean;
+  labelledBy: string;
+  onSubmitMany: (items: { key: string; input: AnswerInput }[]) => void;
+}) {
+  const items: CardItem[] = [question, ...(question.companions ?? [])];
+  const [values, setValues] = useState<Record<string, CardValue | undefined>>(() =>
+    Object.fromEntries(items.map((q, i) => [q.key, initialValue(q, i === 0 ? answer : (q as ClientCompanion).answer)])),
+  );
+  const set = (key: string, v: CardValue | undefined) => setValues((cur) => ({ ...cur, [key]: v }));
+  const shown = items.filter((q) => {
+    const c = (q as ClientCompanion).onlyIf;
+    if (!c) return true;
+    const v = values[c.key];
+    return Array.isArray(v) ? v.some((x) => c.in.includes(x)) : v !== undefined && c.in.includes(v);
+  });
+  const numberError = (q: CardItem) => {
+    if (q.type !== "number") return null;
+    const raw = values[q.key];
+    if (typeof raw !== "string" || !raw.trim()) return null;
+    const n = parseNumber(q, raw);
+    if (n === undefined) return "Please enter a number.";
+    if (q.min !== undefined && n < q.min) return `Please enter at least ${q.min}${q.unit ? ` ${q.unit}` : ""}.`;
+    if (q.max !== undefined && n > q.max) return `Please enter no more than ${q.max}${q.unit ? ` ${q.unit}` : ""}.`;
+    return null;
+  };
+  const filled = (q: CardItem) => {
+    const v = values[q.key];
+    if (q.type === "number") return typeof v === "string" && v.trim() !== "" && !numberError(q);
+    return Array.isArray(v) ? v.length > 0 : Boolean(v);
+  };
+  const complete = shown.every(filled);
+
+  const toInput = (q: CardItem): AnswerInput => {
+    const v = values[q.key];
+    if (q.type === "number") return { number: parseNumber(q, v as string) };
+    if (q.type === "text") return { text: v as string };
+    return { values: Array.isArray(v) ? v : [v as string] };
+  };
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (complete && !busy) onSubmitMany(shown.map((q) => ({ key: q.key, input: toInput(q) })));
+      }}
+      className="mx-auto max-w-3xl space-y-7"
+    >
+      {shown.map((q, i) => {
+        const legendId = i === 0 ? labelledBy : `${q.key}-legend`;
+        return (
+          <m.div
+            key={q.key}
+            initial={i === 0 ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            role="group"
+            aria-labelledby={legendId}
+            className={i === 0 ? "" : "border-t border-line/50 pt-6"}
+          >
+            {i > 0 && (
+              <div className="mb-3 text-center">
+                <h2 id={legendId} className="font-display text-xl text-forest">
+                  {q.prompt}
+                </h2>
+                {q.helper && <p className="mt-1 text-sm text-muted">{q.helper}</p>}
+              </div>
+            )}
+            <CardControl q={q} value={values[q.key]} busy={busy} labelledBy={legendId} onChange={(v) => set(q.key, v)} error={numberError(q)} />
+          </m.div>
+        );
+      })}
+      <StickyAction>
+        <Button type="submit" size="lg" disabled={!complete} loading={busy}>
+          Continue
+        </Button>
+      </StickyAction>
+    </form>
+  );
+}
+
+function CardControl({
+  q,
+  value,
+  busy,
+  labelledBy,
+  onChange,
+  error,
+}: {
+  q: CardItem;
+  value: CardValue | undefined;
+  busy: boolean;
+  labelledBy: string;
+  onChange: (v: CardValue | undefined) => void;
+  error: string | null;
+}) {
+  const options = q.options ?? [];
+  if (q.type === "number" || q.type === "text") {
+    return (
+      <div className="mx-auto max-w-sm">
+        <div className="glass flex items-center gap-3 rounded-2xl px-5 focus-within:ring-2 focus-within:ring-teal/30">
+          <input
+            aria-labelledby={labelledBy}
+            value={typeof value === "string" ? value : ""}
+            onChange={(e) => onChange(e.target.value.slice(0, 40))}
+            disabled={busy}
+            inputMode={q.type === "number" ? "decimal" : "text"}
+            autoComplete="off"
+            placeholder={q.placeholder}
+            className="h-14 w-full bg-transparent text-center text-lg text-forest outline-none placeholder:text-muted/50"
+          />
+          {q.unit && <span className="shrink-0 text-sm text-muted">{q.unit}</span>}
+        </div>
+        {error && <p className="mt-1.5 text-center text-sm text-ember-deep">{error}</p>}
+      </div>
+    );
+  }
+  if (q.type === "single" && (q.display === "select" || options.length > 8)) {
+    return (
+      <div className="glass relative mx-auto w-full max-w-md rounded-2xl focus-within:ring-2 focus-within:ring-teal/30">
+        <select
+          aria-labelledby={labelledBy}
+          value={typeof value === "string" ? value : ""}
+          onChange={(e) => onChange(e.target.value || undefined)}
+          disabled={busy}
+          className="h-14 w-full appearance-none rounded-2xl bg-transparent px-5 pr-12 text-lg text-forest outline-none"
+        >
+          <option value="" disabled>
+            Choose…
+          </option>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" aria-hidden />
+      </div>
+    );
+  }
+  const multi = q.type === "multi";
+  const picked = Array.isArray(value) ? value : value ? [value] : [];
+  const toggle = (o: ClientOption) => {
+    tapFeedback();
+    if (!multi) return onChange(o.value);
+    if (picked.includes(o.value)) return onChange(picked.filter((v) => v !== o.value));
+    if (o.exclusive) return onChange([o.value]);
+    onChange([...picked.filter((v) => !options.find((x) => x.value === v)?.exclusive), o.value]);
+  };
+  return (
+    <div role={multi ? "group" : "radiogroup"} aria-labelledby={labelledBy} className={clsx("grid gap-2.5", options.length <= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-3")}>
+      {options.map((o) => {
+        const on = picked.includes(o.value);
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role={multi ? "checkbox" : "radio"}
+            aria-checked={on}
+            disabled={busy}
+            onClick={() => toggle(o)}
+            className={clsx(
+              "flex items-center gap-3 rounded-2xl px-4 py-3 text-left text-[15px] transition-[background-color,color] duration-150",
+              o.exclusive && "col-span-full",
+              on ? "bg-forest text-white" : "glass text-forest hover:bg-white/75",
+            )}
+          >
+            <span
+              className={clsx("flex h-5 w-5 shrink-0 items-center justify-center border", multi ? "rounded-md" : "rounded-full", on ? "border-white/60 bg-white/15" : "border-line bg-white/60")}
+              aria-hidden
+            >
+              {on && <Check className="h-3.5 w-3.5" />}
+            </span>
+            <span className="flex-1">{o.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

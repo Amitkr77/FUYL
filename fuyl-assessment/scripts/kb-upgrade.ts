@@ -30,7 +30,7 @@ import type { KnowledgeBase, Question } from "../src/engine";
 
 const apply = process.argv.includes("--apply");
 /** Questions the seed retired. Only these are removed — anything your team added stays. */
-const RETIRED_QUESTIONS = ["dairy", "fish", "fruitveg", "staple", "protein"];
+const RETIRED_QUESTIONS = ["dairy", "fish", "fruitveg", "staple", "protein", "energy_when", "sleep_habits", "gut_freq", "antibiotics", "fried", "eatout", "sugar"];
 
 /** Stable comparison (key order doesn't matter). */
 const canon = (v: unknown): string =>
@@ -97,7 +97,7 @@ async function main() {
     const r = deleteEntity(kb, "question", key);
     if (!r.ok) throw new Error(`question ${key}: ${r.error}`);
     kb = r.kb;
-    changes.push(`- question "${key}" (replaced by the "typical week" grid)`);
+    changes.push(`- question "${key}" (retired — shorter assessment)`);
   }
 
   if (!changes.length) console.log("The draft is already up to date. Nothing to do.");

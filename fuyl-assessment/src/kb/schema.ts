@@ -114,6 +114,7 @@ export const QuestionSchema = z
     maxLength: z.number().int().min(1).max(200).optional(),
     showIf: ConditionSchema.optional(),
     summaryTemplate: Text(200).optional(),
+    screen: Key.optional(),
     isPriorityQuestion: z.boolean().optional(),
     isNameQuestion: z.boolean().optional(),
   })

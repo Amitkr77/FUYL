@@ -70,6 +70,43 @@ export async function answer(page: Page, q: ClientQuestion, value: Script[string
   }
 }
 
+/** Labels of the options a scripted/neutral answer picks. */
+const labelsFor = (q: ClientQuestion, value: Script[string]) => (Array.isArray(value) ? value : [String(value)]);
+
+/**
+ * A card with several questions (e.g. country + state, height + weight):
+ * answer each one that's showing, then Continue once. Returns the extra keys answered.
+ */
+export async function answerCard(page: Page, lead: ClientQuestion, script: Script): Promise<string[]> {
+  await expect(page.getByRole("heading", { level: 1, name: lead.prompt, exact: true })).toBeVisible();
+  const items = [lead, ...(lead.companions ?? [])];
+  const picked: Record<string, string[]> = {};
+  const extra: string[] = [];
+  for (const [i, q] of items.entries()) {
+    const only = "onlyIf" in q ? q.onlyIf : undefined;
+    if (only) {
+      // Is it showing? It depends on the values picked above.
+      const chosen = picked[only.key] ?? [];
+      if (!chosen.some((v) => only.in.includes(v))) continue;
+    }
+    if (i > 0) extra.push(q.key);
+    const value = script[q.key] ?? neutralAnswer(q);
+    const group = i === 0 ? page.locator("form [role=group]").first() : page.getByRole("group", { name: q.prompt, exact: true }).first();
+    if (q.type === "number" || q.type === "text") {
+      await group.locator("input").fill(String(value));
+    } else if (q.type === "single" && (q.display === "select" || (q.options?.length ?? 0) > 8)) {
+      await group.locator("select").selectOption({ label: String(value) });
+      picked[q.key] = [q.options!.find((o) => o.label === String(value))!.value];
+    } else {
+      const labels = labelsFor(q, value);
+      for (const label of labels) await group.getByRole(q.type === "multi" ? "checkbox" : "radio", { name: label, exact: true }).first().click();
+      picked[q.key] = labels.map((l) => q.options!.find((o) => o.label === l)!.value);
+    }
+  }
+  await page.getByRole("button", { name: "Continue" }).click();
+  return extra;
+}
+
 /**
  * Answer questions until the summary page or a stop screen. Returns the keys
  * asked, in order.
@@ -100,7 +137,8 @@ export async function runAssessment(
     asked.push(q.key);
     if (onQuestion) await onQuestion(q);
     tracker.reset();
-    await answer(page, q, script[q.key] ?? neutralAnswer(q));
+    if (q.companions?.length) asked.push(...(await answerCard(page, q, script)));
+    else await answer(page, q, script[q.key] ?? neutralAnswer(q));
     // Moved on = the summary, or a view that isn't this same question (a late
     // response re-reporting the old question must not count).
     await expect

@@ -1,0 +1,196 @@
+import Link from "next/link";
+import { Apple, ArrowRight, ArrowUpRight, Brain, Dumbbell, Droplets, Gauge, Hourglass, Moon, Scale, ShieldAlert, ShieldCheck, Sparkles, Sprout, Target, Wind, Zap } from "lucide-react";
+import type { AssessmentResult, NutrientRow, ResultArea } from "@/engine";
+import { MatchBar } from "./Motion";
+import { DIET, SERVE, TRACK } from "./charts/palette";
+import { AREA_FIT, FIT_DISCLAIMER } from "@/kb/fit";
+
+/** Small, recognisable icon per focus area. */
+export const AREA_ICON: Record<string, typeof Zap> = {
+  energy: Zap,
+  sleep: Moon,
+  stress: Wind,
+  focus: Brain,
+  gut: Sprout,
+  immunity: ShieldCheck,
+  skin: Sparkles,
+  fitness: Dumbbell,
+  ageing: Hourglass,
+  liver: Droplets,
+  nutrients: Apple,
+};
+
+const LEVEL = { high: "High match", moderate: "Moderate match", mild: "Mild match" } as const;
+const short = (n: string) => n.replace(/\s*\(.*\)$/, "");
+const joinNames = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+
+/** The headline numbers, as tiles that jump to their section. */
+export function KpiStrip({ result }: { result: AssessmentResult }) {
+  const checks = result.safety.notes.filter((n) => n.level === "consult" || n.level === "caution").length;
+  const tiles = [
+    result.wellness && { href: "#wellness", icon: Gauge, value: `${result.wellness.score}`, unit: "/100", label: `Wellness · ${result.wellness.label}` },
+    result.body && { href: "#body", icon: Scale, value: `${result.body.bmi}`, unit: "", label: `BMI · ${result.body.label}` },
+    { href: "#areas", icon: Target, value: `${result.areas.length}`, unit: "", label: result.areas.length === 1 ? "Focus area" : "Focus areas" },
+    { href: "#safety", icon: checks ? ShieldAlert : ShieldCheck, value: checks ? `${checks}` : "Clear", unit: "", label: checks ? `To check with a doctor` : "Safety check", warn: checks > 0 },
+  ].filter(Boolean) as { href: string; icon: typeof Zap; value: string; unit: string; label: string; warn?: boolean }[];
+  return (
+    <ul className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Your results at a glance">
+      {tiles.map((t) => (
+        <li key={t.label}>
+          <a href={t.href} className="glass group flex h-full flex-col gap-2 rounded-2xl p-4 transition-colors hover:bg-white/80">
+            <t.icon className={t.warn ? "h-5 w-5 text-ember-deep" : "h-5 w-5 text-teal-deep"} aria-hidden />
+            <span className="font-display text-3xl leading-none text-forest tabular-nums">
+              {t.value}
+              {t.unit && <span className="text-base text-muted">{t.unit}</span>}
+            </span>
+            <span className="text-xs leading-snug text-muted">{t.label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Focus areas as picture cards: icon, name, match and one reason — no paragraphs. */
+export function FocusAreaTiles({ areas }: { areas: ResultArea[] }) {
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {areas.map((a, i) => {
+        const Icon = AREA_ICON[a.key] ?? Target;
+        return (
+          <li key={a.key}>
+            <article className="glass h-full rounded-[var(--radius-glass)] p-5">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sage/70 text-forest">
+                  <Icon className="h-5 w-5" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
+                    #{i + 1} · {LEVEL[a.level]}
+                  </p>
+                  <h3 className="truncate font-display text-xl text-forest">{a.name}</h3>
+                </div>
+              </div>
+              <div className="mt-4">
+                <MatchBar value={a.match} label={`${a.name} match`} />
+              </div>
+              <p className="mt-3 text-sm leading-snug text-muted">{a.isPriority ? "You chose this as a top priority" : (a.reasons[0] ?? "Based on your answers")}</p>
+            </article>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Nutrition at a glance: one big number and the three biggest gaps in the person's meals. */
+export function NutritionSnapshot({ nutrients, detailHref }: { nutrients: NonNullable<AssessmentResult["nutrients"]>; detailHref: string }) {
+  const global = nutrients.primary === "global";
+  const need = (r: NutrientRow) => (global ? r.global : r.india);
+  const servePct = (r: NutrientRow) => (global ? r.globalPct : r.indiaPct);
+  const half = nutrients.rows.filter((r) => servePct(r) >= 50).length;
+  const gaps = nutrients.rows
+    .filter((r) => r.diet !== undefined)
+    .map((r) => ({ r, diet: Math.round(((r.diet ?? 0) / need(r)) * 100) }))
+    .sort((a, b) => a.diet - b.diet)
+    .slice(0, 3);
+  return (
+    <div className="glass-strong grid gap-6 rounded-[var(--radius-glass)] p-6 sm:p-8 md:grid-cols-[13rem_minmax(0,1fr)] md:items-center">
+      <div className="text-center md:text-left">
+        <p className="font-display text-6xl leading-none text-forest tabular-nums">
+          {half}
+          <span className="text-2xl text-muted">/{nutrients.rows.length}</span>
+        </p>
+        <p className="mt-2 text-sm text-muted">vitamins &amp; minerals where one serve covers at least half your daily need</p>
+      </div>
+      <div>
+        {gaps.length > 0 ? (
+          <>
+            <h3 className="font-display text-lg text-forest">Where your meals fall shortest</h3>
+            <ul className="mt-3 space-y-3">
+              {gaps.map(({ r, diet }) => {
+                const serve = servePct(r);
+                const scale = Math.max(100, diet + serve) * 1.05;
+                const w = (v: number) => `${(Math.min(v, scale) / scale) * 100}%`;
+                return (
+                  <li key={r.key} className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-3 text-sm" title={`${short(r.name)}: meals about ${diet}%, one serve +${serve}%`}>
+                    <span className="truncate text-forest">{short(r.name)}</span>
+                    <span>
+                      <span className="relative block h-2.5 rounded-full" style={{ background: TRACK }} aria-hidden>
+                        <span className="absolute inset-y-0 left-0 flex gap-[2px]" style={{ width: w(diet + serve) }}>
+                          {diet > 0 && <span className="h-full rounded-l-full" style={{ flexGrow: diet, background: DIET }} />}
+                          <span className="h-full rounded-r-full" style={{ flexGrow: serve, background: SERVE, borderRadius: diet > 0 ? undefined : 9999 }} />
+                        </span>
+                        <span className="absolute -top-1 h-[18px] w-[2px] bg-forest/60" style={{ left: w(100) }} />
+                      </span>
+                      <span className="mt-1 block text-xs text-muted">
+                        Meals ≈ {diet}% · one serve +{serve}%
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-3 rounded-full" style={{ background: DIET }} aria-hidden /> Your meals (estimated)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-3 rounded-full" style={{ background: SERVE }} aria-hidden /> One serve
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-[2px] bg-forest/60" aria-hidden /> Daily need
+              </span>
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted">See how one serve compares with each vitamin and mineral you need a day.</p>
+        )}
+        <Link href={`${detailHref}#nutrition`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-teal-deep underline-offset-4 hover:underline">
+          See all {nutrients.rows.length} vitamins &amp; minerals <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/** "Where FUYL fits": one line per focus area naming the ingredients that support it, then the product link. */
+export function WhereFuylFits({ areas, goHref, consult }: { areas: ResultArea[]; goHref: string; consult: boolean }) {
+  const lines = areas
+    .map((a) => {
+      const fit = AREA_FIT[a.key] ?? { title: a.name, support: `${a.name.toLowerCase()} support` };
+      const names = a.ingredients.slice(0, 3).map((i) => i.name);
+      return names.length ? { key: a.key, title: fit.title, text: `FUYL contains ${joinNames(names)} for ${fit.support}.` } : null;
+    })
+    .filter(Boolean) as { key: string; title: string; text: string }[];
+  if (!lines.length) return null;
+  return (
+    <section aria-labelledby="fits-heading">
+      <h2 id="fits-heading" className="font-display text-2xl text-forest sm:text-3xl">
+        Where FUYL fits
+      </h2>
+      <div className="glass-strong mt-4 rounded-[var(--radius-glass)] p-6 sm:p-8">
+        <ul className="space-y-4">
+          {lines.map((l) => {
+            const Icon = AREA_ICON[l.key] ?? Target;
+            return (
+              <li key={l.key} className="flex gap-3">
+                <Icon className="mt-1 h-5 w-5 shrink-0 text-teal-deep" aria-hidden />
+                <p className="text-[15px] leading-relaxed text-forest">
+                  <strong className="font-semibold">{l.title}.</strong> {l.text}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-5 text-sm text-muted">{FIT_DISCLAIMER}</p>
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <a href={goHref} className="inline-flex h-12 items-center gap-2 rounded-full bg-forest px-7 text-[15px] font-medium text-white shadow-[0_12px_30px_-12px_rgba(18,41,31,0.6)] hover:bg-forest-soft">
+            Explore FUYL <ArrowUpRight className="h-4 w-4" aria-hidden />
+          </a>
+          <p className={consult ? "text-sm font-medium text-ember-deep" : "text-sm font-medium text-forest"}>Consult your doctor before use.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
