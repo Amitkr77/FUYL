@@ -70,6 +70,8 @@ export interface GridRow {
   reasons?: Record<string, string>;
   /** Noun phrase for the summary, e.g. "dal or beans". */
   summary?: string;
+  /** Heading shown above this row, starting a new group (e.g. "Base of your plate"). */
+  section?: string;
   /**
    * Regional wording: the first variant whose condition holds replaces the
    * label (and helper) — e.g. "Sambar, rasam or sundal" in South India. The
@@ -128,6 +130,12 @@ export interface Question {
   bands?: NumberBand[];
   /** text only */
   maxLength?: number;
+  /**
+   * text only: map the person's own words to areas. The first entries whose
+   * words appear in the answer apply; an entry with no words is the fallback
+   * when nothing matched (e.g. a free-text goal → the closest focus area).
+   */
+  keywordEffects?: { words: string[]; effects: Effect[] }[];
   showIf?: Condition;
   /**
    * Follow-up questions count toward the question cap and are dropped once it
@@ -258,6 +266,8 @@ export interface FoodSource {
   key: string;
   name: string;
   from: { question?: string; row?: string; option?: string; always?: number };
+  /** Counts only when this holds (e.g. the rice-based version of the grains row in South India). */
+  when?: Condition;
   /** Nutrient amounts per serving, in the same units as the nutrient reference (mg / mcg / IU). */
   nutrients: Record<string, number>;
 }

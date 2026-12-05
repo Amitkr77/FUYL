@@ -1,7 +1,7 @@
 import type { FocusArea } from "@/engine";
 
 /**
- * The 11 focus areas and the COMPLETE+ ingredients that support each.
+ * The 17 focus areas and the COMPLETE+ ingredients that support each.
  *
  * Wording rules (draft — for nutritionist review):
  *  - Vitamins/minerals use established nutrient-function language
@@ -237,6 +237,122 @@ export const AREAS: FocusArea[] = [
       "Build meals around a mix of colours, grains and pulses.",
       "If you're vegetarian, include dairy, pulses and nuts daily.",
       "Get 15–20 minutes of sunlight on bare skin most days.",
+    ],
+  },
+  // ── Added Dec 2026 (stakeholder feedback). DRAFT — nutritionist review before publishing. ──
+  {
+    key: "heart",
+    name: "Heart Health",
+    order: 12,
+    copy: "A healthy heart is built on everyday habits — movement, fibre, good fats and less salt. A few nutrients play a supporting role.",
+    ingredients: [
+      { key: "vitamin-b1", weight: 6, why: "Contributes to the normal function of the heart." },
+      { key: "folate", weight: 4, why: "Contributes to normal homocysteine metabolism." },
+      { key: "vitamin-b6", weight: 4, why: "Contributes to normal homocysteine metabolism." },
+      { key: "vitamin-b12", weight: 4, why: "Contributes to normal homocysteine metabolism." },
+      { key: "flaxseed", weight: 3, why: "A plant source of omega-3 (ALA)." },
+      { key: "beetroot", weight: 3, why: "A natural source of dietary nitrates, studied for healthy blood flow." },
+      { key: "pomegranate", weight: 2, why: "A source of polyphenols, prized in Ayurveda." },
+      { key: "grape-seed", weight: 2, why: "Rich in OPC antioxidants, studied for circulation." },
+    ],
+    tips: [
+      "Walk briskly for 30 minutes on most days.",
+      "Use less salt and fewer packaged snacks.",
+      "Add a handful of nuts or seeds and a fibre-rich food like dal or oats every day.",
+    ],
+  },
+  {
+    key: "bones",
+    name: "Bone & Joint Health",
+    order: 13,
+    copy: "Strong bones need calcium from food plus the nutrients that help your body use it — vitamin D, vitamin K2 and magnesium. Joints rely on collagen, which needs vitamin C.",
+    ingredients: [
+      { key: "vitamin-d3", weight: 6, why: "100% of your daily vitamin D — contributes to normal absorption of calcium and the maintenance of normal bones." },
+      { key: "vitamin-k2", weight: 5, why: "Contributes to the maintenance of normal bones." },
+      { key: "magnesium", weight: 4, why: "Contributes to the maintenance of normal bones and normal muscle function." },
+      { key: "vitamin-c", weight: 3, why: "Contributes to normal collagen formation for the normal function of bones and cartilage." },
+      { key: "manganese", weight: 3, why: "Contributes to the maintenance of normal bones and normal formation of connective tissue." },
+      { key: "zinc", weight: 2, why: "Contributes to the maintenance of normal bones." },
+    ],
+    tips: [
+      "Have a calcium-rich food — milk, curd, paneer, ragi or til — every day (FUYL COMPLETE+ has no calcium).",
+      "Do some weight-bearing exercise, like walking or stairs, most days.",
+      "Get 15–20 minutes of sunlight on bare skin most days.",
+    ],
+  },
+  {
+    key: "men",
+    name: "Men's Wellness",
+    order: 14,
+    copy: "Men's wellness rests on steady energy, strength and recovery — and a few minerals, like zinc and selenium, that men need for normal hormone and reproductive health.",
+    ingredients: [
+      { key: "zinc", weight: 6, why: "Contributes to normal fertility and reproduction and the maintenance of normal testosterone levels." },
+      { key: "selenium", weight: 5, why: "Contributes to normal spermatogenesis." },
+      { key: "ashwagandha", weight: 4, why: "KSM-66® has been studied in men for strength, stamina and vitality." },
+      { key: "vitamin-d3", weight: 3, why: "Contributes to the maintenance of normal muscle function." },
+      { key: "magnesium", weight: 3, why: "Contributes to normal muscle function and the reduction of tiredness." },
+      { key: "beetroot", weight: 2, why: "A natural source of dietary nitrates, studied for stamina." },
+    ],
+    tips: [
+      "Include strength training two or three times a week.",
+      "Aim for 7–8 hours of sleep — recovery happens overnight.",
+      "Keep alcohol low; it affects sleep, energy and recovery.",
+    ],
+  },
+  {
+    key: "women",
+    name: "Women's Wellness",
+    order: 15,
+    copy: "Women's needs change through the month and across life. Iron and folate support healthy blood, vitamin B6 supports hormonal balance, and vitamin D supports bones.",
+    ingredients: [
+      { key: "iron", weight: 6, why: "Contributes to normal formation of red blood cells and the reduction of tiredness — important if your periods are heavy." },
+      { key: "vitamin-b6", weight: 5, why: "Contributes to the regulation of hormonal activity." },
+      { key: "folate", weight: 4, why: "Contributes to normal blood formation." },
+      { key: "vitamin-d3", weight: 3, why: "Contributes to the maintenance of normal bones." },
+      { key: "biotin", weight: 2, why: "Contributes to the maintenance of normal hair." },
+      { key: "magnesium", weight: 2, why: "Contributes to the reduction of tiredness and fatigue." },
+    ],
+    tips: [
+      "Pair iron-rich foods (greens, dal, jaggery) with vitamin C, like lemon or amla.",
+      "Have a calcium-rich food every day, especially after 40.",
+      "Keep a simple cycle diary — it helps you and your doctor spot patterns.",
+    ],
+  },
+  {
+    key: "weight",
+    name: "Weight Management",
+    order: 16,
+    copy: "Weight is managed by daily habits — regular meals, enough protein and fibre, movement and sleep. FUYL COMPLETE+ is not a weight-loss product; it helps cover nutrients while you eat less or eat differently.",
+    ingredients: [
+      { key: "phgg", weight: 5, why: "A gentle prebiotic fibre that feeds beneficial gut bacteria." },
+      { key: "inulin", weight: 4, why: "A prebiotic fibre that feeds beneficial gut bacteria." },
+      { key: "vitamin-b6", weight: 4, why: "Contributes to normal protein and glycogen metabolism." },
+      { key: "vitamin-b2", weight: 3, why: "Contributes to normal energy-yielding metabolism." },
+      { key: "vitamin-b3", weight: 3, why: "Contributes to normal energy-yielding metabolism." },
+      { key: "vitamin-b5", weight: 2, why: "Contributes to normal energy-yielding metabolism." },
+    ],
+    tips: [
+      "Eat at regular times and start each meal with vegetables or dal.",
+      "Add protein to every meal — dal, paneer, curd, eggs or chana.",
+      "Swap sugary drinks for water, buttermilk or lemon water.",
+    ],
+  },
+  {
+    key: "sugar",
+    name: "Blood Sugar Balance",
+    order: 17,
+    copy: "Steady blood sugar comes mostly from what and when you eat — fibre, protein, fewer refined carbs and regular movement. A few nutrients support normal carbohydrate metabolism.",
+    ingredients: [
+      { key: "fenugreek", weight: 6, why: "Soluble fibre from fenugreek (methi) seed, traditionally used in Indian kitchens with meals." },
+      { key: "zinc", weight: 4, why: "Contributes to normal carbohydrate metabolism." },
+      { key: "phgg", weight: 3, why: "A gentle soluble fibre." },
+      { key: "vitamin-b1", weight: 3, why: "Contributes to normal energy-yielding metabolism." },
+      { key: "magnesium", weight: 3, why: "Contributes to normal energy-yielding metabolism." },
+    ],
+    tips: [
+      "Fill half your plate with vegetables and add dal or protein to every meal.",
+      "Choose whole grains and millets over white rice and maida where you can.",
+      "Take a 10–15 minute walk after your main meals.",
     ],
   },
 ];

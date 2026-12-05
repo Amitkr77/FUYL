@@ -1,3 +1,4 @@
+import { evaluate } from "./conditions";
 import { ageGroupOf, refForAge } from "./ages";
 import { buildContext, maxScores } from "./scoring";
 import type { Answers, AssessmentResult, BlendSummary, Finding, KnowledgeBase, NutrientRow, ResultArea } from "./types";
@@ -36,7 +37,9 @@ export function estimateIntake(kb: KnowledgeBase, answers: Answers): Record<stri
   const gridQs = new Set(foods.map((f) => f.from.row && f.from.question).filter(Boolean) as string[]);
   if (!foods.length || [...gridQs].some((k) => !answers[k]?.grid)) return undefined;
   const total: Record<string, number> = {};
+  const ctx = { answers, scores: {}, flags: new Set<string>() };
   for (const f of foods) {
+    if (f.when && !evaluate(f.when, ctx)) continue;
     let perDay = 0;
     if (f.from.always !== undefined) perDay = f.from.always;
     else if (f.from.question) {

@@ -2,7 +2,7 @@ import { prune } from "./flow";
 import { buildBody } from "./body";
 import { buildBlends, buildFindings, buildNutrients, buildWellness } from "./findings";
 import { evaluateSafety } from "./safety";
-import { bandFor, buildContext, maxScores } from "./scoring";
+import { bandFor, buildContext, keywordMatches, maxScores } from "./scoring";
 import { buildSummary } from "./summary";
 import { firstName } from "./text";
 import type {
@@ -19,9 +19,14 @@ export function priorityAreas(kb: KnowledgeBase, answers: Answers): string[] {
   const q = kb.questions.find((x) => x.isPriorityQuestion);
   if (!q) return [];
   const picked = answers[q.key]?.values ?? [];
-  return (q.options ?? [])
+  const chosen = (q.options ?? [])
     .filter((o) => picked.includes(o.value))
     .flatMap((o) => (o.effects ?? []).filter((e) => e.weight > 0).map((e) => e.area));
+  // A goal in the person's own words ("Something else") counts as a priority too.
+  const typed = kb.questions
+    .filter((x) => x.type === "text" && x.keywordEffects?.length && answers[x.key])
+    .flatMap((x) => keywordMatches(x, answers[x.key]?.text).filter((e) => e.weight > 0).map((e) => e.area));
+  return [...new Set([...chosen, ...typed])];
 }
 
 /**

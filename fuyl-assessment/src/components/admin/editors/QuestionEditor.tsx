@@ -278,6 +278,11 @@ export function QuestionEditor({
                       </button>
                     </div>
                   </div>
+                  <div className="mt-3 max-w-md">
+                    <Field label="Group heading above this row" hint="Optional — starts a new group, e.g. “Base of your plate (macros)”.">
+                      <input value={r.section ?? ""} onChange={(e) => setRow(i, { section: opt(e.target.value) })} className={inputCls} />
+                    </Field>
+                  </div>
                   <div className="mt-3">
                     <ConditionBuilder label="Show this row only when" value={r.showIf} onChange={(c) => setRow(i, { showIf: c })} meta={meta} excludeQuestion={q.key} />
                   </div>

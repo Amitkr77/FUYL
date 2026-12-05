@@ -9,6 +9,14 @@ import { COVERAGE, TRACK } from "./palette";
 
 type Wellness = NonNullable<AssessmentResult["wellness"]>;
 
+/** Pillar bars: colour by range so a glance shows what's fine and what needs care (the number is always shown too). */
+export const PILLAR_RANGES = [
+  { min: 75, label: "Doing well", range: "75–100", color: "#2e8b57" },
+  { min: 60, label: "Could be better", range: "60–74", color: "#e08a1e" },
+  { min: 0, label: "Needs attention", range: "below 60", color: "#d0533a" },
+] as const;
+const pillarRange = (score: number) => PILLAR_RANGES.find((r) => score >= r.min) ?? PILLAR_RANGES[2];
+
 /** Fill colour steps with the score (one hue, light → dark = better). */
 const scoreColor = (score: number) => (score >= 85 ? COVERAGE[3] : score >= 70 ? COVERAGE[2] : score >= 50 ? COVERAGE[1] : COVERAGE[0]);
 
@@ -173,6 +181,14 @@ export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness;
         <div>
           <h3 className="font-display text-xl text-forest">How you&rsquo;re doing in each part of your wellbeing</h3>
           <p className="mt-1 text-sm text-muted">Higher is better. Based on how you said you feel and your daily habits — not a medical test.</p>
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Colour key">
+            {PILLAR_RANGES.map((r) => (
+              <li key={r.min} className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-4 rounded-full" style={{ background: r.color }} aria-hidden />
+                {r.label} · {r.range}
+              </li>
+            ))}
+          </ul>
           <ul className="mt-5 space-y-1.5" onMouseLeave={() => setActive(null)}>
             {wellness.pillars.map((p, i) => {
               const region = PILLAR_REGION[p.key] ?? "body";
@@ -195,12 +211,12 @@ export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness;
                     <span className="relative h-2.5 rounded-full" style={{ background: TRACK }} aria-hidden>
                       <span
                         className={reveal ? "reveal-bar absolute inset-y-0 left-0 rounded-full" : "absolute inset-y-0 left-0 rounded-full"}
-                        style={{ width: `${Math.max(2, p.score)}%`, background: on ? COVERAGE[3] : COVERAGE[2], animationDelay: reveal ? `${0.55 + i * 0.09}s` : undefined }}
+                        style={{ width: `${Math.max(2, p.score)}%`, background: pillarRange(p.score).color, opacity: active && !on ? 0.55 : 1, animationDelay: reveal ? `${0.55 + i * 0.09}s` : undefined }}
                       />
                     </span>
                     <span className="text-right font-medium tabular-nums text-forest">
                       {p.score}
-                      <span className="sr-only"> out of 100</span>
+                      <span className="sr-only"> out of 100, {pillarRange(p.score).label.toLowerCase()}</span>
                     </span>
                   </button>
                 </li>

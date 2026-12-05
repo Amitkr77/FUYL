@@ -139,6 +139,34 @@ describe("seed knowledge base — personas", () => {
     expect(result.areas.flatMap((a) => a.ingredients.map((i) => i.key))).toContain("vitamin-b12");
   });
 
+  it.each([
+    ["heart", "heart_check", ["family", "sitting"]],
+    ["men", "men_check", ["stamina"]],
+    ["women", "women_check", ["pms"]],
+    ["weight", "weight_check", ["cravings"]],
+    ["sugar", "sugar_check", ["family"]],
+  ])("picking %s asks its one deep dive and shows the area first", (area, dive, picks) => {
+    const { asked, result } = persona({ priorities: { values: [area] }, [dive]: { values: picks } });
+    expect(asked).toContain(dive);
+    expect(result.areas[0].key).toBe(area);
+    expect(result.areas[0].isPriority).toBe(true);
+  });
+
+  it("bones & joints reuses the joints card", () => {
+    const { asked, result } = persona({ age: { number: 30 }, priorities: { values: ["bones"] }, ageing_signs: { values: ["joints"] } });
+    expect(asked).toContain("ageing_signs");
+    expect(result.areas[0].key).toBe("bones");
+  });
+
+  it("'Something else' in your own words maps to the closest area, or everyday nutrition", () => {
+    const typed = (text: string) => persona({ priorities: { values: ["other"] }, priorities_other: { text } });
+    const knees = typed("my knees hurt when I climb stairs, joint pain");
+    expect(knees.asked).toContain("priorities_other");
+    expect(knees.result.areas[0]).toMatchObject({ key: "bones", isPriority: true });
+    expect(typed("better hair and less dandruff").result.areas[0].key).toBe("skin");
+    expect(typed("just feel better overall").result.areas[0].key).toBe("nutrients");
+  });
+
   it("over-55 unlocks the healthy-ageing deep dive", () => {
     const { asked, result } = persona({ age: { number: 58 }, ageing_signs: { values: ["joints", "bones"] } });
     expect(asked).toContain("ageing_signs");
@@ -146,7 +174,7 @@ describe("seed knowledge base — personas", () => {
   });
 
   it("a weekly drinker who eats out or has fried food daily gets the liver area", () => {
-    const week = { rice: "d1", wheat: "d1", dairy: "d1", eggs: "w3", meat: "w3", pulses: "d1", greens: "w3", veg: "d1", fruits: "d1", nuts: "w1", millets: "w1", outside: "d2", sweets: "w1" };
+    const week = { grains: "d2", dairy: "d1", animal: "w3", pulses: "d1", veg: "d1", fruits: "d1", nuts: "w1", treats: "d2" };
     const { result } = persona({ priorities: { values: ["liver"] }, alcohol: { values: ["weekly"] }, diet_week: { grid: week } });
     expect(result.areas.map((a) => a.key)).toContain("liver");
   });
@@ -200,7 +228,7 @@ describe("seed knowledge base — personas", () => {
       pregnancy: { values: ["no"] },
       priorities: { values: ["energy", "gut", "ageing"] },
       diet: { values: ["veg"] },
-      diet_week: { grid: { rice: "d2", wheat: "w1", dairy: "never", pulses: "w1", greens: "never", veg: "w3", fruits: "w1", nuts: "never", millets: "never", outside: "w3", sweets: "d1" } },
+      diet_week: { grid: { grains: "d2", dairy: "never", pulses: "w1", veg: "w3", fruits: "w1", nuts: "never", treats: "d1" } },
       activity: { values: ["regular"] },
       training: { values: ["strength", "yoga"] },
       alcohol: { values: ["weekly"] },

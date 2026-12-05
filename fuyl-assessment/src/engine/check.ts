@@ -52,6 +52,18 @@ export function checkKnowledgeBase(kb: KnowledgeBase): CheckIssue[] {
       }
       (b.flags ?? []).forEach((f) => flagsRaised.add(f));
     }
+    for (const k of q.keywordEffects ?? []) {
+      for (const e of k.effects) {
+        if (!areaKeys.has(e.area)) err("unknown_area", `"${q.key}" keyword map scores unknown focus area "${e.area}".`, q.key);
+        areasRaised.add(e.area);
+      }
+    }
+    for (const r of q.rows ?? []) {
+      for (const e of Object.values(r.effects ?? {}).flat()) {
+        if (!areaKeys.has(e.area)) err("unknown_area", `"${q.key}" row "${r.key}" scores unknown focus area "${e.area}".`, q.key);
+        areasRaised.add(e.area);
+      }
+    }
     if (q.type === "multi" && q.maxSelect && q.maxSelect < 1) err("bad_max_select", `"${q.key}" maxSelect must be ≥ 1.`, q.key);
   }
 

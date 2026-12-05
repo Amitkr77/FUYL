@@ -58,22 +58,24 @@ test("editing an answer from the summary opens the new branch and updates the su
   await page.getByRole("link", { name: /You follow a vegetarian diet\./ }).click();
   await page.waitForURL(/\/q\?edit=diet/);
   await page.getByRole("radio", { name: "Non-vegetarian", exact: true }).click();
-  // The "typical week" grid gains egg and meat rows for this branch, so it's asked again.
+  // The "typical week" grid gains the eggs / meat row for this branch, so it's asked again.
   await expect(page.getByRole("heading", { name: "In a typical week, how often do you eat these?" })).toBeVisible();
-  // (Row wording is regional, e.g. "Fish (maachh), chicken or mutton" in the east.)
+  // (Row wording is regional, e.g. "Eggs, fish (maachh), chicken or mutton" in the east.)
   await expect(page.getByRole("radiogroup", { name: /chicken/i })).toBeVisible();
+  // Rows come in two groups: macros, then micros.
+  await expect(page.getByText("Base of your plate (macros)")).toBeVisible();
+  await expect(page.getByText("Protective foods (micros)")).toBeVisible();
   const continueBtn = page.getByRole("button", { name: "Continue" });
   await expect(continueBtn).toBeDisabled();
   for (const g of await page.getByRole("radiogroup").all()) {
-    const meat = (await g.getAttribute("aria-labelledby"))?.endsWith("-meat");
-    await g.getByRole("radio", { name: meat ? "Rarely" : "Daily", exact: true }).click();
+    const animal = (await g.getAttribute("aria-labelledby"))?.endsWith("-animal");
+    await g.getByRole("radio", { name: animal ? "Daily" : "1–2× a week", exact: true }).click();
   }
   await continueBtn.click();
   await page.waitForURL("**/summary");
   await openReview(page);
   await expect(page.getByText("You follow a non-vegetarian diet.")).toBeVisible();
-  await expect(page.getByText(/In a typical week you eat .*eggs daily/)).toBeVisible();
-  await expect(page.getByText(/chicken, mutton or fish/)).toHaveCount(0);
+  await expect(page.getByText(/In a typical week you eat .*eggs, chicken, mutton or fish daily/)).toBeVisible();
 });
 
 test("email gate validates, and unlocking is idempotent", async ({ page }) => {

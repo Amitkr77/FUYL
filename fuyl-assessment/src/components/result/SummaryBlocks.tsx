@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Gauge, Scale, ShieldAlert, ShieldCheck, Target, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Footprints, Gauge, Pill, Salad, Scale, ShieldAlert, ShieldCheck, Target, type LucideIcon } from "lucide-react";
 import type { AssessmentResult, NutrientRow, ResultArea } from "@/engine";
-import { MatchBar } from "./Motion";
-import { DIET, SERVE, TRACK } from "./charts/palette";
+import { COVERAGE, DIET, SERVE, TRACK } from "./charts/palette";
 import { AREA_FIT, FIT_DISCLAIMER } from "@/kb/fit";
 import { AREA_ICON } from "@/components/icons";
 
@@ -60,11 +59,14 @@ function foodsFor(area: ResultArea, rows: NutrientRow[] | undefined, limit = 3):
 }
 
 /** One labelled row of chips on a focus-area card. */
-function WorksRow({ label, items, tone = "chip" }: { label: string; items: string[]; tone?: "chip" | "plain" }) {
+function WorksRow({ label, icon: Icon, items, tone = "chip", children }: { label: string; icon: LucideIcon; items: string[]; tone?: "chip" | "plain"; children?: React.ReactNode }) {
   if (!items.length) return null;
   return (
-    <div>
-      <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted">{label}</p>
+    <section className="rounded-2xl bg-white/45 p-3 shadow-[inset_0_0_0_1px_rgba(18,41,31,0.05)]">
+      <h4 className="flex items-center gap-1.5 text-xs font-semibold text-forest">
+        <Icon className="h-3.5 w-3.5 shrink-0 text-teal-deep" aria-hidden />
+        {label}
+      </h4>
       {tone === "chip" ? (
         <ul className="mt-1.5 flex flex-wrap gap-1.5">
           {items.map((t) => (
@@ -82,6 +84,70 @@ function WorksRow({ label, items, tone = "chip" }: { label: string; items: strin
           ))}
         </ul>
       )}
+      {children}
+    </section>
+  );
+}
+
+export type MatchBands = { high: number; moderate: number };
+const LEVEL_COLOR = { mild: COVERAGE[0], moderate: COVERAGE[1], high: COVERAGE[3] } as const;
+
+/** The match bar: a track split into the Mild / Moderate / High zones, filled to the person's match. */
+function MatchScale({ value, level, bands, name }: { value: number; level: ResultArea["level"]; bands: MatchBands; name: string }) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-xs text-muted">How strongly your answers point here</span>
+        <span className="font-display text-lg leading-none tabular-nums text-forest">{value}%</span>
+      </div>
+      <div
+        className="relative mt-2 h-2.5 overflow-hidden rounded-full"
+        role="meter"
+        aria-label={`${name}: ${value}% match, ${LEVEL[level].toLowerCase()}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={value}
+        style={{ background: TRACK }}
+      >
+        <span className="reveal-bar absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.max(2, value)}%`, background: LEVEL_COLOR[level] }} />
+        {[bands.moderate, bands.high].map((t) => (
+          <span key={t} className="absolute inset-y-0 w-[2px] bg-white/90" style={{ left: `${t}%` }} aria-hidden />
+        ))}
+      </div>
+      <div className="relative mt-1 h-3 text-[10px] text-muted" aria-hidden>
+        <span className="absolute left-0">Mild</span>
+        <span className="absolute -translate-x-1/2" style={{ left: `${(bands.moderate + bands.high) / 2}%` }}>
+          Moderate
+        </span>
+        <span className="absolute -translate-x-1/2" style={{ left: `${(bands.high + 100) / 2}%` }}>
+          High
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** What the match % means, once above the cards. */
+export function MatchLegend({ bands = { high: 50, moderate: 25 } }: { bands?: MatchBands }) {
+  const items = [
+    { key: "mild", label: `Mild · under ${bands.moderate}%` },
+    { key: "moderate", label: `Moderate · ${bands.moderate}–${bands.high - 1}%` },
+    { key: "high", label: `High · ${bands.high}%+` },
+  ] as const;
+  return (
+    <div className="glass rounded-2xl px-4 py-3 text-sm text-muted">
+      <p>
+        <strong className="font-medium text-forest">What the % means:</strong> how strongly your answers — your priorities, what you&rsquo;ve noticed and your daily habits —
+        point to each area. It&rsquo;s not a health test or a deficiency score.
+      </p>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        {items.map((i) => (
+          <li key={i.key} className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-4 rounded-full" style={{ background: LEVEL_COLOR[i.key] }} aria-hidden />
+            {i.label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -91,7 +157,17 @@ function WorksRow({ label, items, tone = "chip" }: { label: string; items: strin
  * "what works": the COMPLETE+ ingredients for it, everyday foods with the
  * same nutrients, and a couple of simple habits. Short chips, no paragraphs.
  */
-export function FocusAreaTiles({ areas, nutrients, primary = "india" }: { areas: ResultArea[]; nutrients?: NutrientRow[]; primary?: "india" | "global" }) {
+export function FocusAreaTiles({
+  areas,
+  nutrients,
+  primary = "india",
+  bands = { high: 50, moderate: 25 },
+}: {
+  areas: ResultArea[];
+  nutrients?: NutrientRow[];
+  primary?: "india" | "global";
+  bands?: MatchBands;
+}) {
   const servePct = (r: NutrientRow) => (primary === "global" ? r.globalPct : r.indiaPct);
   const need = (r: NutrientRow) => (primary === "global" ? r.global : r.india);
   return (
@@ -127,21 +203,22 @@ export function FocusAreaTiles({ areas, nutrients, primary = "india" }: { areas:
                 </div>
               </div>
               <div className="mt-4">
-                <MatchBar value={a.match} label={`${a.name} match`} />
+                <MatchScale value={a.match} level={a.level} bands={bands} name={a.name} />
               </div>
               <p className="mt-3 text-sm leading-snug text-muted">{a.isPriority ? "You chose this as a top priority" : (a.reasons[0] ?? "Based on your answers")}</p>
               {(ingredients.length > 0 || foods.length > 0 || habits.length > 0) && (
-                <div className="mt-4 space-y-3 border-t border-line/50 pt-4" aria-label={`What works for ${a.name}`}>
-                  <p className="text-xs font-medium text-teal-deep">What works</p>
-                  <WorksRow label="From regular food" items={foods} />
-                  <WorksRow label="Small habits" items={habits} tone="plain" />
-                  <WorksRow label="How FUYL COMPLETE+ fills the gap" items={ingredients} />
-                  {gap && (
-                    <p className="text-xs leading-snug text-muted">
-                      Your meals give about <strong className="font-medium text-forest">{gap.diet}%</strong> of your daily {nutrientInText(short(gap.r.name))}; one serve adds{" "}
-                      <strong className="font-medium text-forest">{servePct(gap.r)}%</strong>.
-                    </p>
-                  )}
+                <div className="mt-4 space-y-2.5 border-t border-line/50 pt-4" aria-label={`What works for ${a.name}`}>
+                  <p className="text-xs font-medium uppercase tracking-[0.14em] text-teal-deep">What works</p>
+                  <WorksRow label={`Food sources that support ${a.name.toLowerCase()}`} icon={Salad} items={foods} />
+                  <WorksRow label="Lifestyle changes & habits" icon={Footprints} items={habits} tone="plain" />
+                  <WorksRow label="How FUYL COMPLETE+ fills the gap" icon={Pill} items={ingredients}>
+                    {gap && (
+                      <p className="mt-2 text-xs leading-snug text-muted">
+                        Your meals give about <strong className="font-medium text-forest">{gap.diet}%</strong> of your daily {nutrientInText(short(gap.r.name))}; one serve adds{" "}
+                        <strong className="font-medium text-forest">{servePct(gap.r)}%</strong>.
+                      </p>
+                    )}
+                  </WorksRow>
                 </div>
               )}
             </article>

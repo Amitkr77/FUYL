@@ -14,6 +14,12 @@ import {
   Drumstick,
   Dumbbell,
   Egg,
+  Ellipsis,
+  Flower2,
+  HeartPulse,
+  PersonStanding,
+  Scale,
+  Activity,
   Footprints,
   Frown,
   Hourglass,
@@ -50,6 +56,12 @@ export const AREA_ICON: Record<string, LucideIcon> = {
   ageing: Hourglass,
   liver: Droplets,
   nutrients: Apple,
+  heart: HeartPulse,
+  bones: Bone,
+  men: PersonStanding,
+  women: Flower2,
+  weight: Scale,
+  sugar: Activity,
 };
 
 /**
@@ -58,7 +70,7 @@ export const AREA_ICON: Record<string, LucideIcon> = {
  */
 const OPTION_ICON: Record<string, Record<string, LucideIcon>> = {
   diet: { veg: Leaf, vegan: Sprout, eggetarian: Egg, jain: Leaf, nonveg: Drumstick },
-  priorities: AREA_ICON,
+  priorities: { ...AREA_ICON, other: Ellipsis },
   checkin: { tired: Zap, sleep: Moon, stress: Wind, gut: Sprout, colds: Thermometer, focus: Brain, skin: Sparkles, joints: Bone, none: Smile },
   activity: { sitting: Armchair, light: Footprints, regular: Bike, intense: Dumbbell },
   sun: { rarely: CloudSun, some: SunDim, lots: Sun },

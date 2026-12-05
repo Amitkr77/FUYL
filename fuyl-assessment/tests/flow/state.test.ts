@@ -95,9 +95,9 @@ describe("applyAnswer", () => {
       work: { values: ["desk"] },
       meals: { values: ["regular"] },
       water: { values: ["2+"] },
-      diet_week: { grid: { rice: "d1", wheat: "d1", dairy: "d1", pulses: "d1", greens: "w3", veg: "d1", fruits: "d1", nuts: "w1", millets: "w1", outside: "w1", sweets: "w1" } },
+      diet_week: { grid: { grains: "d2", dairy: "d1", pulses: "d1", veg: "d1", fruits: "d1", nuts: "w1", treats: "w1" } },
     });
-    // Switch to non-veg: the grid gains eggs and meat rows, so its old (incomplete) answer is dropped and it's asked again.
+    // Switch to non-veg: the grid gains the eggs / meat row, so its old (incomplete) answer is dropped and it's asked again.
     const r = applyAnswer(kb, answers, path, "diet", { values: ["nonveg"] });
     expect(r.ok).toBe(true);
     if (!r.ok) return;

@@ -12,6 +12,9 @@
  *     weights and a higher question cap
  *   - regional wording in the "typical week" food question (by state / outside
  *     India), rice and roti as their own rows, and height & weight (for BMI)
+ *   - six more focus areas (heart, bones & joints, men's, women's, weight,
+ *     blood sugar) with a short deep dive each, a free-text "something else"
+ *     goal, and the food grid in two groups (macros / micros) with fewer rows
  *
  * Questions are synced to the seed (new ones added, changed ones replaced) —
  * the dry run lists every question that would change, so you can see if it
@@ -48,7 +51,7 @@ async function main() {
   let rev: Reviews = reviews;
   const changes: string[] = [];
 
-  const step = (type: "question" | "ingredient" | "safety", value: unknown, originalKey: string | undefined, key: string, note: string) => {
+  const step = (type: "question" | "area" | "ingredient" | "safety", value: unknown, originalKey: string | undefined, key: string, note: string) => {
     const r = upsertEntity(kb, type, value, originalKey);
     if (!r.ok) throw new Error(`${type} ${key}: ${r.error}${r.issues ? " — " + r.issues.map((i) => `${i.path}: ${i.message}`).join("; ") : ""}`);
     kb = r.kb;
@@ -57,6 +60,10 @@ async function main() {
   };
 
   // 1. New questions first (others' conditions may refer to them).
+  // New focus areas first, so questions that score them validate.
+  for (const a of seed.areas) {
+    if (!kb.areas.some((x) => x.key === a.key)) step("area", a, undefined, a.key, `+ focus area "${a.key}" (new)`);
+  }
   for (const q of seed.questions) {
     if (!kb.questions.some((x) => x.key === q.key)) step("question", q, undefined, q.key, `+ question "${q.key}" (new)`);
   }

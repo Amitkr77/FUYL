@@ -19,20 +19,35 @@ describe("food questions use regional wording", () => {
     const at = (country: string, state?: string): Answers => ({ ...base, country: { values: [country] }, ...(state ? { state: { values: [state] } } : {}) });
     expect(label(at("in", "tamil-nadu"), "pulses")).toBe("Sambar, rasam dal or sundal");
     expect(label(at("in", "punjab"), "pulses")).toBe("Dal, rajma or chole");
-    expect(label(at("in", "west-bengal"), "rice")).toBe("Rice (bhaat), chiura or muri");
-    expect(label(at("in", "gujarat"), "wheat")).toBe("Chapati, thepla or puran poli");
+    expect(label(at("in", "west-bengal"), "grains")).toBe("Rice (bhaat), roti or muri");
+    expect(label(at("in", "gujarat"), "grains")).toBe("Chapati, bhakri, rice or poha");
     expect(label(at("us"), "pulses")).toBe("Beans, lentils, chickpeas or tofu");
-    expect(label(at("us"), "wheat")).toBe("Bread, pasta or other wheat foods");
+    expect(label(at("us"), "grains")).toBe("Bread, rice, pasta or other grains");
+    // Eggetarians see just "Eggs" in the eggs / meat row.
+    expect(label({ ...at("in", "kerala"), diet: { values: ["eggetarian"] } }, "animal")).toBe("Eggs");
+    expect(label({ ...at("in", "kerala"), diet: { values: ["nonveg"] } }, "animal")).toBe("Eggs, fish, chicken or mutton");
     expect(label(base, "pulses")).toBe("Dal, beans, chana, rajma or soy");
   });
 
-  it("rice- and wheat-based diets give different estimates", () => {
-    const week = (rice: string, wheat: string) => ({ rice, wheat, dairy: "d1", pulses: "d1", greens: "w3", veg: "d1", fruits: "d1", nuts: "w1", millets: "never", outside: "w1", sweets: "w1" });
-    const iron = (rice: string, wheat: string) =>
-      buildResult(kb, { ...base, country: { values: ["in"] }, pregnancy: { values: ["no"] }, priorities: { values: ["energy"] }, diet_week: { grid: week(rice, wheat) } }).nutrients!.rows.find(
-        (r) => r.key === "iron",
-      )!.diet!;
-    expect(iron("never", "d2")).toBeGreaterThan(iron("d2", "never"));
+  it("the grains row uses the region's staple: roti-based plates give more iron than rice-based ones", () => {
+    const week = { grains: "d2", dairy: "d1", pulses: "d1", veg: "d1", fruits: "d1", nuts: "w1", treats: "w1" };
+    const iron = (state?: string) =>
+      buildResult(kb, {
+        ...base,
+        country: { values: ["in"] },
+        ...(state ? { state: { values: [state] } } : {}),
+        pregnancy: { values: ["no"] },
+        priorities: { values: ["energy"] },
+        diet_week: { grid: week },
+      }).nutrients!.rows.find((r) => r.key === "iron")!.diet!;
+    expect(iron("punjab")).toBeGreaterThan(iron());
+    expect(iron()).toBeGreaterThan(iron("tamil-nadu"));
+  });
+
+  it("the food grid has two groups and at most 8 rows", () => {
+    const q = renderQuestionByKey(kb, { ...base, diet: { values: ["nonveg"] } }, "diet_week")!;
+    expect(q.rows!.length).toBeLessThanOrEqual(8);
+    expect(q.rows!.filter((r) => r.section).map((r) => r.section)).toEqual(["Base of your plate (macros)", "Protective foods (micros)"]);
   });
 });
 

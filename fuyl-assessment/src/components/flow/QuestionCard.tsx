@@ -4,7 +4,7 @@ import { AnimatePresence, m } from "motion/react";
 import { ArrowUp, Check, ChevronDown, Info, Sparkles, type LucideIcon } from "lucide-react";
 import { optionIcon } from "@/components/icons";
 import clsx from "clsx";
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import type { Answer, AnswerInput } from "@/engine";
 import type { ClientCompanion, ClientOption, ClientQuestion } from "@/flow/state";
 import { convertUnits, numbersIn } from "@/chat/understand";
@@ -621,7 +621,13 @@ function GridChoice({
         {rows.map((r) => {
           const groupId = `${question.key}-${r.key}`;
           return (
-            <li key={r.key} className="glass flex flex-col gap-2.5 rounded-2xl px-4 py-3 md:flex-row md:items-center md:justify-between md:gap-4">
+            <Fragment key={r.key}>
+            {r.section && (
+              <li aria-hidden className="px-1 pb-0.5 pt-3 text-xs font-semibold uppercase tracking-[0.14em] text-teal-deep first:pt-0">
+                {r.section}
+              </li>
+            )}
+            <li className="glass flex flex-col gap-2.5 rounded-2xl px-4 py-3 md:flex-row md:items-center md:justify-between md:gap-4">
               <div className="min-w-0">
                 <p id={groupId} className="flex items-center gap-2 text-[15px] font-medium text-forest">
                   {picked[r.key] && <Check className="h-4 w-4 shrink-0 text-teal-deep" aria-hidden />}
@@ -654,6 +660,7 @@ function GridChoice({
                 })}
               </div>
             </li>
+            </Fragment>
           );
         })}
       </ul>

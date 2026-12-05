@@ -72,6 +72,7 @@ export const GridRowSchema = z
     effects: z.record(z.string(), z.array(EffectSchema).max(20)).optional(),
     reasons: z.record(z.string(), Text(200)).optional(),
     summary: Text(80).optional(),
+    section: Text(60).optional(),
     variants: z
       .array(z.object({ when: ConditionSchema, label: Req(120), helper: Text(160).optional() }).strict())
       .max(12)
@@ -112,6 +113,10 @@ export const QuestionSchema = z
     unit: Text(20).optional(),
     bands: z.array(BandSchema).max(12).optional(),
     maxLength: z.number().int().min(1).max(200).optional(),
+    keywordEffects: z
+      .array(z.object({ words: z.array(Text(40)).max(40), effects: z.array(EffectSchema).max(10) }).strict())
+      .max(30)
+      .optional(),
     showIf: ConditionSchema.optional(),
     summaryTemplate: Text(200).optional(),
     screen: Key.optional(),
@@ -224,6 +229,7 @@ export const FoodSourceSchema = z
     from: z
       .object({ question: Key.optional(), row: Key.optional(), option: OptionValue.optional(), always: z.number().min(0).max(20).optional() })
       .strict(),
+    when: ConditionSchema.optional(),
     nutrients: z.record(z.string(), z.number().min(0).max(100_000)),
   })
   .strict();

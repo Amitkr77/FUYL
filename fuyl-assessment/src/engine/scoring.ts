@@ -11,12 +11,26 @@ export function selectedOptions(q: Question, answers: Answers): Option[] {
   return (q.options ?? []).filter((o) => vals.includes(o.value));
 }
 
+/**
+ * A text answer's effects from its keyword map: every entry whose words appear
+ * in the answer (whole-word, any case), or the fallback entry (no words) when
+ * none did.
+ */
+export function keywordMatches(q: Question, text: string | undefined): Effect[] {
+  if (!q.keywordEffects?.length || !text?.trim()) return [];
+  const t = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  const hit = q.keywordEffects.filter((k) => k.words.some((w) => t.includes(` ${w.toLowerCase()}`)));
+  const chosen = hit.length ? hit : q.keywordEffects.filter((k) => !k.words.length);
+  return chosen.flatMap((k) => k.effects);
+}
+
 /** Effects + flags contributed by one answered question. */
 export function contributions(q: Question, answers: Answers): { effects: Effect[]; flags: string[] } {
   if (q.type === "number") {
     const band = bandFor(q, answers[q.key]?.number);
     return { effects: band?.effects ?? [], flags: band?.flags ?? [] };
   }
+  if (q.type === "text") return { effects: keywordMatches(q, answers[q.key]?.text), flags: [] };
   if (q.type === "grid") {
     const g = answers[q.key]?.grid ?? {};
     return { effects: (q.rows ?? []).flatMap((r) => (g[r.key] ? (r.effects?.[g[r.key]] ?? []) : [])), flags: [] };
@@ -74,6 +88,7 @@ export function maxScores(kb: KnowledgeBase): Record<string, number> {
       continue;
     }
     if (q.type === "number") q.bands?.forEach((b) => push(b.effects));
+    else if (q.type === "text") q.keywordEffects?.forEach((k) => push(k.effects));
     else q.options?.forEach((o) => push(o.effects));
 
     for (const [area, weights] of Object.entries(perArea)) {

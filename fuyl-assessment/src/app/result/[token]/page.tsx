@@ -13,7 +13,7 @@ import { NutrientExplorer } from "@/components/result/charts/NutrientExplorer";
 import { ProfileRadar } from "@/components/result/charts/ProfileRadar";
 import { WellnessScore } from "@/components/result/charts/WellnessScore";
 import { BmiCard } from "@/components/result/charts/BmiCard";
-import { FocusAreaTiles, KpiStrip, NutritionSnapshot, SignOff, WhereFuylFits } from "@/components/result/SummaryBlocks";
+import { FocusAreaTiles, KpiStrip, MatchLegend, NutritionSnapshot, SignOff, WhereFuylFits, type MatchBands } from "@/components/result/SummaryBlocks";
 import { MarkSeen } from "@/components/result/MarkSeen";
 import { cookies } from "next/headers";
 import { SiteHeader } from "@/components/ui/SiteHeader";
@@ -21,7 +21,7 @@ import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { connectDB } from "@/lib/db";
 import { sha256 } from "@/lib/crypto";
 import { maskEmail } from "@/lib/email";
-import { getProduct, type ProductInfo } from "@/lib/kb";
+import { getKnowledgeBase, getProduct, type ProductInfo } from "@/lib/kb";
 import { Submission } from "@/models/assessment";
 import { DISCLAIMER, HOW_TO_USE, SUPPORT, TIMELINE } from "@/kb/copy";
 
@@ -52,6 +52,10 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
   const result = doc.result as AssessmentResult;
   // Live price/image from the latest fuyl.in sync (getProduct falls back safely).
   const product = await getProduct();
+  // Match bands (admin setting, stored as fractions) for the focus-area scale.
+  const bands: MatchBands = await getKnowledgeBase()
+    .then((kb) => ({ high: Math.round(kb.settings.bands.high * 100), moderate: Math.round(kb.settings.bands.moderate * 100) }))
+    .catch(() => ({ high: 50, moderate: 25 }));
   const name = result.name;
   const created = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" }).format(new Date(doc.createdAt as Date));
   const checks = result.safety.notes.filter((n) => n.level === "consult" || n.level === "caution");
@@ -152,8 +156,11 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
                 <h2 id="top-areas-heading" className="font-display text-2xl text-forest sm:text-3xl">
                   Your focus areas
                 </h2>
+                <div className="mt-4">
+                  <MatchLegend bands={bands} />
+                </div>
                 <Reveal className="mt-4">
-                  <FocusAreaTiles areas={result.areas} nutrients={result.nutrients?.rows} primary={result.nutrients?.primary} />
+                  <FocusAreaTiles areas={result.areas} nutrients={result.nutrients?.rows} primary={result.nutrients?.primary} bands={bands} />
                 </Reveal>
               </section>
             )}
