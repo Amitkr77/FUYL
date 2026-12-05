@@ -766,6 +766,16 @@ function CardForm({
     return Array.isArray(v) ? v.length > 0 : Boolean(v);
   };
   const complete = shown.every(filled);
+  // Height + weight on the card: if the BMI looks like a typo (e.g. pounds instead of kg), ask once to double-check.
+  const heightQ = shown.find((q) => q.key === "height");
+  const weightQ = shown.find((q) => q.key === "weight");
+  const h = heightQ && typeof values.height === "string" ? parseNumber(heightQ, values.height) : undefined;
+  const w = weightQ && typeof values.weight === "string" ? parseNumber(weightQ, values.weight) : undefined;
+  const bmi = h && w ? w / (h / 100) ** 2 : undefined;
+  const implausible = bmi !== undefined && (bmi < 14 || bmi > 45);
+  const [checkedBmi, setCheckedBmi] = useState<string | null>(null);
+  const bmiKey = `${h}|${w}`;
+  const needsCheck = implausible && checkedBmi !== bmiKey;
 
   const toInput = (q: CardItem): AnswerInput => {
     const v = values[q.key];
@@ -778,7 +788,9 @@ function CardForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (complete && !busy) onSubmitMany(shown.map((q) => ({ key: q.key, input: toInput(q) })));
+        if (!complete || busy) return;
+        if (needsCheck) return setCheckedBmi(bmiKey);
+        onSubmitMany(shown.map((q) => ({ key: q.key, input: toInput(q) })));
       }}
       className="mx-auto max-w-3xl space-y-7"
     >
@@ -806,6 +818,11 @@ function CardForm({
           </m.div>
         );
       })}
+      {implausible && checkedBmi === bmiKey && (
+        <p role="alert" className="mx-auto max-w-md rounded-2xl bg-[#fdf0e3] px-4 py-3 text-center text-sm text-[#7a4a12]">
+          That works out to a BMI of {bmi!.toFixed(1)}, which is unusual — please double-check your height (cm) and weight (kg). If it&rsquo;s right, press Continue again.
+        </p>
+      )}
       <StickyAction>
         <Button type="submit" size="lg" disabled={!complete} loading={busy}>
           Continue

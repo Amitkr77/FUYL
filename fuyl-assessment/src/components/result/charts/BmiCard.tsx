@@ -1,4 +1,4 @@
-import { BMI_CUTS, type AssessmentResult } from "@/engine";
+import { BMI_CUTS, formatBmi, type AssessmentResult } from "@/engine";
 
 type Body = NonNullable<AssessmentResult["body"]>;
 
@@ -31,7 +31,7 @@ export function BmiCard({ body }: { body: Body }) {
           <p id="bmi-heading" className="text-xs font-medium uppercase tracking-[0.2em] text-teal-deep">
             Body mass index (BMI)
           </p>
-          <p className="mt-3 font-display text-6xl leading-none text-forest tabular-nums">{body.bmi}</p>
+          <p className="mt-3 font-display text-6xl leading-none text-forest tabular-nums">{formatBmi(body.bmi)}</p>
           <p className="mt-3 inline-block rounded-full bg-white/70 px-3 py-1 text-sm font-medium text-forest shadow-[inset_0_0_0_1px_rgba(18,41,31,0.08)]">{body.label}</p>
           <p className="mt-2 text-xs text-muted">
             {body.heightCm} cm · {body.weightKg} kg
@@ -41,17 +41,19 @@ export function BmiCard({ body }: { body: Body }) {
         <div>
           <h3 className="font-display text-xl text-forest">Where your BMI sits</h3>
           <p className="mt-1 text-sm text-muted">
-            {body.standard === "asian" ? "Using the cut-offs for Indian adults (WHO Asia-Pacific), which are lower than the international ones." : "Using the WHO international cut-offs."}
+            {body.standard === "asian"
+              ? `Using the cut-offs for ${body.population ?? "Asian adults"} (WHO Asia-Pacific), which are lower than the international ones.`
+              : "Using the WHO international cut-offs."}
           </p>
 
           {/* Scale with a marker for the person's BMI. */}
-          <div className="mt-9" role="img" aria-label={`BMI ${body.bmi}: ${body.label}. Healthy range ${cut.under} to ${(cut.over - 0.1).toFixed(1)}.`}>
+          <div className="mt-9" role="img" aria-label={`BMI ${formatBmi(body.bmi)}: ${body.label}. Healthy range ${cut.under} to ${(cut.over - 0.1).toFixed(1)}.`}>
             <div className="relative">
               <span
                 className="absolute -top-7 -translate-x-1/2 whitespace-nowrap rounded-full bg-forest px-2 py-0.5 text-[11px] font-medium text-white"
                 style={{ left: `${Math.min(92, Math.max(8, pos(body.bmi)))}%` }}
               >
-                You · {body.bmi}
+                You · {formatBmi(body.bmi)}
               </span>
               <div className="flex h-3 gap-[2px] overflow-hidden rounded-full">
                 {zones.map((z) => (
@@ -83,6 +85,7 @@ export function BmiCard({ body }: { body: Body }) {
             {gap > 0 ? `; you're about ${gap} kg ${body.weightKg > maxKg ? "above" : "below"} that range.` : "."}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
+            {body.olderAdult && "Over 65, a BMI a little above this range is often fine — your doctor can say what's right for you. "}
             BMI is a quick screening number — it can&rsquo;t tell muscle from fat, so very muscular people can read high. Talk to a doctor before setting a weight goal.
           </p>
         </div>

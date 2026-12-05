@@ -205,10 +205,39 @@ html.lenis body {
   transform-origin: left center;
   animation: bar-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+/* Wellness silhouette: a calm wave drifting at the liquid surface (one wavelength = 50 units, so it loops seamlessly). */
+@keyframes liquid-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50px);
+  }
+}
+@keyframes liquid-rise {
+  from {
+    transform: translateY(var(--rise, 0));
+  }
+  to {
+    transform: none;
+  }
+}
+.liquid-rise {
+  animation: liquid-rise 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+.liquid-wave {
+  animation: liquid-drift 5s linear infinite;
+}
+.liquid-wave--slow {
+  animation-duration: 8s;
+  animation-direction: reverse;
+}
 @media (prefers-reduced-motion: reduce) {
   .body-fill,
   .reveal-pop,
-  .reveal-bar {
+  .reveal-bar,
+  .liquid-rise,
+  .liquid-wave {
     animation: none;
   }
 }

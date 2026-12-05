@@ -37,16 +37,20 @@ describe("food questions use regional wording", () => {
 });
 
 describe("BMI", () => {
-  it("uses Indian cut-offs for people in India and WHO ones elsewhere", () => {
-    const b = (h: number, w: number, country = "in") => buildBody({ height: { number: h }, weight: { number: w } }, country === "in" ? "india" : "global")!;
-    expect(b(165, 62)).toMatchObject({ bmi: 22.8, category: "healthy", standard: "asian", healthyRange: [51, 62] });
-    expect(b(170, 72)).toMatchObject({ bmi: 24.9, category: "overweight" }); // Indian cut-offs: 23–24.9
-    expect(b(170, 75)).toMatchObject({ bmi: 26, category: "obese" }); // 25+ for Indian adults
-    expect(b(170, 75, "us").category).toBe("overweight"); // WHO: 25–29.9
-    expect(b(170, 70)).toMatchObject({ bmi: 24.2, category: "overweight" });
-    expect(b(170, 70, "us")).toMatchObject({ bmi: 24.2, category: "healthy", standard: "who" });
-    expect(b(170, 50).category).toBe("underweight");
-    expect(buildBody({ height: { number: 170 } }, "india")).toBeUndefined();
+  it("uses Asian cut-offs for India and other Asian countries, WHO ones elsewhere", () => {
+    const b = (h: number, w: number, country?: string, age?: number) =>
+      buildBody({ height: { number: h }, weight: { number: w }, ...(country ? { country: { values: [country] } } : {}), ...(age ? { age: { number: age } } : {}) })!;
+    expect(b(165, 62, "in")).toMatchObject({ bmi: 22.8, category: "healthy", standard: "asian", population: "Indian adults", healthyRange: [51, 62] });
+    expect(b(165, 62)).toMatchObject({ standard: "asian", population: "Indian adults" }); // no country → India-first
+    expect(b(170, 72, "in")).toMatchObject({ bmi: 24.9, category: "overweight" }); // Asian: 23–24.9
+    expect(b(170, 75, "in")).toMatchObject({ bmi: 26, category: "obese" }); // Asian: 25+
+    expect(b(170, 75, "bd")).toMatchObject({ category: "obese", standard: "asian", population: "Asian adults" }); // Bangladesh: Asian cut-offs too
+    expect(b(170, 75, "us")).toMatchObject({ category: "overweight", standard: "who" }); // WHO: 25–29.9
+    expect(b(170, 70, "gb")).toMatchObject({ bmi: 24.2, category: "healthy", standard: "who" });
+    expect(b(170, 50, "in").category).toBe("underweight");
+    expect(b(170, 70, "in", 70).olderAdult).toBe(true);
+    expect(b(170, 70, "in", 40).olderAdult).toBeUndefined();
+    expect(buildBody({ height: { number: 170 } })).toBeUndefined();
   });
 
   it("is in the result and the summary of findings", () => {

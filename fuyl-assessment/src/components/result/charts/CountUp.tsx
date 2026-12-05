@@ -5,11 +5,17 @@ import { useEffect, useRef, useState } from "react";
 /** A number that counts up when it scrolls into view. Reduced motion (or no JS) shows the final value. */
 export function CountUp({ value, duration = 900, animate = true }: { value: number; duration?: number; animate?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [shown, setShown] = useState(value);
+  // When it will count up, start at 0 even in the server-rendered page (no flash of the final number first).
+  const [shown, setShown] = useState(animate ? 0 : value);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || !animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches || value <= 0) return;
+    if (!el) return;
+    if (!animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches || value <= 0) {
+      // No count-up (returning visit / reduced motion): show the final number on the next frame.
+      const r = requestAnimationFrame(() => setShown(value));
+      return () => cancelAnimationFrame(r);
+    }
     let raf = 0;
     const io = new IntersectionObserver(
       ([entry]) => {

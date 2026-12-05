@@ -1,11 +1,16 @@
+"use client";
+
+import { useId, useState } from "react";
+import { m, useReducedMotion } from "motion/react";
+import clsx from "clsx";
 import type { AssessmentResult } from "@/engine";
 import { CountUp } from "./CountUp";
 import { COVERAGE, TRACK } from "./palette";
 
 type Wellness = NonNullable<AssessmentResult["wellness"]>;
 
-/** Ring colour steps with the score (one hue, light → dark = better). */
-const ringColor = (score: number) => (score >= 85 ? COVERAGE[3] : score >= 70 ? COVERAGE[2] : score >= 50 ? COVERAGE[1] : COVERAGE[0]);
+/** Fill colour steps with the score (one hue, light → dark = better). */
+const scoreColor = (score: number) => (score >= 85 ? COVERAGE[3] : score >= 70 ? COVERAGE[2] : score >= 50 ? COVERAGE[1] : COVERAGE[0]);
 
 /** A simple standing human figure in a 100 × 210 box (head + one body outline). */
 const BODY_PATH =
@@ -23,16 +28,36 @@ function BodyShape() {
   );
 }
 
+/** Where each pillar "lives" on the body (nutrition = the whole body). */
+type Region = "head" | "chest" | "stomach" | "legs" | "body";
+const PILLAR_REGION: Record<string, Region> = { mind: "head", sleep: "head", immunity: "chest", digestion: "stomach", activity: "legs", nutrition: "body" };
+const REGION_SHAPE: Record<Exclude<Region, "body">, React.ReactNode> = {
+  head: <circle cx="50" cy="19" r="15" />,
+  chest: <rect x="20" y="38" width="60" height="40" />,
+  stomach: <rect x="26" y="78" width="48" height="37" />,
+  legs: <rect x="26" y="115" width="48" height="92" />,
+};
+const REGION_LABEL: Record<Region, string> = { head: "Head", chest: "Chest", stomach: "Stomach", legs: "Legs", body: "Whole body" };
+
+/** A wide wave (two periods of 100 units) that drifts sideways at the liquid surface. */
+const WAVE = "M0 4 Q12.5 0 25 4 T50 4 T75 4 T100 4 T125 4 T150 4 T175 4 T200 4 V230 H0 Z";
+
 /**
  * The overall wellness score (0–100, higher = doing better) as a human body
- * silhouette filled from the feet up to the score, next to the hero number;
- * plus one bar per pillar on the same 0–100 scale. A single series, so no
- * legend: every bar is labelled with its name and number.
+ * filled with liquid up to the score — the level rises as the number counts
+ * up, with a calm wave at the surface. Each pillar is linked to a part of the
+ * body: hover or tap a bar to light it up on the figure, or point at the
+ * figure to find its pillars. The reveal plays on the first view only.
  */
 export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness; /** Play the reveal (first view); otherwise show the final state at once. */ reveal?: boolean }) {
-  const color = ringColor(wellness.score);
-  // The figure spans y = 5…204; fill from the feet up to the score.
-  const top = 5 + 199 * (1 - Math.min(100, Math.max(0, wellness.score)) / 100);
+  const reduce = useReducedMotion();
+  const id = useId().replace(/:/g, "");
+  const [active, setActive] = useState<Region | null>(null);
+  const color = scoreColor(wellness.score);
+  const score = Math.min(100, Math.max(0, wellness.score));
+  // The figure spans y = 5…204; the liquid surface sits at the score.
+  const top = 5 + 199 * (1 - score / 100);
+
   return (
     <section aria-labelledby="wellness-heading" className="@container glass-strong rounded-[var(--radius-glass)] p-6 sm:p-8">
       <div className="grid items-center gap-8 @xl:grid-cols-[auto_minmax(0,1fr)]">
@@ -40,25 +65,94 @@ export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness;
           <p id="wellness-heading" className="text-xs font-medium uppercase tracking-[0.2em] text-teal-deep">
             Overall wellness score
           </p>
-          <div className="mt-4 flex items-center gap-5">
-            <svg viewBox="0 0 100 210" className="h-48 w-auto" role="img" aria-label={`Wellness score ${wellness.score} out of 100: ${wellness.label}`}>
+          <div className="mt-4 flex items-center gap-4">
+            <svg
+              viewBox="0 0 126 210"
+              className="h-52 w-auto overflow-visible"
+              role="img"
+              aria-label={`Wellness score ${wellness.score} out of 100: ${wellness.label}`}
+              onMouseLeave={() => setActive(null)}
+            >
               <defs>
-                <clipPath id="wellness-body">
+                <clipPath id={`${id}-body`}>
                   <BodyShape />
                 </clipPath>
+                <linearGradient id={`${id}-liquid`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#8fd0b8" />
+                  <stop offset="35%" stopColor={color} />
+                  <stop offset="100%" stopColor="#0c3d33" />
+                </linearGradient>
+                <filter id={`${id}-glow`} x="-20%" y="-50%" width="140%" height="200%">
+                  <feGaussianBlur stdDeviation="1.6" />
+                </filter>
               </defs>
+
+              {/* Empty body */}
               <g fill={TRACK}>
                 <BodyShape />
               </g>
-              <g clipPath="url(#wellness-body)">
-                <rect className={reveal ? "body-fill" : undefined} x="0" y={top} width="100" height={210 - top} fill={color} />
-                {/* Fill level: a thin surface line so the edge reads clearly. */}
-                <rect x="0" y={top} width="100" height="1.5" fill="#ffffff" opacity="0.7" />
+
+              {/* Liquid: rises to the score, with a wave drifting at the surface */}
+              <g clipPath={`url(#${id}-body)`}>
+                {/* The rise is pure CSS so it starts with the first paint (no wait for JavaScript). */}
+                <g className={reveal ? "liquid-rise" : undefined} style={{ "--rise": `${210 - top + 8}px` } as React.CSSProperties}>
+                  <g transform={`translate(0 ${top - 4})`}>
+                    <g className={reduce ? undefined : "liquid-wave"}>
+                      <path d={WAVE} fill={`url(#${id}-liquid)`} />
+                    </g>
+                    {/* Surface sheen and a soft glow line */}
+                    <g className={reduce ? undefined : "liquid-wave liquid-wave--slow"} opacity="0.55">
+                      <path d="M0 4 Q12.5 0 25 4 T50 4 T75 4 T100 4 T125 4 T150 4 T175 4 T200 4" fill="none" stroke="#ffffff" strokeWidth="1.4" filter={`url(#${id}-glow)`} />
+                    </g>
+                  </g>
+                </g>
+
+                {/* Highlighted part of the body for the pillar being explored */}
+                {active && (
+                  <m.g key={active} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} fill="#f3c969" fillOpacity="0.6">
+                    {active === "body" ? <BodyShape /> : REGION_SHAPE[active]}
+                  </m.g>
+                )}
+              </g>
+
+              {/* Outline when a part is highlighted */}
+              {active && active !== "body" && (
+                <g fill="none" stroke="#b8741a" strokeWidth="1.6" strokeOpacity="0.8" clipPath={`url(#${id}-body)`}>
+                  {REGION_SHAPE[active]}
+                </g>
+              )}
+
+              {/* Hit areas: point at the figure to find its pillars */}
+              <g fill="transparent">
+                {(Object.keys(REGION_SHAPE) as Exclude<Region, "body">[]).map((r) => (
+                  <g key={r} onMouseEnter={() => setActive(r)} style={{ cursor: "pointer" }}>
+                    {REGION_SHAPE[r]}
+                  </g>
+                ))}
+              </g>
+
+              {/* Scale: 0 / 50 / 100 beside the figure, with a marker at the score */}
+              <g fontSize="7" fill="#5b6b62" fontFamily="inherit">
+                {[0, 50, 100].map((v) => {
+                  const y = 5 + 199 * (1 - v / 100);
+                  return (
+                    <g key={v}>
+                      <line x1="96" x2="102" y1={y} y2={y} stroke="#9aa8a0" strokeWidth="0.8" />
+                      <text x="105" y={y + 2.4}>
+                        {v}
+                      </text>
+                    </g>
+                  );
+                })}
+                <line x1="96" x2="96" y1="5" y2="204" stroke="#c9d3cd" strokeWidth="0.8" />
+                <g className={reveal ? "liquid-rise" : undefined} style={{ "--rise": `${210 - top}px` } as React.CSSProperties}>
+                  <path d={`M93 ${top} l-4 -3 v6 z`} fill={color} />
+                </g>
               </g>
             </svg>
             <div className="text-left">
               <p className="font-display text-6xl leading-none text-forest">
-                <CountUp value={wellness.score} duration={1100} animate={reveal} />
+                <CountUp value={wellness.score} duration={1150} animate={reveal} />
               </p>
               <p className="mt-1 text-xs text-muted">out of 100</p>
               <p className="mt-3 inline-block rounded-full bg-white/70 px-3 py-1 text-sm font-medium text-forest shadow-[inset_0_0_0_1px_rgba(18,41,31,0.08)]">
@@ -66,27 +160,52 @@ export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness;
               </p>
             </div>
           </div>
+          <p className="mt-3 h-4 text-xs text-muted" aria-live="polite">
+            {active
+              ? `${REGION_LABEL[active]}: ${wellness.pillars
+                  .filter((p) => PILLAR_REGION[p.key] === active)
+                  .map((p) => `${p.name} ${p.score}`)
+                  .join(" · ")}`
+              : "Point at a bar or the body to explore"}
+          </p>
         </div>
 
         <div>
           <h3 className="font-display text-xl text-forest">How you&rsquo;re doing in each part of your wellbeing</h3>
           <p className="mt-1 text-sm text-muted">Higher is better. Based on how you said you feel and your daily habits — not a medical test.</p>
-          <ul className="mt-5 space-y-3">
-            {wellness.pillars.map((p, i) => (
-              <li key={p.key} className="grid grid-cols-[6.5rem_minmax(0,1fr)_2.25rem] items-center gap-3 text-sm @sm:grid-cols-[7.5rem_minmax(0,1fr)_2.5rem]" title={`${p.name}: ${p.score}/100`}>
-                <span className="text-forest">{p.name}</span>
-                <span className="relative h-2.5 rounded-full" style={{ background: TRACK }} aria-hidden>
-                  <span
-                    className={reveal ? "reveal-bar absolute inset-y-0 left-0 rounded-full" : "absolute inset-y-0 left-0 rounded-full"}
-                    style={{ width: `${Math.max(2, p.score)}%`, background: COVERAGE[2], animationDelay: reveal ? `${0.55 + i * 0.09}s` : undefined }}
-                  />
-                </span>
-                <span className="text-right font-medium tabular-nums text-forest">
-                  {p.score}
-                  <span className="sr-only"> out of 100</span>
-                </span>
-              </li>
-            ))}
+          <ul className="mt-5 space-y-1.5" onMouseLeave={() => setActive(null)}>
+            {wellness.pillars.map((p, i) => {
+              const region = PILLAR_REGION[p.key] ?? "body";
+              const on = active === region;
+              return (
+                <li key={p.key}>
+                  <button
+                    type="button"
+                    onMouseEnter={() => setActive(region)}
+                    onFocus={() => setActive(region)}
+                    onBlur={() => setActive(null)}
+                    onClick={() => setActive((cur) => (cur === region ? null : region))}
+                    aria-pressed={on}
+                    className={clsx(
+                      "grid w-full grid-cols-[6.5rem_minmax(0,1fr)_2.25rem] items-center gap-3 rounded-xl px-2 py-1.5 text-left text-sm transition-colors @sm:grid-cols-[7.5rem_minmax(0,1fr)_2.5rem]",
+                      on ? "bg-sage/60" : "hover:bg-white/50",
+                    )}
+                  >
+                    <span className="text-forest">{p.name}</span>
+                    <span className="relative h-2.5 rounded-full" style={{ background: TRACK }} aria-hidden>
+                      <span
+                        className={reveal ? "reveal-bar absolute inset-y-0 left-0 rounded-full" : "absolute inset-y-0 left-0 rounded-full"}
+                        style={{ width: `${Math.max(2, p.score)}%`, background: on ? COVERAGE[3] : COVERAGE[2], animationDelay: reveal ? `${0.55 + i * 0.09}s` : undefined }}
+                      />
+                    </span>
+                    <span className="text-right font-medium tabular-nums text-forest">
+                      {p.score}
+                      <span className="sr-only"> out of 100</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </div>

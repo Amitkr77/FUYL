@@ -270,7 +270,7 @@ export function ReportPdf({
           <View style={{ ...s.card, marginTop: 10, flexDirection: "row", alignItems: "center" }} wrap={false}>
             <View style={{ width: 120, alignItems: "center", marginRight: 16 }}>
               <Text style={{ ...s.eyebrow, textAlign: "center" }}>BMI</Text>
-              <Text style={{ fontSize: 26, fontWeight: 700, marginTop: 4, lineHeight: 1 }}>{result.body.bmi}</Text>
+              <Text style={{ fontSize: 26, fontWeight: 700, marginTop: 4, lineHeight: 1 }}>{result.body.bmi.toFixed(1)}</Text>
               <Text style={{ fontSize: 8, color: C.muted, marginTop: 2 }}>{result.body.label}</Text>
             </View>
             <View style={{ flex: 1 }}>
@@ -278,7 +278,8 @@ export function ReportPdf({
                 {result.body.heightCm} cm · {result.body.weightKg} kg. For your height, a healthy weight is about {result.body.healthyRange[0]}–{result.body.healthyRange[1]} kg.
               </Text>
               <Text style={{ fontSize: 7, color: C.muted, marginTop: 3 }}>
-                {result.body.standard === "asian" ? "Cut-offs for Indian adults (WHO Asia-Pacific): healthy 18.5–22.9." : "WHO cut-offs: healthy 18.5–24.9."} BMI is a screening number and can&apos;t tell muscle from fat.
+                {result.body.standard === "asian" ? `Cut-offs for ${result.body.population ?? "Asian adults"} (WHO Asia-Pacific): healthy 18.5–22.9.` : "WHO cut-offs: healthy 18.5–24.9."}
+                {result.body.olderAdult ? " Over 65, a slightly higher BMI is often fine." : ""} BMI is a screening number and can&apos;t tell muscle from fat.
               </Text>
             </View>
           </View>

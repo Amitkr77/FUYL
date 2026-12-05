@@ -132,11 +132,11 @@ export function buildFindings(input: {
 
   if (input.body) {
     const b = input.body;
-    const range = b.standard === "asian" ? "18.5–22.9 for Indian adults" : "18.5–24.9";
+    const range = b.standard === "asian" ? `18.5–22.9 for ${b.population ?? "Asian adults"}` : "18.5–24.9";
     const where = b.category === "healthy" ? "in the healthy range" : b.category === "underweight" ? "below the healthy range" : "above the healthy range";
     points.push({
       kind: "body",
-      text: `Your BMI is ${b.bmi} — ${where} (${range}). For your height, a healthy weight is about ${b.healthyRange[0]}–${b.healthyRange[1]} kg.`,
+      text: `Your BMI is ${b.bmi.toFixed(1)} — ${where} (${range}). For your height, a healthy weight is about ${b.healthyRange[0]}–${b.healthyRange[1]} kg.`,
     });
   }
 

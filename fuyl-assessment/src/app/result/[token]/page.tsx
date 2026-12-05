@@ -153,7 +153,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
                   Your focus areas
                 </h2>
                 <Reveal className="mt-4">
-                  <FocusAreaTiles areas={result.areas} nutrients={result.nutrients?.rows} />
+                  <FocusAreaTiles areas={result.areas} nutrients={result.nutrients?.rows} primary={result.nutrients?.primary} />
                 </Reveal>
               </section>
             )}

@@ -9,6 +9,8 @@ import { AREA_ICON } from "@/components/icons";
 
 const LEVEL = { high: "High match", moderate: "Moderate match", mild: "Mild match" } as const;
 const short = (n: string) => n.replace(/\s*\(.*\)$/, "");
+/** A nutrient name mid-sentence: "vitamin B2", "magnesium" (keeps the vitamin letter capitalised). */
+const nutrientInText = (n: string) => (n.startsWith("Vitamin ") ? `vitamin ${n.slice(8)}` : n.toLowerCase());
 const joinNames = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** The headline numbers, as tiles that jump to their section. */
@@ -16,7 +18,7 @@ export function KpiStrip({ result, reveal = false }: { result: AssessmentResult;
   const checks = result.safety.notes.filter((n) => n.level === "consult" || n.level === "caution").length;
   const tiles = [
     result.wellness && { href: "#wellness", icon: Gauge, value: `${result.wellness.score}`, unit: "/100", label: `Wellness · ${result.wellness.label}` },
-    result.body && { href: "#body", icon: Scale, value: `${result.body.bmi}`, unit: "", label: `BMI · ${result.body.label}` },
+    result.body && { href: "#body", icon: Scale, value: result.body.bmi.toFixed(1), unit: "", label: `BMI · ${result.body.label}` },
     { href: "#areas", icon: Target, value: `${result.areas.length}`, unit: "", label: result.areas.length === 1 ? "Focus area" : "Focus areas" },
     { href: "#safety", icon: checks ? ShieldAlert : ShieldCheck, value: checks ? `${checks}` : "Clear", unit: "", label: checks ? `To check with a doctor` : "Safety check", warn: checks > 0 },
   ].filter(Boolean) as { href: string; icon: LucideIcon; value: string; unit: string; label: string; warn?: boolean }[];
@@ -89,12 +91,25 @@ function WorksRow({ label, items, tone = "chip" }: { label: string; items: strin
  * "what works": the COMPLETE+ ingredients for it, everyday foods with the
  * same nutrients, and a couple of simple habits. Short chips, no paragraphs.
  */
-export function FocusAreaTiles({ areas, nutrients }: { areas: ResultArea[]; nutrients?: NutrientRow[] }) {
+export function FocusAreaTiles({ areas, nutrients, primary = "india" }: { areas: ResultArea[]; nutrients?: NutrientRow[]; primary?: "india" | "global" }) {
+  const servePct = (r: NutrientRow) => (primary === "global" ? r.globalPct : r.indiaPct);
+  const need = (r: NutrientRow) => (primary === "global" ? r.global : r.india);
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {areas.map((a, i) => {
         const Icon = AREA_ICON[a.key] ?? Target;
-        const ingredients = a.ingredients.slice(0, 3).map((x) => short(x.name));
+        // How one serve fills the gap: vitamins and minerals show the share of the daily need; botanicals just their name.
+        const ingredients = a.ingredients.slice(0, 3).map((x) => {
+          const row = nutrients?.find((r) => r.key === x.key);
+          return row ? `${short(x.name)} · ${servePct(row)}%` : short(x.name);
+        });
+        // The biggest gap from the person's own meals among this area's nutrients, if we estimated it.
+        const gap = a.ingredients
+          .map((x) => nutrients?.find((r) => r.key === x.key && r.diet !== undefined))
+          .filter((r): r is NutrientRow => Boolean(r))
+          .map((r) => ({ r, diet: Math.round(((r.diet ?? 0) / need(r)) * 100) }))
+          .filter((g) => g.diet < 100)
+          .sort((x, y) => x.diet - y.diet)[0];
         const foods = foodsFor(a, nutrients);
         const habits = a.tips.slice(0, 2).map((t) => t.replace(/\.$/, ""));
         return (
@@ -118,9 +133,15 @@ export function FocusAreaTiles({ areas, nutrients }: { areas: ResultArea[]; nutr
               {(ingredients.length > 0 || foods.length > 0 || habits.length > 0) && (
                 <div className="mt-4 space-y-3 border-t border-line/50 pt-4" aria-label={`What works for ${a.name}`}>
                   <p className="text-xs font-medium text-teal-deep">What works</p>
-                  <WorksRow label="In COMPLETE+" items={ingredients} />
-                  <WorksRow label="From food" items={foods} />
-                  <WorksRow label="Habits" items={habits} tone="plain" />
+                  <WorksRow label="From regular food" items={foods} />
+                  <WorksRow label="Small habits" items={habits} tone="plain" />
+                  <WorksRow label="How FUYL COMPLETE+ fills the gap" items={ingredients} />
+                  {gap && (
+                    <p className="text-xs leading-snug text-muted">
+                      Your meals give about <strong className="font-medium text-forest">{gap.diet}%</strong> of your daily {nutrientInText(short(gap.r.name))}; one serve adds{" "}
+                      <strong className="font-medium text-forest">{servePct(gap.r)}%</strong>.
+                    </p>
+                  )}
                 </div>
               )}
             </article>

@@ -409,8 +409,12 @@ export interface AssessmentResult {
     bmi: number;
     category: "underweight" | "healthy" | "overweight" | "obese";
     label: string;
-    /** asian = Asian-Indian cut-offs (people in India); who = WHO international. */
+    /** asian = WHO Asia-Pacific cut-offs (Asian adults); who = WHO international. */
     standard: "asian" | "who";
+    /** Who the Asian cut-offs are for, in the person's terms. */
+    population?: "Indian adults" | "Asian adults";
+    /** 65 or older: a slightly higher BMI is often fine (shown as a note). */
+    olderAdult?: boolean;
     /** Healthy weight range for this height, kg. */
     healthyRange: [number, number];
   };
