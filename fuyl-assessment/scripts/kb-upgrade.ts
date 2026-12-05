@@ -30,7 +30,7 @@ import type { KnowledgeBase, Question } from "../src/engine";
 
 const apply = process.argv.includes("--apply");
 /** Questions the seed retired. Only these are removed — anything your team added stays. */
-const RETIRED_QUESTIONS = ["dairy", "fish", "fruitveg", "staple", "protein", "energy_when", "sleep_habits", "gut_freq", "antibiotics", "fried", "eatout", "sugar"];
+const RETIRED_QUESTIONS = ["dairy", "fish", "fruitveg", "staple", "protein", "energy_when", "sleep_habits", "gut_freq", "antibiotics", "fried", "eatout", "sugar", "fortified"];
 
 /** Stable comparison (key order doesn't matter). */
 const canon = (v: unknown): string =>

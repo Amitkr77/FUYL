@@ -67,8 +67,12 @@ describe("applyAnswer", () => {
       priorities: { values: ["energy"] },
       diet: { values: ["nonveg"] },
     });
-    const r = applyAnswer(kb, answers, path, "sex", { values: ["male"] });
-    expect(r.ok && r.state.view).toMatchObject({ kind: "question", question: { key: "age" }, answer: { number: 30 } });
+    // Sex and age share a card: re-saving it moves on one step, to the next card (where you live), pre-filled.
+    const r = applyAnswers(kb, answers, path, [
+      { key: "sex", input: { values: ["male"] } },
+      { key: "age", input: { number: 30 } },
+    ]);
+    expect(r.ok && r.state.view).toMatchObject({ kind: "question", question: { key: "country" }, answer: { values: ["in"] } });
   });
 
   it("editing that opens a new branch drops stale answers and asks the new question next", () => {

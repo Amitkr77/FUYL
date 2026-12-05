@@ -90,8 +90,7 @@ test("person with no issues → short path, clean result", async ({ page }) => {
   const { asked, end } = await runAssessment(page, tracker, { sex: "Male", priorities: ["Energy"] });
   expect(end).toBe("summary");
   // Only what matters: no sleep, stress, gut or focus deep dives for someone who feels fine.
-  // Now includes location, work, the "typical week" diet grid, salt, fortified foods and supplements.
-  // Includes location, height & weight, work, the diet grid, salt, fortified foods and supplements.
+  // Includes location, height & weight, work, the diet grid, salt and supplements.
   expect(asked.length).toBeLessThanOrEqual(28);
   for (const k of ["sleep", "stress", "gut", "focus", "colds"]) expect(asked).not.toContain(k);
   await unlock(page, "sam.e2e@example.com");
@@ -129,7 +128,7 @@ test("18-year-old → stop screen; fixing the age with Back continues", async ({
 
   tracker.reset();
   await page.getByRole("button", { name: "Previous question" }).click();
-  await expect(page.locator("main form input")).toHaveValue("18");
+  await expect(page.locator("main form input:not([inert] *)")).toHaveValue("18");
   const second = await runAssessment(page, tracker, { age: "22", sex: "Male" });
   expect(second.end).toBe("summary");
 });

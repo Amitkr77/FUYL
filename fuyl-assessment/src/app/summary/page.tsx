@@ -10,7 +10,27 @@ import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { maskEmail } from "@/lib/email";
 import { getKnowledgeBase } from "@/lib/kb";
 import { loadSession, sessionAnswers } from "@/lib/session";
-import { LOADER_STEPS } from "@/kb/copy";
+import type { AssessmentResult, KnowledgeBase } from "@/engine";
+
+const joinNames = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+
+/** "Building your report": steps made from the person's own answers and result (shown while the report is created). */
+function buildSteps(kb: KnowledgeBase, answered: number, result: AssessmentResult): { title: string; body: string }[] {
+  const checks = result.safety.notes.filter((n) => n.level === "consult" || n.level === "caution").length;
+  const areas = result.areas.slice(0, 2).map((a) => a.name);
+  return [
+    { title: `Reading your ${answered} answers`, body: "Your priorities, daily habits, food and how you feel." },
+    {
+      title: `Checking all ${kb.ingredients.length} ingredients for safety`,
+      body: checks ? `${checks === 1 ? "One thing" : `${checks} things`} to check with your doctor — we'll flag it clearly.` : "No safety concerns came up.",
+    },
+    ...(areas.length
+      ? [{ title: `Matching nutrients to ${joinNames(areas)}`, body: `${result.coverage.ingredientCount} COMPLETE+ ingredients support your focus areas.` }]
+      : []),
+    ...(result.nutrients?.dietEstimated ? [{ title: "Estimating what your meals already give you", body: "From your typical week of food." }] : []),
+    { title: "Your report is ready", body: result.name ? `Personalised for ${result.name}.` : "Personalised for you." },
+  ];
+}
 
 export const metadata: Metadata = { title: "Your summary", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -51,7 +71,7 @@ export default async function SummaryPage() {
         <Reveal delay={0.05} className="mt-8">
           <EmailGate
             teaser={{ count: result.areas.length, names: result.areas.map((a) => a.name) }}
-            loaderSteps={LOADER_STEPS}
+            loaderSteps={buildSteps(kb, Object.keys(answers).length, result)}
             knownEmail={session.mode === "assisted" && session.email ? maskEmail(session.email) : undefined}
           />
         </Reveal>

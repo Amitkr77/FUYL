@@ -83,7 +83,7 @@ describe("seed knowledge base — personas", () => {
   it("person with no issues takes a short path and still gets a result", () => {
     const { asked, step, result } = persona({ priorities: { values: ["energy"] } });
     expect(step.kind).toBe("complete");
-    expect(asked.length).toBeLessThanOrEqual(30) // incl. location, work, diet grid, iodised salt, fortified foods, supplements;
+    expect(asked.length).toBeLessThanOrEqual(30) // incl. location, work, diet grid, iodised salt, supplements;
     expect(result.areas[0].key).toBe("energy");
     expect(result.showProduct).toBe(true);
     expect(result.safety.level).toBe("none");

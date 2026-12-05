@@ -44,6 +44,7 @@ const about: Question[] = [
   },
   {
     key: "sex",
+    screen: "basics",
     block: "about",
     order: 2,
     type: "single",
@@ -59,6 +60,7 @@ const about: Question[] = [
   },
   {
     key: "age",
+    screen: "basics",
     block: "about",
     order: 3,
     type: "number",
@@ -654,7 +656,6 @@ const habits: Question[] = [
   },
   {
     key: "iodised",
-    screen: "salt",
     block: "lifestyle",
     order: 16,
     type: "single",
@@ -667,23 +668,6 @@ const habits: Question[] = [
       { value: "yes", label: "Yes", perDay: 1, summary: "You use iodised salt" },
       { value: "no", label: "No — rock, sea or pink salt", perDay: 0, summary: "You don't use iodised salt", reason: "You don't use iodised salt", effects: [{ area: "nutrients", weight: 2 }] },
       { value: "unsure", label: "Not sure", perDay: 0.5, summary: null },
-    ],
-  },
-  {
-    key: "fortified",
-    screen: "salt",
-    block: "lifestyle",
-    order: 17,
-    type: "multi",
-    tier: "core",
-    prompt: "Do you regularly have any fortified foods?",
-    helper: "Look for the “+F” logo on the pack. Pick all that apply.",
-    why: "Fortified milk, atta and rice add vitamins A, D, B12, iron and folic acid — we include them in your diet estimate.",
-    summaryTemplate: "You regularly have {answer}.",
-    options: [
-      { value: "milk", label: "Fortified milk", summary: "fortified milk" },
-      { value: "atta", label: "Fortified atta or rice", summary: "fortified atta or rice" },
-      { value: "none", label: "No / not sure", exclusive: true, summary: null },
     ],
   },
 ];

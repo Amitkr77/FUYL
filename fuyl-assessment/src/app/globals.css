@@ -187,8 +187,28 @@ html.lenis body {
   transform-origin: center bottom;
   animation: body-fill 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
 }
+/* Report reveal (first view only): tiles arrive, bars grow one after another. */
+@keyframes reveal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.reveal-pop {
+  animation: reveal-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.reveal-bar {
+  transform-origin: left center;
+  animation: bar-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .body-fill {
+  .body-fill,
+  .reveal-pop,
+  .reveal-bar {
     animation: none;
   }
 }

@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Answer, AnswerInput } from "@/engine";
 import type { ClientCompanion, ClientOption, ClientQuestion } from "@/flow/state";
-import { convertUnits } from "@/chat/understand";
+import { convertUnits, numbersIn } from "@/chat/understand";
 import { Button } from "@/components/ui/Button";
 
 /**
@@ -45,7 +45,8 @@ export function QuestionCard({
   onSubmitMany?: (items: { key: string; input: AnswerInput }[]) => void;
   assist?: AssistProps;
 }) {
-  const multiCard = Boolean(question.companions?.length && onSubmitMany);
+  // Shared cards use tap/type controls; the "own words only" assisted mode keeps one question at a time.
+  const multiCard = Boolean(question.companions?.length && onSubmitMany && (!assist || assist.showOptions));
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   // After a question changes, move focus to its heading (choice questions) so
@@ -712,7 +713,12 @@ function parseNumber(q: CardItem, raw: string): number | undefined {
   const t = raw.trim();
   if (!t) return undefined;
   if (/^\d+$/.test(t)) return Number(t);
-  return convertUnits({ unit: q.unit } as Parameters<typeof convertUnits>[0], t) ?? (/^\d+(\.\d+)?$/.test(t) ? Math.round(Number(t)) : undefined);
+  const converted = convertUnits({ unit: q.unit } as Parameters<typeof convertUnits>[0], t);
+  if (converted !== undefined) return converted;
+  if (/^\d+(\.\d+)?$/.test(t)) return Math.round(Number(t));
+  // Words and phrases: "thirty one", "I'm 31" — the first whole number, preferring one in range.
+  const nums = numbersIn(t).filter((n) => Number.isInteger(n));
+  return nums.find((n) => (q.min === undefined || n >= q.min) && (q.max === undefined || n <= q.max)) ?? nums[0];
 }
 
 /**

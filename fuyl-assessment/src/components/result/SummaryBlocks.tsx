@@ -12,7 +12,7 @@ const short = (n: string) => n.replace(/\s*\(.*\)$/, "");
 const joinNames = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** The headline numbers, as tiles that jump to their section. */
-export function KpiStrip({ result }: { result: AssessmentResult }) {
+export function KpiStrip({ result, reveal = false }: { result: AssessmentResult; /** First view: tiles arrive one by one. */ reveal?: boolean }) {
   const checks = result.safety.notes.filter((n) => n.level === "consult" || n.level === "caution").length;
   const tiles = [
     result.wellness && { href: "#wellness", icon: Gauge, value: `${result.wellness.score}`, unit: "/100", label: `Wellness · ${result.wellness.label}` },
@@ -22,8 +22,8 @@ export function KpiStrip({ result }: { result: AssessmentResult }) {
   ].filter(Boolean) as { href: string; icon: LucideIcon; value: string; unit: string; label: string; warn?: boolean }[];
   return (
     <ul className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Your results at a glance">
-      {tiles.map((t) => (
-        <li key={t.label}>
+      {tiles.map((t, i) => (
+        <li key={t.label} className={reveal ? "reveal-pop" : undefined} style={reveal ? { animationDelay: `${0.15 + i * 0.1}s` } : undefined}>
           <a href={t.href} className="glass group flex h-full flex-col gap-2 rounded-2xl p-4 transition-colors hover:bg-white/80">
             <t.icon className={t.warn ? "h-5 w-5 text-ember-deep" : "h-5 w-5 text-teal-deep"} aria-hidden />
             <span className="font-display text-3xl leading-none text-forest tabular-nums">
@@ -239,6 +239,51 @@ export function WhereFuylFits({ areas, goHref, consult }: { areas: ResultArea[];
           <p className={consult ? "text-sm font-medium text-ember-deep" : "text-sm font-medium text-forest"}>Consult your doctor before use.</p>
         </div>
       </div>
+    </section>
+  );
+}
+
+/**
+ * The ending (peak–end: the last thing people see is personal, not a
+ * disclaimer): a short sign-off with their strongest area and biggest
+ * opportunity, and where to find the full report.
+ */
+export function SignOff({
+  name,
+  wellness,
+  pdfHref,
+  detailHref,
+  emailNote,
+}: {
+  name?: string;
+  wellness?: AssessmentResult["wellness"];
+  pdfHref: string;
+  detailHref: string;
+  emailNote: string;
+}) {
+  const sorted = wellness ? [...wellness.pillars].sort((a, b) => b.score - a.score) : [];
+  const strong = sorted[0];
+  const weak = sorted.at(-1);
+  return (
+    <section aria-labelledby="signoff-heading" className="rounded-[var(--radius-glass)] border border-line/60 bg-white/50 p-6 text-center sm:p-10">
+      <h2 id="signoff-heading" className="font-display text-2xl text-forest sm:text-3xl">
+        That&rsquo;s your report{name ? `, ${name}` : ""}.
+      </h2>
+      {strong && weak && strong !== weak && (
+        <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-muted">
+          Your strongest area is <strong className="font-medium text-forest">{strong.name.toLowerCase()}</strong>; your biggest opportunity is{" "}
+          <strong className="font-medium text-forest">{weak.name.toLowerCase()}</strong>. Small, steady steps add up — come back any time to see how you&rsquo;re doing.
+        </p>
+      )}
+      <div className="mt-6 flex flex-wrap justify-center gap-3 print:hidden">
+        <a href={pdfHref} download className="glass inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-medium text-forest hover:bg-white/80">
+          Download PDF
+        </a>
+        <Link href={detailHref} className="inline-flex h-11 items-center gap-2 rounded-full bg-forest px-5 text-sm font-medium text-white hover:bg-forest-soft">
+          View detailed report <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+      </div>
+      <p className="mt-5 text-xs text-muted">{emailNote}</p>
     </section>
   );
 }

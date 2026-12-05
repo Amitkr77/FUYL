@@ -19,7 +19,7 @@ test("no consent checkbox: the consent wording sits under the Start button, and 
 test("a refresh mid-way resumes at the same question", async ({ page }) => {
   const tracker = trackView(page);
   await startAssessment(page);
-  await page.locator("main form input").fill("Meera");
+  await page.locator("main form input:not([inert] *)").fill("Meera");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Nice to meet you, Meera. Which best describes you?" })).toBeVisible();
   await page.reload();
@@ -29,14 +29,20 @@ test("a refresh mid-way resumes at the same question", async ({ page }) => {
 
 test("Back re-shows the previous answer; option tiles are keyboard accessible", async ({ page }) => {
   await startAssessment(page);
-  await page.locator("main form input").fill("Kabir");
+  await page.locator("main form input:not([inert] *)").fill("Kabir");
   await page.getByRole("button", { name: "Continue" }).click();
+  // Sex and age share a card: pick with the keyboard, type the age, continue.
   const male = page.getByRole("radio", { name: "Male", exact: true });
   await male.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "How old are you?" })).toBeVisible();
+  await expect(male).toHaveAttribute("aria-checked", "true");
+  await page.locator("main form input:not([inert] *)").fill("30");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Where do you live?" })).toBeVisible();
+  // Back re-opens the whole card with both answers.
   await page.getByRole("button", { name: "Previous question" }).click();
   await expect(page.getByRole("radio", { name: "Male", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("main form input:not([inert] *)")).toHaveValue("30");
 });
 
 test("editing an answer from the summary opens the new branch and updates the summary", async ({ page }) => {
@@ -115,17 +121,20 @@ test.describe("mobile", () => {
 
 test("the browser Back button returns to the previous question, and Forward goes ahead again", async ({ page }) => {
   await startAssessment(page);
-  await page.locator("main form input").fill("Tara");
+  await page.locator("main form input:not([inert] *)").fill("Tara");
   await page.getByRole("button", { name: "Continue" }).click();
+  // Sex + age share a card.
   await page.getByRole("radio", { name: "Female", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "How old are you?" })).toBeVisible();
+  await page.locator("main form input:not([inert] *)").fill("29");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Where do you live?" })).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(/\/q\?q=sex$/);
   await expect(page.getByRole("radio", { name: "Female", exact: true })).toHaveAttribute("aria-checked", "true");
 
   await page.goForward();
-  await expect(page.getByRole("heading", { name: "How old are you?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Where do you live?" })).toBeVisible();
 });
 
 test("an email typo gets a 'Did you mean…?' prompt before the report is sent", async ({ page }) => {

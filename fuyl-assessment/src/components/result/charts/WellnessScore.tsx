@@ -29,7 +29,7 @@ function BodyShape() {
  * plus one bar per pillar on the same 0–100 scale. A single series, so no
  * legend: every bar is labelled with its name and number.
  */
-export function WellnessScore({ wellness }: { wellness: Wellness }) {
+export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness; /** Play the reveal (first view); otherwise show the final state at once. */ reveal?: boolean }) {
   const color = ringColor(wellness.score);
   // The figure spans y = 5…204; fill from the feet up to the score.
   const top = 5 + 199 * (1 - Math.min(100, Math.max(0, wellness.score)) / 100);
@@ -51,14 +51,14 @@ export function WellnessScore({ wellness }: { wellness: Wellness }) {
                 <BodyShape />
               </g>
               <g clipPath="url(#wellness-body)">
-                <rect className="body-fill" x="0" y={top} width="100" height={210 - top} fill={color} />
+                <rect className={reveal ? "body-fill" : undefined} x="0" y={top} width="100" height={210 - top} fill={color} />
                 {/* Fill level: a thin surface line so the edge reads clearly. */}
                 <rect x="0" y={top} width="100" height="1.5" fill="#ffffff" opacity="0.7" />
               </g>
             </svg>
             <div className="text-left">
               <p className="font-display text-6xl leading-none text-forest">
-                <CountUp value={wellness.score} />
+                <CountUp value={wellness.score} duration={1100} animate={reveal} />
               </p>
               <p className="mt-1 text-xs text-muted">out of 100</p>
               <p className="mt-3 inline-block rounded-full bg-white/70 px-3 py-1 text-sm font-medium text-forest shadow-[inset_0_0_0_1px_rgba(18,41,31,0.08)]">
@@ -72,11 +72,14 @@ export function WellnessScore({ wellness }: { wellness: Wellness }) {
           <h3 className="font-display text-xl text-forest">How you&rsquo;re doing in each part of your wellbeing</h3>
           <p className="mt-1 text-sm text-muted">Higher is better. Based on how you said you feel and your daily habits — not a medical test.</p>
           <ul className="mt-5 space-y-3">
-            {wellness.pillars.map((p) => (
+            {wellness.pillars.map((p, i) => (
               <li key={p.key} className="grid grid-cols-[6.5rem_minmax(0,1fr)_2.25rem] items-center gap-3 text-sm @sm:grid-cols-[7.5rem_minmax(0,1fr)_2.5rem]" title={`${p.name}: ${p.score}/100`}>
                 <span className="text-forest">{p.name}</span>
                 <span className="relative h-2.5 rounded-full" style={{ background: TRACK }} aria-hidden>
-                  <span className="bar-grow absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.max(2, p.score)}%`, background: COVERAGE[2] }} />
+                  <span
+                    className={reveal ? "reveal-bar absolute inset-y-0 left-0 rounded-full" : "absolute inset-y-0 left-0 rounded-full"}
+                    style={{ width: `${Math.max(2, p.score)}%`, background: COVERAGE[2], animationDelay: reveal ? `${0.55 + i * 0.09}s` : undefined }}
+                  />
                 </span>
                 <span className="text-right font-medium tabular-nums text-forest">
                   {p.score}

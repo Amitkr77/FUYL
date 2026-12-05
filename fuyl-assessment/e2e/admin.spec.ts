@@ -173,7 +173,7 @@ test.describe("admin", () => {
     // Own words only, no AI: choice questions show just the typing box, and no AI requests are made.
     const before = await calls();
     const a = await start();
-    await a.user.locator("main form input").first().fill("Dev");
+    await a.user.locator("main form input:not([inert] *)").first().fill("Dev");
     await a.user.getByRole("button", { name: "Continue" }).click();
     await expect(a.user.getByRole("heading", { name: "Nice to meet you, Dev. Which best describes you?" })).toBeVisible();
     await expect(a.user.getByRole("radio", { name: "Male", exact: true })).toHaveCount(0);
@@ -190,19 +190,19 @@ test.describe("admin", () => {
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
     const b = await start();
-    await b.user.locator("main form input").first().fill("Dev");
+    await b.user.locator("main form input:not([inert] *)").first().fill("Dev");
     await b.user.getByRole("button", { name: "Continue" }).click();
     await b.user.getByRole("radio", { name: "Male", exact: true }).click();
     await expect(b.user.getByRole("heading", { name: "How old are you?" })).toBeVisible();
     await b.user.getByRole("button", { name: "Continue" }).waitFor();
-    await b.user.locator("main form input").first().fill("34");
+    await b.user.locator("main form input:not([inert] *)").first().fill("34");
     await b.user.getByRole("button", { name: "Continue" }).click();
-    await b.user.locator("main select").first().selectOption({ label: "India" });
-    await b.user.locator("main select").nth(1).selectOption({ label: "Delhi" });
+    await b.user.locator("main select:not([inert] *)").first().selectOption({ label: "India" });
+    await b.user.locator("main select:not([inert] *)").nth(1).selectOption({ label: "Delhi" });
     await b.user.getByRole("button", { name: "Continue" }).click();
     await expect(b.user.getByRole("heading", { name: "How tall are you?" })).toBeVisible();
-    await b.user.locator("main form input").first().fill("172");
-    await b.user.locator("main form input").nth(1).fill("70");
+    await b.user.locator("main form input:not([inert] *)").first().fill("172");
+    await b.user.locator("main form input:not([inert] *)").nth(1).fill("70");
     await b.user.getByRole("button", { name: "Continue" }).click();
     await expect(b.user.getByText(/top priorities right now/)).toBeVisible();
     await b.user.getByLabel("Answer in your own words").fill("energy; vegetarian");

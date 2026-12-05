@@ -13,7 +13,9 @@ import { NutrientExplorer } from "@/components/result/charts/NutrientExplorer";
 import { ProfileRadar } from "@/components/result/charts/ProfileRadar";
 import { WellnessScore } from "@/components/result/charts/WellnessScore";
 import { BmiCard } from "@/components/result/charts/BmiCard";
-import { FocusAreaTiles, KpiStrip, NutritionSnapshot, WhereFuylFits } from "@/components/result/SummaryBlocks";
+import { FocusAreaTiles, KpiStrip, NutritionSnapshot, SignOff, WhereFuylFits } from "@/components/result/SummaryBlocks";
+import { MarkSeen } from "@/components/result/MarkSeen";
+import { cookies } from "next/headers";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { connectDB } from "@/lib/db";
@@ -73,9 +75,13 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
       : "We couldn’t email you a copy this time — bookmark this page or download the PDF to keep your report.";
 
   if (!detailed) {
+    // The reveal plays on the first view of this report only (a small cookie remembers it).
+    const seenCookie = `fuyl_rv_${token.slice(0, 16).replace(/[^A-Za-z0-9_-]/g, "")}`;
+    const firstView = !(await cookies()).get(seenCookie);
     return (
       <>
         <SmoothScroll />
+        {firstView && <MarkSeen cookie={seenCookie} />}
         <SiteHeader>
           <RetakeButton />
         </SiteHeader>
@@ -122,7 +128,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
 
           {/* At a glance */}
           <Reveal className="mt-6">
-            <KpiStrip result={result} />
+            <KpiStrip result={result} reveal={firstView} />
           </Reveal>
 
           <div className="mt-10 space-y-12">
@@ -130,7 +136,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
               <div className="space-y-6">
                 {result.wellness && (
                   <Reveal id="wellness" className="scroll-mt-24">
-                    <WellnessScore wellness={result.wellness} />
+                    <WellnessScore wellness={result.wellness} reveal={firstView} />
                   </Reveal>
                 )}
                 {result.body && (
@@ -224,11 +230,14 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
             <Reveal>
               <SupportCard />
             </Reveal>
+
+            <Reveal>
+              <SignOff name={name} wellness={result.wellness} pdfHref={pdfHref} detailHref={detailHref} emailNote={emailNote} />
+            </Reveal>
           </div>
 
           <Reveal className="mt-10 text-center">
-            <p className="text-sm text-muted">{emailNote}</p>
-            <p className="mx-auto mt-6 max-w-2xl text-xs leading-relaxed text-muted">{DISCLAIMER}</p>
+            <p className="mx-auto max-w-2xl text-xs leading-relaxed text-muted">{DISCLAIMER}</p>
           </Reveal>
         </main>
       </>

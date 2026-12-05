@@ -55,12 +55,12 @@ export async function answer(page: Page, q: ClientQuestion, value: Script[string
     for (const r of q.rows ?? []) await page.getByRole("radiogroup", { name: r.label, exact: true }).getByRole("radio", { name: pick(r.label), exact: true }).click();
     await page.getByRole("button", { name: "Continue" }).click();
   } else if (q.type === "single" && q.display === "select") {
-    await page.locator("main select").selectOption({ label: String(value) });
+    await page.locator("main select:not([inert] *)").selectOption({ label: String(value) });
     await page.getByRole("button", { name: "Continue" }).click();
   } else if (typeof value === "object" && !Array.isArray(value)) {
     throw new Error(`Grid-style answer given for non-grid question ${q.key}`);
   } else if (q.type === "text" || q.type === "number") {
-    await page.locator("main form input").fill(String(value));
+    await page.locator("main form input:not([inert] *)").fill(String(value));
     await page.getByRole("button", { name: "Continue" }).click();
   } else if (q.type === "single") {
     await page.getByRole("radio", { name: String(value), exact: true }).click();
@@ -91,7 +91,7 @@ export async function answerCard(page: Page, lead: ClientQuestion, script: Scrip
     }
     if (i > 0) extra.push(q.key);
     const value = script[q.key] ?? neutralAnswer(q);
-    const group = i === 0 ? page.locator("form [role=group]").first() : page.getByRole("group", { name: q.prompt, exact: true }).first();
+    const group = i === 0 ? page.locator("form [role=group]:not([inert] *)").first() : page.getByRole("group", { name: q.prompt, exact: true }).first();
     if (q.type === "number" || q.type === "text") {
       await group.locator("input").fill(String(value));
     } else if (q.type === "single" && (q.display === "select" || (q.options?.length ?? 0) > 8)) {

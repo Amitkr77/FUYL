@@ -61,7 +61,7 @@ export function EmailGate({
     setBusy(true);
     setError(null);
     setLoading(true);
-    const minimum = new Promise((r) => setTimeout(r, 1500));
+    const minimum = new Promise((r) => setTimeout(r, loaderMs(loaderSteps.length)));
     try {
       const [{ token }] = await Promise.all([
         api<{ token: string }>("/api/unlock", { method: "POST", body: JSON.stringify({ email: address, newsletter, hp, human: human.token ?? undefined }) }),
@@ -82,7 +82,7 @@ export function EmailGate({
     setBusy(true);
     setError(null);
     setLoading(true);
-    const minimum = new Promise((r) => setTimeout(r, 1500));
+    const minimum = new Promise((r) => setTimeout(r, loaderMs(loaderSteps.length)));
     try {
       const [{ token }] = await Promise.all([api<{ token: string }>("/api/chat/finish", { method: "POST" }), minimum]);
       router.push(`/result/${token}`);
@@ -222,56 +222,74 @@ export function EmailGate({
   );
 }
 
+/** Each checklist line ticks after this long; the report request runs alongside. */
+const STEP_MS = 480;
+/** How long "Building your report" shows at least: every line gets its moment, then a beat on the last one. */
+const loaderMs = (steps: number) => (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 600 : steps * STEP_MS + 250);
+
+/**
+ * "Building your report": a short checklist made from the person's own answers
+ * (labour illusion — seeing the work makes the result feel earned). Lines tick
+ * one by one while the report is created in the background.
+ */
 function Loader({ steps }: { steps: { title: string; body: string }[] }) {
-  const [i, setI] = useState(0);
+  const [done, setDone] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setI((x) => Math.min(x + 1, steps.length - 1)), 420);
+    const t = setInterval(() => setDone((x) => Math.min(x + 1, steps.length)), STEP_MS);
     return () => clearInterval(t);
   }, [steps.length]);
+  const last = steps.length - 1;
 
   return (
     <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-mist/85 px-6 backdrop-blur-2xl"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-mist/90 px-6 backdrop-blur-2xl"
       role="status"
       aria-live="polite"
     >
-      <div className="w-full max-w-md text-center">
-        <div className="relative mx-auto h-28 w-28">
-          <m.span
-            className="absolute inset-0 rounded-full border-2 border-teal/30"
-            animate={{ scale: [1, 1.25, 1], opacity: [0.6, 0, 0.6] }}
-            transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-          />
-          <m.span
-            className="absolute inset-3 rounded-full border-2 border-transparent border-t-forest border-r-teal"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}
-          />
-          <span className="glass absolute inset-7 rounded-full" />
-        </div>
-        <div className="relative mt-10 h-24">
-          <AnimatePresence mode="wait">
-            <m.div
-              key={i}
-              initial={{ opacity: 0, y: 12, filter: "blur(6px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              exit={{ opacity: 0, y: -12, filter: "blur(6px)" }}
-              transition={{ duration: 0.45 }}
-              className="absolute inset-x-0"
-            >
-              <p className="font-display text-3xl text-forest">{steps[i].title}</p>
-              <p className="mt-2 text-sm text-muted">{steps[i].body}</p>
+      <div className="w-full max-w-md">
+        <p className="text-center text-xs font-medium uppercase tracking-[0.22em] text-teal-deep">Building your report</p>
+        <ol className="mt-6 space-y-4">
+          {steps.slice(0, last).map((s, k) => {
+            const state = k < done ? "done" : k === done ? "active" : "todo";
+            return (
+              <m.li
+                key={s.title}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: state === "todo" ? 0.35 : 1, y: 0 }}
+                transition={{ duration: 0.3, delay: k * 0.05 }}
+                className="flex items-start gap-3"
+              >
+                <span
+                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors duration-300 ${state === "done" ? "bg-forest text-white" : "border border-forest/25 bg-white/70"}`}
+                  aria-hidden
+                >
+                  {state === "done" ? (
+                    <m.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 26 }}>
+                      <Check className="h-3.5 w-3.5" />
+                    </m.span>
+                  ) : state === "active" ? (
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-teal" />
+                  ) : null}
+                </span>
+                <span>
+                  <span className="block text-[15px] font-medium text-forest">{s.title}</span>
+                  <span className="block text-sm text-muted">{s.body}</span>
+                </span>
+              </m.li>
+            );
+          })}
+        </ol>
+        <AnimatePresence>
+          {done >= last && (
+            <m.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="mt-8 text-center">
+              <p className="font-display text-3xl text-forest">{steps[last].title}</p>
+              <p className="mt-1 text-sm text-muted">{steps[last].body}</p>
             </m.div>
-          </AnimatePresence>
-        </div>
-        <div className="mt-4 flex justify-center gap-1.5" aria-hidden>
-          {steps.map((_, k) => (
-            <span key={k} className={`h-1.5 rounded-full transition-all duration-500 ${k <= i ? "w-6 bg-forest" : "w-1.5 bg-forest/20"}`} />
-          ))}
-        </div>
+          )}
+        </AnimatePresence>
       </div>
     </m.div>
   );

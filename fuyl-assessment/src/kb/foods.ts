@@ -83,8 +83,6 @@ export const FOODS: FoodSource[] = [
     from: grid("millets"),
     nutrients: { iron: 1.5, magnesium: 40, zinc: 0.8, "vitamin-b1": 0.12, folate: 10 },
   },
-  // Fortified foods (FSSAI standards): iodised salt ~5 g/day at 15 ppm; fortified milk (A & D); fortified atta/rice.
+  // Iodised salt (FSSAI standard): ~5 g/day at 15 ppm.
   { key: "iodised-salt", name: "Iodised salt (daily use)", from: { question: "iodised" }, nutrients: { iodine: 75 } },
-  { key: "fortified-milk", name: "Fortified milk", from: { question: "fortified", option: "milk" }, nutrients: { "vitamin-d3": 50, "vitamin-a": 70 } },
-  { key: "fortified-atta", name: "Fortified atta or rice", from: { question: "fortified", option: "atta" }, nutrients: { iron: 3.0, folate: 10, "vitamin-b12": 0.1 } },
 ];
