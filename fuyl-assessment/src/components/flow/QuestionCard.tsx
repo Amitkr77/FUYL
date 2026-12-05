@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, m } from "motion/react";
-import { ArrowUp, Check, ChevronDown, Info, Sparkles } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Info, Sparkles, type LucideIcon } from "lucide-react";
+import { optionIcon } from "@/components/icons";
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Answer, AnswerInput } from "@/engine";
@@ -166,6 +167,7 @@ function OptionTile({
   multi,
   index,
   disabled,
+  icon: Icon,
 }: {
   option: ClientOption;
   selected: boolean;
@@ -173,6 +175,8 @@ function OptionTile({
   multi: boolean;
   index: number;
   disabled?: boolean;
+  /** A small icon so the option can be recognised at a glance. */
+  icon?: LucideIcon;
 }) {
   const [showInfo, setShowInfo] = useState(false);
   return (
@@ -214,6 +218,7 @@ function OptionTile({
             )}
           </AnimatePresence>
         </span>
+        {Icon && <Icon className={clsx("h-[18px] w-[18px] shrink-0 transition-colors", selected ? "text-white" : "text-teal-deep")} aria-hidden />}
         <span className={clsx("flex-1", option.info && "pr-8")}>{option.label}</span>
       </m.button>
       {option.info && (
@@ -279,7 +284,7 @@ function SingleChoice({
     <>
       <div role="radiogroup" aria-labelledby={labelledBy} className={grid(options.length)}>
         {options.map((o, i) => (
-          <OptionTile key={o.value} option={o} index={i} multi={false} selected={picked === o.value} disabled={busy} onClick={() => choose(o.value)} />
+          <OptionTile key={o.value} option={o} index={i} multi={false} selected={picked === o.value} disabled={busy} onClick={() => choose(o.value)} icon={optionIcon(question.key, o.value)} />
         ))}
       </div>
       <KeyHint count={options.length} />
@@ -381,7 +386,7 @@ function MultiChoice({
     <>
       <div role="group" aria-labelledby={labelledBy} className={grid(options.length)}>
         {options.map((o, i) => (
-          <OptionTile key={o.value} option={o} index={i} multi selected={picked.includes(o.value)} disabled={busy} onClick={() => toggle(o.value)} />
+          <OptionTile key={o.value} option={o} index={i} multi selected={picked.includes(o.value)} disabled={busy} onClick={() => toggle(o.value)} icon={optionIcon(question.key, o.value)} />
         ))}
       </div>
       <p aria-live="polite" className="mt-3 min-h-5 text-center text-[13px] text-teal-deep">
@@ -896,6 +901,10 @@ function CardControl({
             >
               {on && <Check className="h-3.5 w-3.5" />}
             </span>
+            {(() => {
+              const OptIcon = optionIcon(q.key, o.value);
+              return OptIcon ? <OptIcon className={clsx("h-[18px] w-[18px] shrink-0", on ? "text-white" : "text-teal-deep")} aria-hidden /> : null;
+            })()}
             <span className="flex-1">{o.label}</span>
           </button>
         );

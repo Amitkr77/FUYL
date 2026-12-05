@@ -9,8 +9,10 @@ test("no consent checkbox: the consent wording sits under the Start button, and 
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Start the assessment" }).click();
   await page.waitForURL("**/q");
-  // Progress is shown by section and time left, not a question count.
-  await expect(page.getByText(/1 of 4/)).toBeVisible();
+  // Progress is shown as four named stages and time left, not a question count.
+  const progress = page.getByRole("progressbar", { name: "Assessment progress" });
+  await expect(progress).toContainText("Stage 1 of 4: About you");
+  for (const stage of ["About you", "Lifestyle", "How you feel", "Safety"]) await expect(progress).toContainText(stage);
   await expect(page.getByText(/min left|under a minute left/i)).toBeVisible();
 });
 

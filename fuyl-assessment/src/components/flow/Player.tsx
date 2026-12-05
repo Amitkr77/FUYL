@@ -3,9 +3,11 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, m, useIsPresent, useReducedMotion } from "motion/react";
-import { ArrowLeft, CheckCircle2, HeartPulse, Lightbulb, Printer, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, HeartPulse, Lightbulb, Printer, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
+import clsx from "clsx";
+import { AREA_ICON } from "@/components/icons";
 import type { AnswerInput } from "@/engine";
-import type { FlowState, View } from "@/flow/state";
+import type { FlowState, Stage, View } from "@/flow/state";
 import { api, ApiError, type StateResponse } from "@/lib/client";
 import { Button } from "@/components/ui/Button";
 import { QuestionCard } from "./QuestionCard";
@@ -226,6 +228,23 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
     }
   }
 
+  // When a stage is completed (moving forward), say so briefly — and flag the last stretch.
+  const stageView = state?.view;
+  const stageIdx = stageView?.kind === "question" ? (stageView.stages?.findIndex((st) => st.state === "current") ?? -1) : -1;
+  const prevStage = useRef(stageIdx);
+  const [stageNote, setStageNote] = useState<string | null>(null);
+  useEffect(() => {
+    const prev = prevStage.current;
+    prevStage.current = stageIdx;
+    if (stageView?.kind !== "question" || !stageView.stages || stageIdx <= prev || prev < 0) return;
+    const done = stageView.stages[prev]?.label;
+    const next = stageView.stages[stageIdx]?.label;
+    const last = stageIdx === stageView.stages.length - 1;
+    setStageNote(last ? `${done} done — last section, almost there.` : `${done} done — next: ${next?.toLowerCase()}.`);
+    const t = setTimeout(() => setStageNote(null), 3200);
+    return () => clearTimeout(t);
+  }, [stageIdx, stageView]);
+
   if (fatal) {
     return (
       <Shell>
@@ -245,51 +264,59 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
 
   const offset = reduce ? 0 : 40;
 
+
   return (
-    <Shell>
-      <div className="mb-5 flex items-center gap-4">
+    <Shell aside={<ProfilePanel view={view ?? null} />}>
+      <div className="mb-4 flex items-start gap-4">
         <button
           type="button"
           onClick={back}
           disabled={!backKey || busy}
           aria-label="Previous question"
-          className="glass flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-forest transition-opacity disabled:opacity-0"
+          className="glass mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-forest transition-opacity disabled:opacity-0"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
         </button>
-        <div
-          className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/50"
-          role="progressbar"
-          aria-label="Assessment progress"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(progress * 100)}
-        >
-          <m.div
-            className="h-full rounded-full bg-gradient-to-r from-teal to-forest"
-            initial={false}
-            animate={{ width: `${Math.max(4, progress * 100)}%` }}
-            transition={{ type: "spring", stiffness: 120, damping: 24 }}
-          />
+        <div className="min-w-0 flex-1" role="progressbar" aria-label="Assessment progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+          {view?.kind === "question" && view.stages ? (
+            <StageProgress stages={view.stages} timeLeft={timeLeft(view)} />
+          ) : (
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/50">
+              <m.div className="h-full rounded-full bg-gradient-to-r from-teal to-forest" initial={false} animate={{ width: `${Math.max(4, progress * 100)}%` }} />
+            </div>
+          )}
         </div>
       </div>
 
-      {view?.kind === "question" && (
-        <div className="-mt-2 mb-4 px-1 text-xs text-muted" aria-live="polite">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <span className="whitespace-nowrap rounded-full bg-white/60 px-2.5 py-1 font-medium uppercase tracking-[0.14em] text-teal-deep">
-              {BLOCK_LABEL[view.question.block] ?? ""}
-              <span className="ml-1.5 font-normal normal-case tracking-normal text-muted">· {sectionOf(view.question.block)} of 4</span>
-            </span>
-            <span className="tabular-nums">{timeLeft(view)}</span>
-          </div>
-          {view.preview && view.preview.length > 0 && (
-            <p className="mt-2 flex items-center gap-1.5 text-forest">
-              <TrendingUp className="h-3.5 w-3.5 text-teal-deep" aria-hidden />
-              So far, <strong className="font-medium">{view.preview.join(" and ")}</strong> look{view.preview.length === 1 ? "s" : ""} like your focus
-              {view.preview.length === 1 ? " area" : " areas"}.
-            </p>
-          )}
+      {/* A soft note when a stage is finished (goal gradient: show how close the end is). */}
+      <AnimatePresence>
+        {stageNote && (
+          <m.p
+            key={stageNote}
+            role="status"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="mb-3 flex items-center gap-2 rounded-2xl bg-sage/60 px-4 py-2 text-[13px] text-forest"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-deep" aria-hidden /> {stageNote}
+          </m.p>
+        )}
+      </AnimatePresence>
+
+      {/* Phones: the forming profile as a row of chips. */}
+      {view?.kind === "question" && view.profile && view.profile.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-muted lg:hidden" aria-label="Your profile so far">
+          <TrendingUp className="h-3.5 w-3.5 text-teal-deep" aria-hidden /> Forming:
+          {view.profile.map((a) => {
+            const Icon = AREA_ICON[a.key] ?? TrendingUp;
+            return (
+              <span key={a.key} className="inline-flex items-center gap-1 rounded-full bg-white/70 px-2.5 py-1 text-forest">
+                <Icon className="h-3 w-3 text-teal-deep" aria-hidden /> {a.name}
+              </span>
+            );
+          })}
         </div>
       )}
 
@@ -313,10 +340,18 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
               </p>
             )}
             {ack.insight && (
-              <p className="flex items-start gap-2">
-                <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-ember-deep" aria-hidden />
-                <span>{ack.insight}</span>
-              </p>
+              <m.p
+                initial={reduce ? false : { rotateX: -80, opacity: 0 }}
+                animate={{ rotateX: 0, opacity: 1 }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                style={{ transformPerspective: 600, transformOrigin: "top center" }}
+                className="flex items-start gap-3"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#fdf0e3]">
+                  <Lightbulb className="h-4 w-4 text-ember-deep" aria-hidden />
+                </span>
+                <span className="pt-1">{ack.insight}</span>
+              </m.p>
             )}
           </m.div>
         )}
@@ -383,9 +418,6 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
   );
 }
 
-const BLOCK_LABEL: Record<string, string> = { about: "About you", lifestyle: "Your lifestyle", feel: "How you feel", safety: "Your health" };
-const SECTIONS = ["about", "lifestyle", "feel", "safety"];
-const sectionOf = (block: string) => Math.max(1, SECTIONS.indexOf(block) + 1);
 
 /** "About 2 min left" from the estimated questions still to come (~7 s each), with a halfway cheer. */
 function timeLeft(view: Extract<View, { kind: "question" }>): string {
@@ -405,8 +437,98 @@ function isAnsweredQuestion(state: FlowState | null): boolean {
   return state.view.kind === "question" && Boolean(state.view.answer);
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-4xl">{children}</div>;
+function Shell({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <div className="mx-auto w-full max-w-4xl lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-8">
+      <div className="min-w-0">{children}</div>
+      {aside && <aside className="hidden lg:block">{aside}</aside>}
+    </div>
+  );
+}
+
+/** Four stages, each filling as it's answered; done stages show a check. */
+function StageProgress({ stages, timeLeft }: { stages: Stage[]; timeLeft: string }) {
+  return (
+    <div>
+      <ol className="grid grid-cols-4 gap-1.5">
+        {stages.map((s) => (
+          <li key={s.key} className="min-w-0">
+            <div className="h-1.5 overflow-hidden rounded-full bg-white/60">
+              <m.div
+                className="h-full rounded-full bg-gradient-to-r from-teal to-forest"
+                initial={false}
+                animate={{ width: `${s.state === "done" ? 100 : s.state === "current" ? Math.max(6, s.fraction * 100) : 0}%` }}
+                transition={{ type: "spring", stiffness: 140, damping: 24 }}
+              />
+            </div>
+            <p
+              className={clsx(
+                "mt-1.5 flex items-center gap-1 truncate text-[11px]",
+                s.state === "current" ? "font-medium text-forest" : s.state === "done" ? "text-teal-deep" : "text-muted/70",
+                s.state !== "current" && "max-sm:sr-only",
+              )}
+            >
+              {s.state === "done" && <Check className="h-3 w-3 shrink-0" aria-hidden />}
+              <span className="truncate">{s.label}</span>
+            </p>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-1 text-right text-[11px] tabular-nums text-muted">
+        {(() => {
+          const i = stages.findIndex((s) => s.state === "current");
+          return i >= 0 ? <span className="sr-only">{`Stage ${i + 1} of ${stages.length}: ${stages[i].label}. `}</span> : null;
+        })()}
+        {timeLeft}
+      </p>
+    </div>
+  );
+}
+
+/** Desktop side panel: the person's profile forming as they answer (investment + curiosity). */
+function ProfilePanel({ view }: { view: View | null }) {
+  const profile = view?.kind === "question" ? view.profile : undefined;
+  const answered = view?.kind === "question" ? view.answered : undefined;
+  return (
+    <div className="glass sticky top-6 rounded-[var(--radius-glass)] p-5">
+      <p className="text-xs font-medium uppercase tracking-[0.18em] text-teal-deep">Your profile</p>
+      <p className="mt-1 text-xs text-muted">{profile?.length ? "Forming as you answer" : "Appears as you answer"}</p>
+      {profile && profile.length > 0 ? (
+        <ul className="mt-4 space-y-3">
+          {profile.map((a) => {
+            const Icon = AREA_ICON[a.key] ?? TrendingUp;
+            return (
+              <li key={a.key}>
+                <m.div layout="position" className="flex items-center gap-2 text-sm text-forest">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sage/70">
+                    <Icon className="h-3.5 w-3.5" aria-hidden />
+                  </span>
+                  <span className="truncate">{a.name}</span>
+                </m.div>
+                <div className="ml-9 mt-1.5 h-1 overflow-hidden rounded-full bg-white/70" aria-hidden>
+                  <m.div className="h-full rounded-full bg-teal" initial={{ width: 0 }} animate={{ width: `${Math.max(8, a.strength * 100)}%` }} transition={{ type: "spring", stiffness: 120, damping: 22 }} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <ul className="mt-4 space-y-3" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="flex items-center gap-2">
+              <span className="h-7 w-7 rounded-xl bg-white/60" />
+              <span className="h-2.5 flex-1 rounded-full bg-white/60" />
+            </li>
+          ))}
+        </ul>
+      )}
+      {typeof answered === "number" && answered > 0 && (
+        <p className="mt-5 border-t border-line/50 pt-3 text-xs text-muted">
+          <strong className="font-medium text-forest tabular-nums">{answered}</strong> answer{answered === 1 ? "" : "s"} so far — your report gets more personal with each one.
+        </p>
+      )}
+    </div>
+  );
 }
 
 function Skeleton() {

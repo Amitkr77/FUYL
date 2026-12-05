@@ -5,6 +5,7 @@ import {
   nextStep,
   orderedQuestions,
   prune,
+  remainingQuestions,
   renderForUser,
   renderQuestionByKey,
   validateAnswer,
@@ -70,6 +71,10 @@ export type View =
       remaining?: number;
       /** Frontier only, after a few answers: the focus areas emerging so far ("Energy", "Sleep"). */
       preview?: string[];
+      /** The four stages of the assessment and how far through each one the person is. */
+      stages?: Stage[];
+      /** Frontier only, after a few answers: the top emerging focus areas with their relative strength (0–1, top = 1). */
+      profile?: { key: string; name: string; strength: number }[];
       /** 0–1 overall progress estimate. */
       progress: number;
       /** Key to show when the user presses Back (undefined on the first question). */
@@ -77,6 +82,51 @@ export type View =
     }
   | { kind: "stopped"; title: string; message: string; backKey?: string }
   | { kind: "complete" };
+
+export interface Stage {
+  key: string;
+  label: string;
+  state: "done" | "current" | "todo";
+  /** 0–1 through this stage (an estimate: later answers can add or skip questions). */
+  fraction: number;
+}
+
+const STAGES: { key: string; label: string }[] = [
+  { key: "about", label: "About you" },
+  { key: "lifestyle", label: "Lifestyle" },
+  { key: "feel", label: "How you feel" },
+  { key: "safety", label: "Safety" },
+];
+
+/** Stage progress: answered vs still-to-come questions in each block. */
+export function stagesFor(kb: KnowledgeBase, kept: Answers, currentBlock: string | undefined): Stage[] {
+  const remaining = remainingQuestions(kb, kept);
+  const blockOf = new Map(kb.questions.map((q) => [q.key, q.block]));
+  const cur = STAGES.findIndex((s) => s.key === currentBlock);
+  return STAGES.map((s, i) => {
+    const done = Object.keys(kept).filter((k) => blockOf.get(k) === s.key).length;
+    const left = remaining.filter((q) => q.block === s.key).length;
+    const state: Stage["state"] = cur < 0 ? "done" : i < cur ? "done" : i === cur ? "current" : "todo";
+    const fraction = state === "done" ? 1 : state === "todo" ? 0 : done + left ? done / (done + left) : 0;
+    return { key: s.key, label: s.label, state, fraction: Math.round(fraction * 100) / 100 };
+  });
+}
+
+/** Answers before the profile panel shows anything (enough to be meaningful). */
+const PROFILE_AFTER = 4;
+
+/** Top emerging focus areas with strength relative to the strongest (so the panel reads as "forming"). */
+export function emergingProfile(kb: KnowledgeBase, answers: Answers, limit = 3): { key: string; name: string; strength: number }[] {
+  const ctx = buildContext(kb, answers);
+  const max = maxScores(kb);
+  const scored = kb.areas
+    .map((a) => ({ key: a.key, name: a.name, f: max[a.key] ? (ctx.scores[a.key] ?? 0) / max[a.key] : 0 }))
+    .filter((a) => a.f > 0)
+    .sort((x, y) => y.f - x.f)
+    .slice(0, limit);
+  const top = scored[0]?.f ?? 1;
+  return scored.map((a) => ({ key: a.key, name: a.name, strength: Math.round((a.f / top) * 100) / 100 }));
+}
 
 export interface FlowState {
   view: View;
@@ -197,7 +247,9 @@ export function frontierView(kb: KnowledgeBase, answers: Answers, path: string[]
     backKey,
     answered: step.answeredCount,
     remaining: step.remaining,
-    preview: step.answeredCount >= PREVIEW_AFTER ? emergingAreas(kb, prune(kb, answers)) : undefined,
+    preview: step.answeredCount >= PREVIEW_AFTER ? emergingAreas(kb, kept) : undefined,
+    stages: stagesFor(kb, kept, step.question.block),
+    profile: step.answeredCount >= PROFILE_AFTER ? emergingProfile(kb, kept) : undefined,
   };
 }
 
@@ -223,6 +275,7 @@ export function questionView(kb: KnowledgeBase, answers: Answers, path: string[]
     answer: kept[key],
     progress: Math.min(progress, path.length ? (idx + 1) / (path.length + 1) : 0),
     backKey: idx > 0 ? path[idx - 1] : undefined,
+    stages: stagesFor(kb, kept, q.block),
   };
 }
 

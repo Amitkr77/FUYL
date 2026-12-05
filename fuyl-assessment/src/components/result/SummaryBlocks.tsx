@@ -1,24 +1,11 @@
 import Link from "next/link";
-import { Apple, ArrowRight, ArrowUpRight, Brain, Dumbbell, Droplets, Gauge, Hourglass, Moon, Scale, ShieldAlert, ShieldCheck, Sparkles, Sprout, Target, Wind, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Gauge, Scale, ShieldAlert, ShieldCheck, Target, type LucideIcon } from "lucide-react";
 import type { AssessmentResult, NutrientRow, ResultArea } from "@/engine";
 import { MatchBar } from "./Motion";
 import { DIET, SERVE, TRACK } from "./charts/palette";
 import { AREA_FIT, FIT_DISCLAIMER } from "@/kb/fit";
+import { AREA_ICON } from "@/components/icons";
 
-/** Small, recognisable icon per focus area. */
-export const AREA_ICON: Record<string, typeof Zap> = {
-  energy: Zap,
-  sleep: Moon,
-  stress: Wind,
-  focus: Brain,
-  gut: Sprout,
-  immunity: ShieldCheck,
-  skin: Sparkles,
-  fitness: Dumbbell,
-  ageing: Hourglass,
-  liver: Droplets,
-  nutrients: Apple,
-};
 
 const LEVEL = { high: "High match", moderate: "Moderate match", mild: "Mild match" } as const;
 const short = (n: string) => n.replace(/\s*\(.*\)$/, "");
@@ -32,7 +19,7 @@ export function KpiStrip({ result }: { result: AssessmentResult }) {
     result.body && { href: "#body", icon: Scale, value: `${result.body.bmi}`, unit: "", label: `BMI · ${result.body.label}` },
     { href: "#areas", icon: Target, value: `${result.areas.length}`, unit: "", label: result.areas.length === 1 ? "Focus area" : "Focus areas" },
     { href: "#safety", icon: checks ? ShieldAlert : ShieldCheck, value: checks ? `${checks}` : "Clear", unit: "", label: checks ? `To check with a doctor` : "Safety check", warn: checks > 0 },
-  ].filter(Boolean) as { href: string; icon: typeof Zap; value: string; unit: string; label: string; warn?: boolean }[];
+  ].filter(Boolean) as { href: string; icon: LucideIcon; value: string; unit: string; label: string; warn?: boolean }[];
   return (
     <ul className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Your results at a glance">
       {tiles.map((t) => (
@@ -51,15 +38,68 @@ export function KpiStrip({ result }: { result: AssessmentResult }) {
   );
 }
 
-/** Focus areas as picture cards: icon, name, match and one reason — no paragraphs. */
-export function FocusAreaTiles({ areas }: { areas: ResultArea[] }) {
+/**
+ * Everyday foods with the same nutrients as an area's COMPLETE+ vitamins and
+ * minerals (already matched to the person's diet), one from each nutrient in
+ * turn so the list is varied.
+ */
+function foodsFor(area: ResultArea, rows: NutrientRow[] | undefined, limit = 3): string[] {
+  if (!rows) return [];
+  const lists = area.ingredients.map((i) => rows.find((r) => r.key === i.key)?.sources ?? []).filter((l) => l.length);
+  const out: string[] = [];
+  for (let n = 0; out.length < limit && n < 6; n++) {
+    for (const l of lists) {
+      const f = l[n];
+      if (f && !out.includes(f)) out.push(f);
+      if (out.length >= limit) break;
+    }
+  }
+  return out;
+}
+
+/** One labelled row of chips on a focus-area card. */
+function WorksRow({ label, items, tone = "chip" }: { label: string; items: string[]; tone?: "chip" | "plain" }) {
+  if (!items.length) return null;
+  return (
+    <div>
+      <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted">{label}</p>
+      {tone === "chip" ? (
+        <ul className="mt-1.5 flex flex-wrap gap-1.5">
+          {items.map((t) => (
+            <li key={t} className="rounded-full bg-white/70 px-2.5 py-1 text-xs text-forest shadow-[inset_0_0_0_1px_rgba(18,41,31,0.06)]">
+              {t}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="mt-1.5 space-y-1">
+          {items.map((t) => (
+            <li key={t} className="flex gap-1.5 text-xs leading-snug text-forest">
+              <span className="mt-[5px] h-1 w-1 shrink-0 rounded-full bg-teal" aria-hidden /> {t}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Focus areas as picture cards: icon, name, match and one reason — then
+ * "what works": the COMPLETE+ ingredients for it, everyday foods with the
+ * same nutrients, and a couple of simple habits. Short chips, no paragraphs.
+ */
+export function FocusAreaTiles({ areas, nutrients }: { areas: ResultArea[]; nutrients?: NutrientRow[] }) {
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {areas.map((a, i) => {
         const Icon = AREA_ICON[a.key] ?? Target;
+        const ingredients = a.ingredients.slice(0, 3).map((x) => short(x.name));
+        const foods = foodsFor(a, nutrients);
+        const habits = a.tips.slice(0, 2).map((t) => t.replace(/\.$/, ""));
         return (
           <li key={a.key}>
-            <article className="glass h-full rounded-[var(--radius-glass)] p-5">
+            <article className="glass flex h-full flex-col rounded-[var(--radius-glass)] p-5">
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sage/70 text-forest">
                   <Icon className="h-5 w-5" aria-hidden />
@@ -75,6 +115,14 @@ export function FocusAreaTiles({ areas }: { areas: ResultArea[] }) {
                 <MatchBar value={a.match} label={`${a.name} match`} />
               </div>
               <p className="mt-3 text-sm leading-snug text-muted">{a.isPriority ? "You chose this as a top priority" : (a.reasons[0] ?? "Based on your answers")}</p>
+              {(ingredients.length > 0 || foods.length > 0 || habits.length > 0) && (
+                <div className="mt-4 space-y-3 border-t border-line/50 pt-4" aria-label={`What works for ${a.name}`}>
+                  <p className="text-xs font-medium text-teal-deep">What works</p>
+                  <WorksRow label="In COMPLETE+" items={ingredients} />
+                  <WorksRow label="From food" items={foods} />
+                  <WorksRow label="Habits" items={habits} tone="plain" />
+                </div>
+              )}
             </article>
           </li>
         );
