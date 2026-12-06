@@ -2,46 +2,17 @@ import { describe, expect, it } from "vitest";
 import { buildBody, buildResult, renderQuestionByKey, type Answers } from "@/engine";
 import { convertUnits } from "@/chat/understand";
 import { seedKnowledgeBase } from "@/kb";
-import { REGION_STATES, STATE_OPTIONS } from "@/kb/locations";
 
 const kb = seedKnowledgeBase();
 const base: Answers = { name: { text: "Asha" }, sex: { values: ["female"] }, age: { number: 30 }, diet: { values: ["veg"] } };
 const label = (answers: Answers, row: string) => renderQuestionByKey(kb, answers, "diet_week")!.rows!.find((r) => r.key === row)!.label;
 
-describe("food questions use regional wording", () => {
-  it("every state belongs to exactly one region", () => {
-    const all = Object.values(REGION_STATES).flat();
-    expect(new Set(all).size).toBe(all.length);
-    expect(STATE_OPTIONS.map((o) => o.value).sort()).toEqual([...all].sort());
-  });
-
-  it("picks the wording for the person's state, a global one outside India, and the all-India default otherwise", () => {
-    const at = (country: string, state?: string): Answers => ({ ...base, country: { values: [country] }, ...(state ? { state: { values: [state] } } : {}) });
-    expect(label(at("in", "tamil-nadu"), "pulses")).toBe("Sambar, rasam dal or sundal");
-    expect(label(at("in", "punjab"), "pulses")).toBe("Dal, rajma or chole");
-    expect(label(at("in", "west-bengal"), "grains")).toBe("Rice (bhaat), roti or muri");
-    expect(label(at("in", "gujarat"), "grains")).toBe("Chapati, bhakri, rice or poha");
-    expect(label(at("us"), "pulses")).toBe("Beans, lentils, chickpeas or tofu");
-    expect(label(at("us"), "grains")).toBe("Bread, rice, pasta or other grains");
-    // Eggetarians see just "Eggs" in the eggs / meat row.
-    expect(label({ ...at("in", "kerala"), diet: { values: ["eggetarian"] } }, "animal")).toBe("Eggs");
-    expect(label({ ...at("in", "kerala"), diet: { values: ["nonveg"] } }, "animal")).toBe("Eggs, fish, chicken or mutton");
-    expect(label(base, "pulses")).toBe("Dal, beans, chana, rajma or soy");
-  });
-
-  it("the grains row uses the region's staple: roti-based plates give more iron than rice-based ones", () => {
-    const week = { grains: "d2", dairy: "d1", pulses: "d1", veg: "d1", fruits: "d1", nuts: "w1", treats: "w1" };
-    const iron = (state?: string) =>
-      buildResult(kb, {
-        ...base,
-        country: { values: ["in"] },
-        ...(state ? { state: { values: [state] } } : {}),
-        pregnancy: { values: ["no"] },
-        priorities: { values: ["energy"] },
-        diet_week: { grid: week },
-      }).nutrients!.rows.find((r) => r.key === "iron")!.diet!;
-    expect(iron("punjab")).toBeGreaterThan(iron());
-    expect(iron()).toBeGreaterThan(iron("tamil-nadu"));
+describe("food questions", () => {
+  it("uses India-wide wording (no location question); eggetarians see just \"Eggs\"", () => {
+    expect(kb.questions.some((q) => q.key === "country" || q.key === "state")).toBe(false);
+    expect(label(base, "grains")).toBe("Rice, roti or millets");
+    expect(label({ ...base, diet: { values: ["eggetarian"] } }, "animal")).toBe("Eggs");
+    expect(label({ ...base, diet: { values: ["nonveg"] } }, "animal")).toBe("Eggs, chicken, fish or mutton");
   });
 
   it("the food grid has two groups and at most 8 rows", () => {

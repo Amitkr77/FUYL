@@ -1,5 +1,4 @@
-import type { Condition, FoodSource } from "@/engine";
-import { REGION_STATES } from "./locations";
+import type { FoodSource } from "@/engine";
 
 /**
  * Food groups for the "estimated from your diet" nutrient intake.
@@ -16,36 +15,12 @@ import { REGION_STATES } from "./locations";
  */
 const grid = (row: string) => ({ question: "diet_week", row });
 
-/**
- * One "rice, roti or millets" row, but rice- and wheat-based plates differ a
- * lot in iron and magnesium — so the estimate uses the staple of the person's
- * region (rice in the south, east and north-east; roti in the north, centre
- * and west; an even mix when we don't know).
- */
-const RICE_REGION: Condition = { answer: "state", in: [...REGION_STATES.south, ...REGION_STATES.east, ...REGION_STATES.northeast] };
-const WHEAT_REGION: Condition = { answer: "state", in: [...REGION_STATES.north, ...REGION_STATES.west] };
-
 export const FOODS: FoodSource[] = [
   // ── Base of your plate (macros) ──
   {
-    key: "grains-rice",
-    name: "Rice-based staple (1 katori rice / 2 idli, some millets)",
+    key: "grains",
+    name: "Rice, roti or millets (1 katori rice or 2 rotis; an India-wide average)",
     from: grid("grains"),
-    when: RICE_REGION,
-    nutrients: { iron: 0.5, zinc: 0.7, magnesium: 15, "vitamin-b1": 0.05, "vitamin-b2": 0.03, folate: 5 },
-  },
-  {
-    key: "grains-wheat",
-    name: "Wheat-based staple (2 rotis, ~50 g whole-wheat atta, some millets)",
-    from: grid("grains"),
-    when: WHEAT_REGION,
-    nutrients: { iron: 1.9, zinc: 1.3, magnesium: 58, "vitamin-b1": 0.2, "vitamin-b2": 0.07, folate: 14 },
-  },
-  {
-    key: "grains-mixed",
-    name: "Mixed staple (rice and roti / bread)",
-    from: grid("grains"),
-    when: { not: { any: [RICE_REGION, WHEAT_REGION] } },
     nutrients: { iron: 1.2, zinc: 1.0, magnesium: 36, "vitamin-b1": 0.12, "vitamin-b2": 0.05, folate: 10 },
   },
   {

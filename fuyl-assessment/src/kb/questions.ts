@@ -1,5 +1,4 @@
-import type { GridRow, Option, Question } from "@/engine";
-import { COUNTRY_OPTIONS, REGION_STATES, STATE_OPTIONS, type Region } from "./locations";
+import type { Option, Question } from "@/engine";
 
 /**
  * The adaptive question graph (draft — for nutritionist review).
@@ -78,33 +77,6 @@ const about: Question[] = [
       { min: 40, max: 54, summary: "{value}", reason: "You're over 40, when bone and heart health deserve more attention", effects: [{ area: "ageing", weight: 3 }] },
       { min: 55, summary: "{value}", reason: "You're over 55, when bones, heart and B12 absorption need extra support", effects: [{ area: "ageing", weight: 5 }, { area: "nutrients", weight: 2 }] },
     ],
-  },
-  {
-    key: "country",
-    screen: "location",
-    block: "about",
-    order: 4,
-    type: "single",
-    tier: "core",
-    display: "select",
-    prompt: "Where do you live?",
-    why: "Daily nutrient requirements differ by country — we'll compare against the right guidelines (India's ICMR-NIN, or global).",
-    summaryTemplate: "You live in {answer}.",
-    options: COUNTRY_OPTIONS,
-  },
-  {
-    key: "state",
-    screen: "location",
-    block: "about",
-    order: 5,
-    type: "single",
-    tier: "core",
-    display: "select",
-    prompt: "Which state or union territory?",
-    why: "Food habits and sunlight vary a lot across India — this helps make your tips more relevant.",
-    showIf: { answer: "country", in: ["in"] },
-    summaryTemplate: "Your state is {answer}.",
-    options: STATE_OPTIONS,
   },
   {
     key: "pregnancy",
@@ -415,18 +387,6 @@ const FREQUENCY: Option[] = [
 ];
 const low = (effects: Option["effects"]) => ({ never: effects ?? [], w1: effects ?? [] });
 
-/**
- * Regional wording for a food row: the foods people actually call by name in
- * each part of India (by state), and a global version for everyone outside
- * India. The row's own label is the all-India default (no state given).
- */
-const regional = (by: Partial<Record<Region, string>> & { global: string }): NonNullable<GridRow["variants"]> => [
-  ...(Object.entries(by).filter(([r]) => r !== "global") as [Region, string][]).map(([r, label]) => ({
-    when: { answer: "state", in: REGION_STATES[r] },
-    label,
-  })),
-  { when: { answer: "country", notIn: ["in"] }, label: by.global },
-];
 
 // ─── B2 · Work & food habits ─────────────────────────────────────────────────
 
@@ -471,125 +431,73 @@ const habits: Question[] = [
       {
         key: "grains",
         section: "Base of your plate (macros)",
+        sectionHelper: "Your main sources of energy and protein",
         label: "Rice, roti or millets",
+        helper: "Includes idli, dosa, poha, paratha, bhakri, ragi, bajra and bread",
         summary: "rice, roti or millets",
-        variants: regional({
-          north: "Roti, rice or millets (bajra, makki…)",
-          west: "Chapati, bhakri, rice or poha",
-          south: "Rice, idli, dosa, chapati or ragi",
-          east: "Rice (bhaat), roti or muri",
-          northeast: "Rice (including red or sticky rice) or roti",
-          global: "Bread, rice, pasta or other grains",
-        }),
       },
       {
         key: "pulses",
-        label: "Dal, beans, chana, rajma or soy",
+        label: "Dal, beans or chana",
+        helper: "Includes rajma, chole, sambar, sprouts and soy",
         summary: "dal or beans",
         effects: low([{ area: "nutrients", weight: 2 }, { area: "fitness", weight: 1 }, { area: "energy", weight: 1 }, { area: "weight", weight: 1 }]),
         reasons: { never: "You rarely eat dal or beans, a key protein and iron source", w1: "You eat dal or beans only once or twice a week" },
-        variants: regional({
-          north: "Dal, rajma or chole",
-          west: "Dal, usal, misal or chana",
-          south: "Sambar, rasam dal or sundal",
-          east: "Dal, ghugni or cholar dal",
-          northeast: "Dal, beans or fermented soybean",
-          global: "Beans, lentils, chickpeas or tofu",
-        }),
       },
       {
         key: "dairy",
-        label: "Milk, curd, buttermilk or paneer",
+        label: "Milk, curd or paneer",
+        helper: "Includes dahi, lassi, buttermilk and cheese",
         summary: "dairy",
         showIf: { not: { answer: "diet", in: ["vegan"] } },
         effects: { never: [{ area: "nutrients", weight: 3 }, { area: "bones", weight: 2 }], w1: [{ area: "nutrients", weight: 2 }, { area: "bones", weight: 1 }], w3: [{ area: "nutrients", weight: 1 }] },
         reasons: { never: "You rarely have dairy", w1: "You have dairy only once or twice a week" },
-        variants: regional({
-          north: "Milk, dahi, lassi or paneer",
-          west: "Milk, dahi, chaas or paneer",
-          south: "Milk, curd or buttermilk (mor / majjige)",
-          east: "Milk, doi or chhena",
-          northeast: "Milk or curd",
-          global: "Milk, yogurt or cheese",
-        }),
       },
       {
         key: "animal",
-        label: "Eggs, chicken, mutton or fish",
-        summary: "eggs, chicken, mutton or fish",
+        label: "Eggs, chicken, fish or mutton",
+        summary: "eggs, chicken, fish or mutton",
         showIf: { answer: "diet", in: ["eggetarian", "nonveg"] },
         effects: low([{ area: "ageing", weight: 1 }, { area: "nutrients", weight: 1 }]),
         reasons: { never: "You rarely eat eggs, fish or meat", w1: "You eat eggs, fish or meat only now and then" },
-        variants: [
-          { when: { answer: "diet", in: ["eggetarian"] }, label: "Eggs" },
-          ...regional({
-            west: "Eggs, chicken, fish or mutton",
-            south: "Eggs, fish, chicken or mutton",
-            east: "Eggs, fish (maachh), chicken or mutton",
-            northeast: "Eggs, fish, chicken, pork or mutton",
-            global: "Eggs, chicken, meat or fish",
-          }),
-        ],
+        variants: [{ when: { answer: "diet", in: ["eggetarian"] }, label: "Eggs" }],
       },
       {
         key: "treats",
-        label: "Eating out, fried snacks, sweets or sugary drinks",
-        summary: "eating out, fried snacks or sweets",
+        label: "Fried snacks, sweets or eating out",
+        helper: "Includes samosa, chips, mithai, sugary drinks and takeaway",
+        summary: "fried snacks, sweets or eating out",
         effects: {
           w3: [{ area: "liver", weight: 1 }, { area: "energy", weight: 1 }],
           d1: [{ area: "liver", weight: 2 }, { area: "energy", weight: 2 }, { area: "gut", weight: 1 }, { area: "skin", weight: 1 }, { area: "ageing", weight: 1 }, { area: "weight", weight: 2 }, { area: "sugar", weight: 2 }, { area: "heart", weight: 1 }],
           d2: [{ area: "liver", weight: 3 }, { area: "energy", weight: 2 }, { area: "gut", weight: 1 }, { area: "skin", weight: 1 }, { area: "ageing", weight: 1 }, { area: "weight", weight: 3 }, { area: "sugar", weight: 3 }, { area: "heart", weight: 2 }],
         },
         reasons: { d1: "You have fried, packaged or sugary food most days", d2: "You have fried, packaged or sugary food more than once a day" },
-        variants: regional({
-          north: "Eating out, fried snacks or sweets (samosa, pakora, mithai…)",
-          west: "Eating out, fried snacks or sweets (vada pav, farsan, mithai…)",
-          south: "Eating out, fried snacks or sweets (bajji, murukku, payasam…)",
-          east: "Eating out, fried snacks or sweets (telebhaja, chops, mishti…)",
-          global: "Takeaway, fried snacks, desserts or sugary drinks",
-        }),
       },
       {
         key: "veg",
         section: "Protective foods (micros)",
+        sectionHelper: "Your main sources of vitamins, minerals and fibre",
         label: "Vegetables and leafy greens",
+        helper: "Includes palak, methi, saag, bhindi, gobhi, beans and gourds",
         summary: "vegetables and greens",
         effects: low([{ area: "nutrients", weight: 2 }, { area: "energy", weight: 1 }, { area: "gut", weight: 1 }, { area: "ageing", weight: 1 }, { area: "heart", weight: 1 }]),
         reasons: { never: "You rarely eat vegetables or leafy greens", w1: "You eat vegetables or greens only once or twice a week" },
-        variants: regional({
-          north: "Vegetables and greens (palak, sarson, gobhi, bhindi…)",
-          west: "Vegetables and greens (methi, palak, bhindi, dudhi…)",
-          south: "Vegetables and greens (keerai, drumstick, beans, gourds…)",
-          east: "Vegetables and greens (saag, potol, lau, begun…)",
-          northeast: "Vegetables and greens (mustard leaves, bamboo shoot, squash…)",
-          global: "Vegetables and leafy greens (spinach, broccoli, carrots…)",
-        }),
       },
       {
         key: "fruits",
-        label: "Fruit (orange, guava, amla, banana…)",
+        label: "Fruit",
+        helper: "Includes orange, guava, amla, banana, papaya and apple",
         summary: "fruit",
         effects: low([{ area: "nutrients", weight: 2 }, { area: "immunity", weight: 1 }, { area: "ageing", weight: 1 }]),
         reasons: { never: "You rarely eat fruit", w1: "You eat fruit only once or twice a week" },
-        variants: regional({
-          north: "Fruit (orange, guava, apple, banana…)",
-          west: "Fruit (banana, chikoo, mango, guava…)",
-          south: "Fruit (banana, papaya, mango, guava…)",
-          east: "Fruit (papaya, guava, banana, mango…)",
-          northeast: "Fruit (pineapple, orange, banana…)",
-          global: "Fruit (oranges, apples, bananas, berries…)",
-        }),
       },
       {
         key: "nuts",
-        label: "Nuts & seeds (almonds, peanuts, til, flax…)",
+        label: "Nuts & seeds",
+        helper: "Includes almonds, peanuts, til and flaxseed",
         summary: "nuts and seeds",
         effects: { never: [{ area: "nutrients", weight: 1 }, { area: "heart", weight: 1 }] },
-        variants: regional({
-          west: "Nuts & seeds (peanuts, til, almonds…)",
-          south: "Nuts & seeds (groundnut, til, cashew…)",
-          global: "Nuts & seeds (almonds, walnuts, seeds…)",
-        }),
       },
     ],
   },

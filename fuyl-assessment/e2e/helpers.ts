@@ -74,7 +74,7 @@ export async function answer(page: Page, q: ClientQuestion, value: Script[string
 const labelsFor = (q: ClientQuestion, value: Script[string]) => (Array.isArray(value) ? value : [String(value)]);
 
 /**
- * A card with several questions (e.g. country + state, height + weight):
+ * A card with several questions (e.g. sex + age, height + weight):
  * answer each one that's showing, then Continue once. Returns the extra keys answered.
  */
 export async function answerCard(page: Page, lead: ClientQuestion, script: Script): Promise<string[]> {

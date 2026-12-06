@@ -31,7 +31,7 @@ test("stressed desk worker on anxiety medicine → stress & sleep lead, consult 
     medications: ["Sleep, anxiety or antidepressant medicine"],
   });
   expect(end).toBe("summary");
-  expect(asked).toEqual(expect.arrayContaining(["country", "state", "pregnancy", "diet_week", "supplements", "stress_impact", "periods", "medications"]));
+  expect(asked).toEqual(expect.arrayContaining(["pregnancy", "diet_week", "supplements", "stress_impact", "periods", "medications"]));
 
   await expect(page.getByRole("heading", { name: /Your report is ready, Riya/ })).toBeVisible();
   // The focus areas are shown plainly before the email step.

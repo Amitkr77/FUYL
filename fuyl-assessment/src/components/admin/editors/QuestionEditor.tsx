@@ -282,6 +282,13 @@ export function QuestionEditor({
                     <Field label="Group heading above this row" hint="Optional — starts a new group, e.g. “Base of your plate (macros)”.">
                       <input value={r.section ?? ""} onChange={(e) => setRow(i, { section: opt(e.target.value) })} className={inputCls} />
                     </Field>
+                    {r.section && (
+                      <div className="mt-2">
+                        <Field label="Line under the group heading">
+                          <input value={r.sectionHelper ?? ""} onChange={(e) => setRow(i, { sectionHelper: opt(e.target.value) })} className={inputCls} />
+                        </Field>
+                      </div>
+                    )}
                   </div>
                   <div className="mt-3">
                     <ConditionBuilder label="Show this row only when" value={r.showIf} onChange={(c) => setRow(i, { showIf: c })} meta={meta} excludeQuestion={q.key} />

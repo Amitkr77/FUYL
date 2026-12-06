@@ -15,6 +15,7 @@
  *   - six more focus areas (heart, bones & joints, men's, women's, weight,
  *     blood sugar) with a short deep dive each, a free-text "something else"
  *     goal, and the food grid in two groups (macros / micros) with fewer rows
+ *   - no country / state question (India-wide wording; guidelines default to India)
  *
  * Questions are synced to the seed (new ones added, changed ones replaced) —
  * the dry run lists every question that would change, so you can see if it
@@ -33,7 +34,7 @@ import type { KnowledgeBase, Question } from "../src/engine";
 
 const apply = process.argv.includes("--apply");
 /** Questions the seed retired. Only these are removed — anything your team added stays. */
-const RETIRED_QUESTIONS = ["dairy", "fish", "fruitveg", "staple", "protein", "energy_when", "sleep_habits", "gut_freq", "antibiotics", "fried", "eatout", "sugar", "fortified"];
+const RETIRED_QUESTIONS = ["dairy", "fish", "fruitveg", "staple", "protein", "energy_when", "sleep_habits", "gut_freq", "antibiotics", "fried", "eatout", "sugar", "fortified", "country", "state"];
 
 /** Stable comparison (key order doesn't matter). */
 const canon = (v: unknown): string =>

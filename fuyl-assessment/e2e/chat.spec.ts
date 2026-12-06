@@ -73,15 +73,9 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await page.getByRole("radio", { name: "Female", exact: true }).click();
   await typeAnswer(page, "I'm thirty one", AGE_Q);
 
-  // Location: long lists are dropdowns; the state is asked only for India.
-  // Country and state share one card; the state appears once India is picked.
-  await expect(page.getByRole("heading", { name: "Where do you live?" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Which state or union territory?" })).toHaveCount(0);
-  await page.locator("main select:not([inert] *)").first().selectOption({ label: "India" });
-  await expect(page.getByRole("heading", { name: "Which state or union territory?" })).toBeVisible();
-  await page.locator("main select:not([inert] *)").nth(1).selectOption({ label: "Delhi" });
-  await page.getByRole("button", { name: "Continue" }).click();
+  // No location question: straight on to the pregnancy check.
   await expect(page.getByRole("heading", { name: /pregnant/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Where do you live?" })).toHaveCount(0);
 
   await ownWords(page, "none of these");
   // Height and weight (for BMI) share a card; units are understood ("5 ft 3" → 160 cm).
@@ -168,9 +162,6 @@ test("an unclear typed answer gets a gentle follow-up and the question stays", a
   // Sex + age share a tap card; the own-words box is on single questions such as pregnancy.
   await page.getByRole("radio", { name: "Female", exact: true }).click();
   await typeAnswer(page, "32", AGE_Q);
-  await page.locator("main select:not([inert] *)").first().selectOption({ label: "India" });
-  await page.locator("main select:not([inert] *)").nth(1).selectOption({ label: "Delhi" });
-  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: /pregnant/ })).toBeVisible();
   await ownWords(page, "blue");
   await expect(page.getByText("Hmm, could you say that another way?")).toBeVisible();
@@ -189,9 +180,6 @@ test("if the AI is down, typed answers are still understood (built-in fallback)"
   await typeAnswer(page, "Asha", NAME_Q);
   await page.getByRole("radio", { name: "Female", exact: true }).click();
   await typeAnswer(page, "34", AGE_Q);
-  await page.locator("main select:not([inert] *)").first().selectOption({ label: "India" });
-  await page.locator("main select:not([inert] *)").nth(1).selectOption({ label: "Delhi" });
-  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: /pregnant/ })).toBeVisible();
   await ownWords(page, "__ai_down none of these");
   await expect(page.getByRole("heading", { name: "How tall are you?" })).toBeVisible();

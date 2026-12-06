@@ -25,7 +25,7 @@ describe("frontierView", () => {
   });
 
   it("never leaks scoring internals to the browser", () => {
-    const { answers, path } = answerAll({ name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 }, country: { values: ["in"] }, state: { values: ["delhi"] }, pregnancy: { values: ["no"] }, height: { number: 160 }, weight: { number: 58 } });
+    const { answers, path } = answerAll({ name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 }, pregnancy: { values: ["no"] }, height: { number: 160 }, weight: { number: 58 } });
     const v = frontierView(kb, answers, path);
     expect(v.kind).toBe("question");
     const json = JSON.stringify(v);
@@ -60,19 +60,17 @@ describe("applyAnswer", () => {
       name: { text: "Riya" },
       sex: { values: ["male"] },
       age: { number: 30 },
-      country: { values: ["in"] },
-      state: { values: ["delhi"] },
       height: { number: 175 },
       weight: { number: 70 },
       priorities: { values: ["energy"] },
       diet: { values: ["nonveg"] },
     });
-    // Sex and age share a card: re-saving it moves on one step, to the next card (where you live), pre-filled.
+    // Sex and age share a card: re-saving it moves on one step, to the next card (height & weight), pre-filled.
     const r = applyAnswers(kb, answers, path, [
       { key: "sex", input: { values: ["male"] } },
       { key: "age", input: { number: 30 } },
     ]);
-    expect(r.ok && r.state.view).toMatchObject({ kind: "question", question: { key: "country" }, answer: { values: ["in"] } });
+    expect(r.ok && r.state.view).toMatchObject({ kind: "question", question: { key: "height" }, answer: { number: 175 } });
   });
 
   it("editing that opens a new branch drops stale answers and asks the new question next", () => {
@@ -80,8 +78,6 @@ describe("applyAnswer", () => {
       name: { text: "Riya" },
       sex: { values: ["male"] },
       age: { number: 30 },
-      country: { values: ["in"] },
-      state: { values: ["delhi"] },
       height: { number: 175 },
       weight: { number: 70 },
       priorities: { values: ["energy"] },
@@ -130,47 +126,48 @@ describe("hardening", () => {
 describe("shared cards (several questions on one screen)", () => {
   const basics = { name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 } };
 
-  it("country and state come on one card; state shows only for India", () => {
-    const { answers, path } = answerAll(basics);
+  const male = { name: { text: "Kabir" }, sex: { values: ["male"] }, age: { number: 30 } };
+
+  it("height and weight come on one card", () => {
+    const { answers, path } = answerAll(male);
     const v = frontierView(kb, answers, path);
-    expect(v.kind === "question" && v.question.key).toBe("country");
+    expect(v.kind === "question" && v.question.key).toBe("height");
     const companions = v.kind === "question" ? v.question.companions : undefined;
-    expect(companions?.map((c) => c.key)).toEqual(["state"]);
-    expect(companions?.[0].onlyIf).toEqual({ key: "country", in: ["in"] });
+    expect(companions?.map((c) => c.key)).toEqual(["weight"]);
   });
 
   it("saves a whole card at once and moves past it", () => {
-    const { answers, path } = answerAll(basics);
+    const { answers, path } = answerAll(male);
     const r = applyAnswers(kb, answers, path, [
-      { key: "country", input: { values: ["in"] } },
-      { key: "state", input: { values: ["kerala"] } },
+      { key: "height", input: { number: 172 } },
+      { key: "weight", input: { number: 68 } },
     ]);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.answers.state).toEqual({ values: ["kerala"] });
-    expect(r.path).toEqual(["name", "sex", "age", "country", "state"]);
-    expect(r.state.view.kind === "question" && r.state.view.question.key).toBe("pregnancy");
+    expect(r.answers.weight).toEqual({ number: 68 });
+    expect(r.path).toEqual(["name", "sex", "age", "height", "weight"]);
+    expect(r.state.view.kind === "question" && r.state.view.question.key).toBe("priorities");
   });
 
   it("rejects mixing questions from different cards", () => {
-    const { answers, path } = answerAll(basics);
+    const { answers, path } = answerAll(male);
     const r = applyAnswers(kb, answers, path, [
-      { key: "country", input: { values: ["in"] } },
+      { key: "height", input: { number: 172 } },
       { key: "diet", input: { values: ["veg"] } },
     ]);
     expect(r).toMatchObject({ ok: false, status: 400 });
   });
 
   it("Back to a card's second question shows the whole card, pre-filled", () => {
-    const { answers, path } = answerAll({ ...basics, country: { values: ["in"] }, state: { values: ["kerala"] } });
-    const v = questionView(kb, answers, path, "state");
-    expect(v?.kind === "question" && v.question.key).toBe("country");
-    expect(v?.kind === "question" && v.question.companions?.[0]).toMatchObject({ key: "state", answer: { values: ["kerala"] } });
+    const { answers, path } = answerAll({ ...male, height: { number: 172 }, weight: { number: 68 } });
+    const v = questionView(kb, answers, path, "weight");
+    expect(v?.kind === "question" && v.question.key).toBe("height");
+    expect(v?.kind === "question" && v.question.companions?.[0]).toMatchObject({ key: "weight", answer: { number: 68 } });
   });
 
   it("a health area's follow-up appears on the same card once the answer calls for it", () => {
     // Walk to the sleep card with neutral answers (someone who prioritised sleep).
-    const script: Answers = { ...basics, country: { values: ["us"] }, pregnancy: { values: ["no"] }, height: { number: 160 }, weight: { number: 58 }, priorities: { values: ["sleep"] }, diet: { values: ["veg"] }, checkin: { values: ["sleep"] } };
+    const script: Answers = { ...basics, pregnancy: { values: ["no"] }, height: { number: 160 }, weight: { number: 58 }, priorities: { values: ["sleep"] }, diet: { values: ["veg"] }, checkin: { values: ["sleep"] } };
     let answers: Answers = {};
     for (let i = 0; i < 40; i++) {
       const s = nextStep(kb, answers);

@@ -72,6 +72,8 @@ export interface GridRow {
   summary?: string;
   /** Heading shown above this row, starting a new group (e.g. "Base of your plate"). */
   section?: string;
+  /** One line under the group heading. */
+  sectionHelper?: string;
   /**
    * Regional wording: the first variant whose condition holds replaces the
    * label (and helper) — e.g. "Sambar, rasam or sundal" in South India. The

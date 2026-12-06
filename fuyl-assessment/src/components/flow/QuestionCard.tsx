@@ -1,10 +1,10 @@
 "use client";
 
 import { AnimatePresence, m } from "motion/react";
-import { ArrowUp, Check, ChevronDown, Info, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowUp, Carrot, Check, ChevronDown, Info, Sparkles, Wheat, type LucideIcon } from "lucide-react";
 import { optionIcon } from "@/components/icons";
 import clsx from "clsx";
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Answer, AnswerInput } from "@/engine";
 import type { ClientCompanion, ClientOption, ClientQuestion } from "@/flow/state";
 import { convertUnits, numbersIn } from "@/chat/understand";
@@ -616,54 +616,85 @@ function GridChoice({
       }}
       aria-labelledby={labelledBy}
     >
-      {/* One food per row: name on the left, the how-often choices on the right (stacked on phones). */}
-      <ul className="space-y-2">
-        {rows.map((r) => {
-          const groupId = `${question.key}-${r.key}`;
+      {/* Rows in groups (e.g. macros / micros): each group is a panel with its own heading and progress.
+          One food per row: name on the left, the how-often choices on the right (stacked on phones). */}
+      <div className="space-y-5">
+        {groupRows(rows).map((g, gi) => {
+          const GroupIcon = GROUP_ICONS[gi % GROUP_ICONS.length];
+          const groupDone = g.rows.filter((r) => picked[r.key]).length;
+          const headingId = `${question.key}-group-${gi}`;
           return (
-            <Fragment key={r.key}>
-            {r.section && (
-              <li aria-hidden className="px-1 pb-0.5 pt-3 text-xs font-semibold uppercase tracking-[0.14em] text-teal-deep first:pt-0">
-                {r.section}
-              </li>
-            )}
-            <li className="glass flex flex-col gap-2.5 rounded-2xl px-4 py-3 md:flex-row md:items-center md:justify-between md:gap-4">
-              <div className="min-w-0">
-                <p id={groupId} className="flex items-center gap-2 text-[15px] font-medium text-forest">
-                  {picked[r.key] && <Check className="h-4 w-4 shrink-0 text-teal-deep" aria-hidden />}
-                  {r.label}
-                </p>
-                {r.helper && <p className="mt-0.5 text-xs text-muted">{r.helper}</p>}
-              </div>
-              <div role="radiogroup" aria-labelledby={groupId} className="flex shrink-0 flex-wrap gap-1.5 md:flex-nowrap">
-                {options.map((o) => {
-                  const on = picked[r.key] === o.value;
+            <section
+              key={g.title ?? gi}
+              aria-labelledby={g.title ? headingId : undefined}
+              className={clsx(g.title && "rounded-3xl bg-white/35 p-3 shadow-[inset_0_0_0_1px_rgba(18,41,31,0.06)] sm:p-4")}
+            >
+              {g.title && (
+                <div className="mb-3 flex items-center gap-3 px-1">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sage/70 text-forest">
+                    <GroupIcon className="h-5 w-5" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 id={headingId} className="font-display text-lg leading-tight text-forest">
+                      {g.title}
+                    </h3>
+                    {g.helper && <p className="text-xs text-muted">{g.helper}</p>}
+                  </div>
+                  <span
+                    className={clsx(
+                      "flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs tabular-nums",
+                      groupDone === g.rows.length ? "bg-forest text-white" : "bg-white/70 text-muted",
+                    )}
+                  >
+                    {groupDone === g.rows.length && <Check className="h-3.5 w-3.5" aria-hidden />}
+                    {groupDone}/{g.rows.length}
+                  </span>
+                </div>
+              )}
+              <ul className="space-y-2">
+                {g.rows.map((r) => {
+                  const groupId = `${question.key}-${r.key}`;
                   return (
-                    <button
-                      key={o.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      disabled={busy}
-                      onClick={() => {
-                        tapFeedback();
-                        setPicked((p) => ({ ...p, [r.key]: o.value }));
-                      }}
-                      className={clsx(
-                        "rounded-full px-3 py-1.5 text-[13px] transition-colors",
-                        on ? "bg-forest text-white" : "border border-line bg-white/60 text-forest hover:bg-white",
-                      )}
-                    >
-                      {o.label}
-                    </button>
+                    <li key={r.key} className="glass flex flex-col gap-2.5 rounded-2xl px-4 py-3 md:flex-row md:items-center md:justify-between md:gap-4">
+                      <div className="min-w-0">
+                        <p id={groupId} className="flex items-center gap-2 text-[15px] font-medium text-forest">
+                          {picked[r.key] && <Check className="h-4 w-4 shrink-0 text-teal-deep" aria-hidden />}
+                          {r.label}
+                        </p>
+                        {r.helper && <p className="mt-0.5 text-xs text-muted">{r.helper}</p>}
+                      </div>
+                      <div role="radiogroup" aria-labelledby={groupId} className="flex shrink-0 flex-wrap gap-1.5 md:flex-nowrap">
+                        {options.map((o) => {
+                          const on = picked[r.key] === o.value;
+                          return (
+                            <button
+                              key={o.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              disabled={busy}
+                              onClick={() => {
+                                tapFeedback();
+                                setPicked((p) => ({ ...p, [r.key]: o.value }));
+                              }}
+                              className={clsx(
+                                "rounded-full px-3 py-1.5 text-[13px] transition-colors",
+                                on ? "bg-forest text-white" : "border border-line bg-white/60 text-forest hover:bg-white",
+                              )}
+                            >
+                              {o.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </li>
                   );
                 })}
-              </div>
-            </li>
-            </Fragment>
+              </ul>
+            </section>
           );
         })}
-      </ul>
+      </div>
       <StickyAction>
         <div className="flex flex-col items-center gap-1.5">
           <Button type="submit" size="lg" disabled={!complete} loading={busy}>
@@ -941,4 +972,17 @@ function CardControl({
       })}
     </div>
   );
+}
+
+/** Icons for grid groups, in order (macros: grains; micros: vegetables). */
+const GROUP_ICONS: LucideIcon[] = [Wheat, Carrot];
+
+/** Split grid rows into groups at each row that starts a section. */
+function groupRows<R extends { section?: string; sectionHelper?: string }>(rows: R[]): { title?: string; helper?: string; rows: R[] }[] {
+  const groups: { title?: string; helper?: string; rows: R[] }[] = [];
+  for (const r of rows) {
+    if (r.section || !groups.length) groups.push({ title: r.section, helper: r.sectionHelper, rows: [] });
+    groups.at(-1)!.rows.push(r);
+  }
+  return groups;
 }

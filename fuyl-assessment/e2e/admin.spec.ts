@@ -197,9 +197,6 @@ test.describe("admin", () => {
     await b.user.getByRole("button", { name: "Continue" }).waitFor();
     await b.user.locator("main form input:not([inert] *)").first().fill("34");
     await b.user.getByRole("button", { name: "Continue" }).click();
-    await b.user.locator("main select:not([inert] *)").first().selectOption({ label: "India" });
-    await b.user.locator("main select:not([inert] *)").nth(1).selectOption({ label: "Delhi" });
-    await b.user.getByRole("button", { name: "Continue" }).click();
     await expect(b.user.getByRole("heading", { name: "How tall are you?" })).toBeVisible();
     await b.user.locator("main form input:not([inert] *)").first().fill("172");
     await b.user.locator("main form input:not([inert] *)").nth(1).fill("70");

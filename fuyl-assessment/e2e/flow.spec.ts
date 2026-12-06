@@ -38,7 +38,7 @@ test("Back re-shows the previous answer; option tiles are keyboard accessible", 
   await expect(male).toHaveAttribute("aria-checked", "true");
   await page.locator("main form input:not([inert] *)").fill("30");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Where do you live?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How tall are you?" })).toBeVisible();
   // Back re-opens the whole card with both answers.
   await page.getByRole("button", { name: "Previous question" }).click();
   await expect(page.getByRole("radio", { name: "Male", exact: true })).toHaveAttribute("aria-checked", "true");
@@ -60,7 +60,7 @@ test("editing an answer from the summary opens the new branch and updates the su
   await page.getByRole("radio", { name: "Non-vegetarian", exact: true }).click();
   // The "typical week" grid gains the eggs / meat row for this branch, so it's asked again.
   await expect(page.getByRole("heading", { name: "In a typical week, how often do you eat these?" })).toBeVisible();
-  // (Row wording is regional, e.g. "Eggs, fish (maachh), chicken or mutton" in the east.)
+  // (One row covers eggs, chicken, fish and mutton.)
   await expect(page.getByRole("radiogroup", { name: /chicken/i })).toBeVisible();
   // Rows come in two groups: macros, then micros.
   await expect(page.getByText("Base of your plate (macros)")).toBeVisible();
@@ -75,7 +75,7 @@ test("editing an answer from the summary opens the new branch and updates the su
   await page.waitForURL("**/summary");
   await openReview(page);
   await expect(page.getByText("You follow a non-vegetarian diet.")).toBeVisible();
-  await expect(page.getByText(/In a typical week you eat .*eggs, chicken, mutton or fish daily/)).toBeVisible();
+  await expect(page.getByText(/In a typical week you eat .*eggs, chicken, fish or mutton daily/)).toBeVisible();
 });
 
 test("email gate validates, and unlocking is idempotent", async ({ page }) => {
@@ -129,14 +129,14 @@ test("the browser Back button returns to the previous question, and Forward goes
   await page.getByRole("radio", { name: "Female", exact: true }).click();
   await page.locator("main form input:not([inert] *)").fill("29");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Where do you live?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /pregnant/ })).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(/\/q\?q=sex$/);
   await expect(page.getByRole("radio", { name: "Female", exact: true })).toHaveAttribute("aria-checked", "true");
 
   await page.goForward();
-  await expect(page.getByRole("heading", { name: "Where do you live?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /pregnant/ })).toBeVisible();
 });
 
 test("an email typo gets a 'Did you mean…?' prompt before the report is sent", async ({ page }) => {

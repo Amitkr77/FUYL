@@ -37,7 +37,7 @@ export interface ClientQuestion {
   block: string;
   type: "single" | "multi" | "number" | "text" | "grid";
   /** grid: the rows shown for this person. */
-  rows?: { key: string; label: string; helper?: string; section?: string }[];
+  rows?: { key: string; label: string; helper?: string; section?: string; sectionHelper?: string }[];
   display?: "tiles" | "select";
   prompt: string;
   why?: string;
@@ -143,7 +143,7 @@ export function toClientQuestion(q: RenderedQuestion): ClientQuestion {
     helper: q.helper,
     placeholder: q.placeholder,
     options: q.options?.map((o) => ({ value: o.value, label: o.label, info: o.info, exclusive: o.exclusive || undefined })),
-    rows: q.rows?.map((r) => ({ key: r.key, label: r.label, helper: r.helper, section: r.section })),
+    rows: q.rows?.map((r) => ({ key: r.key, label: r.label, helper: r.helper, section: r.section, sectionHelper: r.sectionHelper })),
     display: q.display,
     maxSelect: q.maxSelect,
     min: q.min,
