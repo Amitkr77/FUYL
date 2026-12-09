@@ -101,17 +101,16 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await page.waitForURL("**/result/**", { timeout: 30_000 });
 
   // Report: summary of findings first, every priority shown, India vs global table.
-  // Summary: headline, numbers at a glance, focus-area cards and "Where FUYL fits".
-  await expect(page.getByText(/^Riya, your chosen focus areas are/)).toBeVisible();
+  // Summary: takeaway, numbers at a glance, focus-area cards, then COMPLETE+ (after safety).
+  await expect(page.getByText(/^Riya, your (meals|chosen)/)).toBeVisible();
   await expect(page.getByRole("list", { name: "Your results at a glance" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Where FUYL fits" })).toBeVisible();
-  await expect(page.getByText("FUYL is a dietary supplement, not a replacement for a varied diet.")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Explore FUYL/ })).toHaveAttribute("href", /^\/go\//);
+  await expect(page.getByText("COMPLETE+ is a dietary supplement, not a replacement for a varied diet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /View COMPLETE\+ on fuyl\.in/ })).toHaveAttribute("href", /^\/go\//);
   for (const area of ["Energy", "Sleep", "Gut Health"]) {
     await expect(page.getByRole("heading", { name: area, exact: true }).first()).toBeVisible();
   }
   // The report opens on the summary; the charts are in the detailed view.
-  await expect(page.getByText("Want the full picture?")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What next, Riya?" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How one serve compares with your daily needs" })).toHaveCount(0);
   await page.getByRole("link", { name: "View detailed report" }).first().click();
   await page.waitForURL(/view=detailed/);
@@ -124,15 +123,14 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await page.getByRole("radio", { name: "Both" }).click();
   await expect(page.getByText("India vs global — where they differ")).toBeVisible();
   await expect(page.getByText(/India recommends more: .*Iron \(19 vs 8 mg\)/)).toBeVisible();
-  // Visual summary: headline numbers, the profile radar and the formula breakdown.
-  await expect(page.getByText("COMPLETE+ ingredients matched to you")).toBeVisible();
-  await expect(page.getByRole("img", { name: /^Wellness profile radar/ })).toBeVisible();
+  // The detailed summary leads with the gaps: how many, and how many one serve fills.
+  await expect(page.getByText("fully filled by one serve")).toBeVisible();
   // Overall wellness score (0–100) and the diet gap: meals + one serve vs the daily need.
   await expect(page.getByRole("img", { name: /^Wellness score \d+ out of 100/ })).toBeVisible();
   // BMI from 160 cm / 58 kg = 22.7, healthy for Indian adults.
   await expect(page.getByRole("img", { name: /^BMI 22\.7: Healthy range/ })).toBeVisible();
   await page.getByRole("switch", { name: "Compare with global guidelines" }).click(); // back to the simple view
-  await expect(page.getByText("Your meals (estimated)")).toBeVisible();
+  await expect(page.locator("#nutrition").getByText("Your meals (estimated)")).toBeVisible();
   await expect(page.getByRole("img", { name: /^Iron: your meals give about \d+%/ })).toBeVisible();
   // Over 100% is explained against safe upper limits, and each nutrient lists foods that match the diet (vegetarian: no meat or eggs).
   await expect(page.getByText("Going over 100% is safe at one serve a day")).toBeVisible();

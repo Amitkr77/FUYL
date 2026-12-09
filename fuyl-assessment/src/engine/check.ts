@@ -123,7 +123,9 @@ export function checkKnowledgeBase(kb: KnowledgeBase): CheckIssue[] {
  * "activity = intense") are therefore always explored, in ~2 × (total
  * options) walks.
  */
-export function simulateReachable(kb: KnowledgeBase): { seen: Set<string>; maxLength: number } {
+export function simulateReachable(input: KnowledgeBase): { seen: Set<string>; maxLength: number } {
+  // Gap-driven questions count as reachable: walk with that setting on.
+  const kb: KnowledgeBase = { ...input, settings: { ...input.settings, gapQuestions: true } };
   const seen = new Set<string>();
   let maxLength = 0;
   const referenced = referencedValues(kb);

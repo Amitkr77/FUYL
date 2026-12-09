@@ -16,6 +16,9 @@
  *     blood sugar) with a short deep dive each, a free-text "something else"
  *     goal, and the food grid in two groups (macros / micros) with fewer rows
  *   - no country / state question (India-wide wording; guidelines default to India)
+ *   - gap-driven questions (tea with meals, nuts & seeds; sunlight and periods
+ *     also when the food check shows that gap) and nuts in the diet estimate —
+ *     asked only once "Gap-driven questions" is switched on in Settings
  *
  * Questions are synced to the seed (new ones added, changed ones replaced) —
  * the dry run lists every question that would change, so you can see if it
@@ -34,8 +37,8 @@ import type { KnowledgeBase, Question } from "../src/engine";
 
 const apply = process.argv.includes("--apply");
 /** Questions the seed retired. Only these are removed — anything your team added stays. */
-const SYNCED_AREAS = ["nutrients", "liver", "men"];
-const RETIRED_QUESTIONS = ["dairy", "fish", "fruitveg", "staple", "protein", "energy_when", "sleep_habits", "gut_freq", "antibiotics", "fried", "eatout", "sugar", "fortified", "state"];
+const SYNCED_AREAS = ["nutrients", "liver", "men", "gut", "bones", "fitness", "weight"];
+const RETIRED_QUESTIONS = ["dairy", "fish", "fruitveg", "staple", "protein", "energy_when", "sleep_habits", "gut_freq", "antibiotics", "fried", "eatout", "sugar", "fortified", "state", "iodised"];
 
 /** Stable comparison (key order doesn't matter). */
 const canon = (v: unknown): string =>

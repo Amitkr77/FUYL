@@ -40,6 +40,8 @@ export function evaluate(cond: Condition | undefined, ctx: EvalContext): boolean
 
   if ("flag" in cond) return ctx.flags.has(cond.flag);
 
+  if ("gap" in cond) return cond.gap.some((k) => ctx.gaps?.has(k) ?? false);
+
   return false;
 }
 

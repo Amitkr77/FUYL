@@ -1,4 +1,4 @@
-import type { Option, Question } from "@/engine";
+import type { Condition, Option, Question } from "@/engine";
 
 /**
  * The adaptive question graph (draft — for nutritionist review).
@@ -21,7 +21,7 @@ import type { Option, Question } from "@/engine";
  * driven by the chosen focus areas only — the optional check-in never opens
  * extra questions.
  */
-const relevant = (priorities: string[]): Question["showIf"] => ({ answer: "priorities", in: priorities });
+const relevant = (priorities: string[]): Condition => ({ answer: "priorities", in: priorities });
 
 const none = (label = "None of these"): Option => ({ value: "none", label, exclusive: true, summary: null });
 
@@ -299,8 +299,8 @@ const lifestyle: Question[] = [
     order: 4,
     type: "single",
     tier: "core",
-    // Vitamin D: bones, immunity, energy, plant-based diets and over-50s.
-    showIf: relevant(["energy", "immunity", "ageing", "nutrients", "bones"]),
+    // Vitamin D: bones, immunity, energy, plant-based diets and over-50s — or when the food check shows a vitamin D gap.
+    showIf: { any: [relevant(["energy", "immunity", "ageing", "nutrients", "bones"]), { gap: ["vitamin-d3"] }] },
     prompt: "How much time do you spend in direct sunlight?",
     why: "Sunlight is the main way your body makes vitamin D — and many people in India don't get enough.",
     summaryTemplate: "You get {answer}.",
@@ -519,22 +519,6 @@ const habits: Question[] = [
       },
       { value: "1-2", label: "1–2 litres", summary: "1–2 litres", effects: [{ area: "gut", weight: 1 }] },
       { value: "2+", label: "More than 2 litres", summary: "more than 2 litres" },
-    ],
-  },
-  {
-    key: "iodised",
-    block: "lifestyle",
-    order: 16,
-    type: "single",
-    tier: "core",
-    prompt: "Do you use iodised salt at home?",
-    helper: "Most packaged table salt in India is iodised; rock salt and sea salt usually aren't.",
-    why: "Iodised salt is the main source of iodine for most people, and iodine supports thyroid function.",
-    summaryTemplate: "{answer}.",
-    options: [
-      { value: "yes", label: "Yes", perDay: 1, summary: "You use iodised salt" },
-      { value: "no", label: "No — rock, sea or pink salt", perDay: 0, summary: "You don't use iodised salt", reason: "You don't use iodised salt", effects: [{ area: "nutrients", weight: 2 }] },
-      { value: "unsure", label: "Not sure", perDay: 0.5, summary: null },
     ],
   },
 ];
@@ -915,7 +899,8 @@ const feel: Question[] = [
     prompt: "Do any of these apply to your periods?",
     helper: "Pick all that apply.",
     why: "Heavy periods increase iron needs, and PMS can affect energy and mood.",
-    showIf: { all: [{ answer: "sex", in: ["female"] }, { number: "age", gte: 19, lte: 55 }, { answer: "priorities", in: ["women", "energy", "nutrients"] }] },
+    // Also when the food check shows an iron gap (heavy periods raise iron needs).
+    showIf: { all: [{ answer: "sex", in: ["female"] }, { number: "age", gte: 19, lte: 55 }, { any: [{ answer: "priorities", in: ["women", "energy", "nutrients"] }, { gap: ["iron"] }] }] },
     summaryTemplate: "You experience {answer}.",
     options: [
       { value: "heavy", label: "Heavy periods", summary: "heavy periods", reason: "Heavy periods raise your iron needs", effects: [{ area: "nutrients", weight: 3 }, { area: "energy", weight: 2 }] },
@@ -1042,4 +1027,52 @@ const safety: Question[] = [
   },
 ];
 
-export const QUESTIONS: Question[] = [...about, ...lifestyle, ...habits, ...feel, ...safety];
+// ─── Gap-driven · asked right after the food check when it shows that gap ──
+// (only when "Gap-driven questions" is on in settings)
+
+const gapQuestions: Question[] = [
+  {
+    key: "tea_meals",
+    block: "lifestyle",
+    order: 14,
+    type: "single",
+    tier: "followup",
+    showIf: { gap: ["iron"] },
+    prompt: "Do you usually drink tea or coffee with your meals?",
+    helper: "With a meal or within an hour after it.",
+    why: "Your food check suggests your meals are low in iron — and tea or coffee with meals reduces how much iron your body takes in.",
+    summaryTemplate: "You drink tea or coffee with meals {answer}.",
+    options: [
+      {
+        value: "usually",
+        label: "Usually",
+        summary: "usually",
+        reason: "You usually have tea or coffee with meals, which cuts how much iron you absorb",
+        effects: [{ area: "nutrients", weight: 1 }],
+        insight: "Tip: keep tea and coffee an hour away from meals, and add lemon or amla to the meal — vitamin C helps you absorb iron.",
+      },
+      { value: "sometimes", label: "Sometimes", summary: "sometimes" },
+      { value: "rarely", label: "Rarely or never", summary: "rarely" },
+    ],
+  },
+  {
+    key: "nuts_seeds",
+    block: "lifestyle",
+    order: 15,
+    type: "single",
+    tier: "followup",
+    showIf: { gap: ["vitamin-e", "magnesium"] },
+    prompt: "How often do you eat a handful of nuts or seeds?",
+    helper: "Almonds, peanuts, walnuts, flax, til, pumpkin or sunflower seeds.",
+    why: "Your food check suggests your meals are low in vitamin E or magnesium — nuts and seeds are one of the best sources of both.",
+    summaryTemplate: "You eat nuts or seeds {answer}.",
+    options: [
+      { value: "never", label: "Rarely", perDay: 0, summary: "rarely", reason: "You rarely eat nuts or seeds", effects: [{ area: "nutrients", weight: 1 }] },
+      { value: "w1", label: "1–2× a week", perDay: 0.2, summary: "once or twice a week", reason: "You eat nuts or seeds only once or twice a week" },
+      { value: "w3", label: "3–6× a week", perDay: 0.65, summary: "a few times a week" },
+      { value: "d1", label: "Daily", perDay: 1, summary: "daily" },
+    ],
+  },
+];
+
+export const QUESTIONS: Question[] = [...about, ...lifestyle, ...habits, ...gapQuestions, ...feel, ...safety];

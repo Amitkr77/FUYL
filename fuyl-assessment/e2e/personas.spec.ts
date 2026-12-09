@@ -50,7 +50,7 @@ test("stressed desk worker on anxiety medicine → stress & sleep lead, consult 
   expect([...areas].sort()).toEqual(["Sleep", "Stress"]);
   await expect(page.getByText("You've been under high stress").first()).toBeVisible();
 
-  const cta = page.getByRole("link", { name: /Explore FUYL/ });
+  const cta = page.getByRole("link", { name: /View COMPLETE\+ on fuyl\.in/ });
   const href = await cta.getAttribute("href");
   expect(href).toMatch(/^\/go\/[A-Za-z0-9_-]+$/);
   const go = await page.request.get(href!, { maxRedirects: 0 });
@@ -90,7 +90,7 @@ test("vegan runner → only fitness as a focus area, diet noted; no female-only 
   expect(areas).toEqual(["Fitness & Recovery"]);
   // Low energy was ticked in the check-in: mentioned, not explored.
   expect(asked).not.toContain("energy");
-  await expect(page.getByRole("heading", { name: "Your answers also point to" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Also noticed in your answers" }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Before you start" })).toHaveCount(0);
 });
 
@@ -106,7 +106,7 @@ test("person with no issues → short path, clean result", async ({ page }) => {
   await unlock(page, "sam.e2e@example.com");
   await expect(page.locator("article h3").first()).toHaveText("Energy");
   await expect(page.getByRole("heading", { name: "Before you start" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Explore FUYL/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /View COMPLETE\+ on fuyl\.in/ })).toBeVisible();
 });
 
 test("thyroid medicine → consult note naming the right ingredients", async ({ page }) => {
@@ -116,8 +116,8 @@ test("thyroid medicine → consult note naming the right ingredients", async ({ 
   await unlock(page, "thyroid.e2e@example.com");
   await expect(page.getByText("Thyroid condition or medicine", { exact: true })).toBeVisible();
   await expect(page.getByText(/Relevant ingredients: KSM-66® Ashwagandha, Iodine, Selenium/)).toBeVisible();
-  // The "Where FUYL fits" section flags the doctor check (emphasised when there's a consult note).
-  await expect(page.getByText("Consult your doctor before use.")).toBeVisible();
+  // The COMPLETE+ section flags the doctor check (emphasised when there's a consult note).
+  await expect(page.getByText("Please check with your doctor before starting — see the safety note above.")).toBeVisible();
 });
 
 test("healthy ageing picked → its deep dive and result (age alone doesn't open it)", async ({ page }) => {

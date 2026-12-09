@@ -83,7 +83,7 @@ describe("seed knowledge base — personas", () => {
   it("person with no issues takes a short path and still gets a result", () => {
     const { asked, step, result } = persona({ priorities: { values: ["energy"] } });
     expect(step.kind).toBe("complete");
-    expect(asked.length).toBeLessThanOrEqual(30) // incl. location, work, diet grid, iodised salt, supplements;
+    expect(asked.length).toBeLessThanOrEqual(30) // incl. location, work, diet grid, supplements;
     expect(result.areas[0].key).toBe("energy");
     expect(result.showProduct).toBe(true);
     expect(result.safety.level).toBe("none");
@@ -130,9 +130,10 @@ describe("seed knowledge base — personas", () => {
     });
     expect(asked).not.toContain("pregnancy");
     expect(asked).not.toContain("periods");
-    // Only the chosen focus area; the vegan-diet and low-sun answers are reported as "also mentioned".
+    // Only the chosen focus area; the vegan diet and low sun are explained in the gaps section (not repeated as "also mentioned").
     expect(result.areas.map((a) => a.key)).toEqual(["fitness"]);
-    expect(result.alsoNoted?.map((n) => n.key)).toContain("nutrients");
+    expect(result.gaps?.items.some((g) => g.reasons.some((r) => /vegan/.test(r)))).toBe(true);
+    expect(result.alsoNoted?.map((n) => n.key) ?? []).not.toContain("nutrients");
   });
 
   it.each([

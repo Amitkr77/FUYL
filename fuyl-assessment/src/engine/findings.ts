@@ -1,7 +1,7 @@
 import { evaluate } from "./conditions";
 import { ageGroupOf, refForAge } from "./ages";
 import { buildContext, maxScores } from "./scoring";
-import type { Answers, AssessmentResult, BlendSummary, Finding, KnowledgeBase, NotedArea, NutrientRow, ResultArea, WellnessPillar } from "./types";
+import type { Answers, AssessmentResult, BlendSummary, Finding, GapReport, KnowledgeBase, NutrientRow, ResultArea, WellnessPillar } from "./types";
 
 const MINERALS = new Set(["magnesium", "zinc", "iron", "selenium", "iodine", "manganese", "calcium", "copper", "chromium", "potassium"]);
 
@@ -11,7 +11,6 @@ const MINERALS = new Set(["magnesium", "zinc", "iron", "selenium", "iodine", "ma
  * the engine — every sentence is assembled from reviewed KB text and numbers.
  */
 
-const LEVEL_WORD = { high: "high", moderate: "moderate", mild: "mild" } as const;
 
 /** The sex the comparison is based on: the answer to the `sex` question, else adult (higher of the two values). */
 export function nutrientBasis(answers: Answers): "male" | "female" | "adult" {
@@ -32,8 +31,10 @@ export function primaryGuideline(answers: Answers): "india" | "global" {
  * (from the "typical week" grid and fortified-food answers, plus everyday
  * cereals) × nutrients per serving. Undefined until the diet grid is answered.
  */
-export function estimateIntake(kb: KnowledgeBase, answers: Answers): Record<string, number> | undefined {
-  const foods = kb.foods ?? [];
+export function estimateIntake(kb: KnowledgeBase, answers: Answers, opts: { gridOnly?: boolean } = {}): Record<string, number> | undefined {
+  // gridOnly: just the food-check grid (and everyday foods) — the "first guess" that picks gap questions,
+  // so answering a gap question can never hide the question itself.
+  const foods = (kb.foods ?? []).filter((f) => !opts.gridOnly || f.from.row !== undefined || f.from.always !== undefined);
   const gridQs = new Set(foods.map((f) => f.from.row && f.from.question).filter(Boolean) as string[]);
   if (!foods.length || [...gridQs].some((k) => !answers[k]?.grid)) return undefined;
   const total: Record<string, number> = {};
@@ -55,6 +56,32 @@ export function estimateIntake(kb: KnowledgeBase, answers: Answers): Record<stri
     for (const [k, v] of Object.entries(f.nutrients)) total[k] = (total[k] ?? 0) + v * perDay;
   }
   return total;
+}
+
+/** Below this % of the daily need from the food check, a nutrient is a likely gap (picks gap-driven questions). */
+export const LIKELY_GAP_PCT = 50;
+
+/**
+ * Nutrients the 4-row food check suggests are low — the first guess that
+ * gap-driven questions follow. Undefined when the setting is off or the food
+ * check isn't answered yet.
+ */
+export function likelyGaps(kb: KnowledgeBase, answers: Answers): Set<string> | undefined {
+  if (!kb.settings.gapQuestions) return undefined;
+  const intake = estimateIntake(kb, answers, { gridOnly: true });
+  if (!intake) return undefined;
+  const estimable = new Set((kb.foods ?? []).flatMap((f) => Object.keys(f.nutrients)));
+  const basis = nutrientBasis(answers);
+  const ageGroup = ageGroupOf(answers.age?.number);
+  const guideline = primaryGuideline(answers);
+  const pick = (v: { male: number; female: number }) => (basis === "adult" ? Math.max(v.male, v.female) : v[basis]);
+  const out = new Set<string>();
+  for (const i of kb.ingredients) {
+    if (!i.nutrient || !estimable.has(i.key)) continue;
+    const need = pick(refForAge(i.nutrient, ageGroup)[guideline]);
+    if (need > 0 && ((intake[i.key] ?? 0) / need) * 100 < LIKELY_GAP_PCT) out.add(i.key);
+  }
+  return out;
 }
 
 export function buildNutrients(kb: KnowledgeBase, answers: Answers): AssessmentResult["nutrients"] {
@@ -97,14 +124,31 @@ const joinNames = (names: string[]) =>
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
+/** The overall wellness score is shown only when at least this many pillars were assessed (fewer is too thin to sum up). */
+export const MIN_PILLARS_FOR_SCORE = 3;
+
+/** True when the overall 0–100 wellness score should be shown (enough of the picture was assessed). */
+export function showsOverallScore(w: AssessmentResult["wellness"] | undefined): boolean {
+  return Boolean(w && w.pillars.length >= MIN_PILLARS_FOR_SCORE);
+}
+
+/** A nutrient name mid-sentence: "vitamin B12", "iron" (label names like "Vitamin D3" read as "vitamin D"). */
+const inText = (name: string) => {
+  const n = name.replace(/^Vitamin D3$/, "Vitamin D");
+  return n.startsWith("Vitamin ") ? `vitamin ${n.slice(8)}` : n.toLowerCase();
+};
+
+/**
+ * The report's opening: one headline that answers "what's missing and how
+ * COMPLETE+ fills it", then a few short points (gaps, focus areas, wellbeing,
+ * BMI, safety). Everything else lives in its own section — no repeats here.
+ */
 export function buildFindings(input: {
   name?: string;
   areas: ResultArea[];
-  alsoNoted?: NotedArea[];
   safety: AssessmentResult["safety"];
   showProduct: boolean;
-  ingredientCount: number;
-  nutrients?: AssessmentResult["nutrients"];
+  gaps?: GapReport;
   wellness?: AssessmentResult["wellness"];
   body?: AssessmentResult["body"];
 }): NonNullable<AssessmentResult["findings"]> {
@@ -120,29 +164,43 @@ export function buildFindings(input: {
   }
 
   const names = input.areas.map((a) => a.name);
-  const headline = names.length
-    ? `${who} chosen focus area${names.length === 1 ? " is" : "s are"} ${joinNames(names)}.`
-    : `${who} answers didn't include a focus area — COMPLETE+ covers everyday nutrition.`;
+  const gaps = input.gaps?.items ?? [];
+  let headline: string;
+  if (input.gaps && gaps.length) {
+    const covered = gaps.filter((g) => g.status === "covered").length;
+    const rest = gaps.length - covered;
+    const fill =
+      covered === gaps.length
+        ? "One daily serve of COMPLETE+ covers all of them."
+        : covered === 0
+          ? "One daily serve of COMPLETE+ adds to each, and a few food changes close the rest."
+          : `One daily serve of COMPLETE+ covers ${covered} fully; the other ${rest} also need a few food changes.`;
+    headline = `${who} meals are low in ${gaps.length} nutrient${gaps.length === 1 ? "" : "s"}. ${fill}`;
+    points.push({ kind: "diet", text: `Biggest gaps from your meals: ${joinNames(gaps.slice(0, 3).map((g) => inText(g.name)))}.` });
+  } else if (input.gaps) {
+    headline = `${who} usual meals already give about your full daily need of every vitamin and mineral we could estimate.`;
+  } else {
+    headline = names.length
+      ? `${who} chosen focus area${names.length === 1 ? " is" : "s are"} ${joinNames(names)}.`
+      : `${who} answers didn't include a focus area — COMPLETE+ covers everyday nutrition.`;
+  }
+
+  // The headline names the focus areas when there's no gap estimate; otherwise they get their own point.
+  if (names.length && input.gaps) {
+    points.push({ kind: "focus", text: `Your focus area${names.length === 1 ? "" : "s"}: ${joinNames(names)}.` });
+  }
 
   if (input.wellness) {
     const w = input.wellness;
     const of = w.pillars.length + (w.notAssessed?.length ?? 0);
-    const sorted = [...w.pillars].sort((a, b) => b.score - a.score);
-    const best = sorted[0];
-    const worst = sorted.at(-1)!;
-    // Strongest / weakest only when there's something to compare and they differ.
-    const compare = sorted.length >= 2 && best.score !== worst.score;
-    points.push({
-      kind: "wellness",
-      text: `Overall wellness score: ${w.score}/100 (${w.label}), based on the ${w.pillars.length} of ${of} areas you answered about${compare ? ` — strongest: ${best.name.toLowerCase()}; most room to improve: ${worst.name.toLowerCase()}` : ""}.`,
-    });
-    if (w.notAssessed?.length) {
-      const mentioned = w.notAssessed.filter((p) => p.mentioned).map((p) => p.name.toLowerCase());
-      points.push({
-        kind: "unassessed",
-        text: `Not assessed: ${joinNames(w.notAssessed.map((p) => p.name.toLowerCase()))} — we didn't ask about ${w.notAssessed.length === 1 ? "this" : "these"}, so ${w.notAssessed.length === 1 ? "it isn't" : "they aren't"} part of your score${mentioned.length ? ` (you mentioned ${joinNames(mentioned)}, but we didn't ask more)` : ""}.`,
-      });
-    }
+    points.push(
+      showsOverallScore(w)
+        ? { kind: "wellness", text: `Wellness score: ${w.score}/100 (${w.label}), from the ${w.pillars.length} of ${of} areas you answered about.` }
+        : {
+            kind: "wellness",
+            text: `Wellbeing: we looked at ${joinNames(w.pillars.map((p) => p.name.toLowerCase()))} — ${w.pillars.length} of ${of} areas, too few for an overall score.`,
+          },
+    );
   }
 
   if (input.body) {
@@ -155,61 +213,12 @@ export function buildFindings(input: {
     });
   }
 
-  for (const a of input.areas) {
-    const why = a.reasons.slice(0, 2).map(lowerFirst);
-    points.push({
-      kind: "focus",
-      text: `${a.name}: ${LEVEL_WORD[a.level]} match (${a.match}%)${why.length ? ` — ${joinNames(why)}` : " — you chose it; your answers didn't add more"}.`,
-    });
-  }
-
-  if (input.alsoNoted?.length) {
-    // One line per area, no repeats, at most three — the full list is in its own section.
-    const lines = [...new Set(input.alsoNoted.map((n) => n.reasons[0]))].slice(0, 3);
-    points.push({
-      kind: "noted",
-      text: `Your answers also point to ${joinNames(input.alsoNoted.slice(0, 3).map((n) => n.name.toLowerCase()))} (${joinNames(lines.map(lowerFirst))}). These are outside your focus areas, so we didn't ask more about them.`,
-    });
-  }
-
   const flagged = input.safety.notes.filter((n) => n.level === "consult" || n.level === "caution");
   points.push(
     flagged.length
       ? { kind: "safety", text: `Check with your doctor before starting: ${joinNames(flagged.map((n) => lowerFirst(n.title)))}.` }
       : { kind: "safety", text: "No safety concerns came up in your answers." },
   );
-
-  if (input.nutrients?.rows.length) {
-    const rows = input.nutrients.rows;
-    const global = input.nutrients.primary === "global";
-    const p = (r: NutrientRow) => (global ? r.globalPct : r.indiaPct);
-    const need = (r: NutrientRow) => (global ? r.global : r.india);
-    const half = rows.filter((r) => p(r) >= 50);
-    const full = rows.filter((r) => p(r) >= 100).map((r) => r.name.replace(/\s*\(.*\)$/, ""));
-    points.push({
-      kind: "nutrition",
-      text: `One serve covers at least half of ${global ? "the global" : "India's"} daily requirement (${global ? "US NIH" : "ICMR-NIN"}) for ${half.length} of ${rows.length} vitamins and minerals${full.length ? `, and all of it for ${joinNames(full)}` : ""}.`,
-    });
-    // Diet gap: the nutrients your meals fall shortest on, and what one serve adds.
-    const withDiet = rows.filter((r) => r.diet !== undefined);
-    if (withDiet.length) {
-      const gaps = withDiet
-        .map((r) => ({ r, dietPct: Math.round(((r.diet ?? 0) / need(r)) * 100) }))
-        .filter((x) => x.dietPct < 100)
-        .sort((a, b) => a.dietPct - b.dietPct)
-        .slice(0, 2);
-      if (gaps.length) {
-        points.push({
-          kind: "diet",
-          text: `From your meals you get roughly ${joinNames(gaps.map((g) => `${g.dietPct}% of your daily ${g.r.name.replace(/\s*\(.*\)$/, "")}`))}; one serve adds ${joinNames(gaps.map((g) => `${p(g.r)}%`))} (estimated from your diet answers${gaps.some((g) => g.r.key === "vitamin-d3") ? "; sunlight also makes vitamin D" : ""}).`,
-        });
-      }
-    }
-  }
-
-  if (input.ingredientCount > 0) {
-    points.push({ kind: "ingredients", text: `${input.ingredientCount} ingredients in COMPLETE+ support your chosen focus areas.` });
-  }
 
   return { headline, points };
 }

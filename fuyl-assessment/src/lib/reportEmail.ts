@@ -1,4 +1,5 @@
 import type { AssessmentResult } from "@/engine";
+import { showsOverallScore } from "@/engine/findings";
 import { DISCLAIMER } from "@/kb/copy";
 
 /**
@@ -43,17 +44,15 @@ export function buildReportEmail(input: {
         <div style="font:500 11px/1 Inter,Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#3f6b5e">Summary of your findings</div>
         <div style="font:600 17px/1.4 Inter,Helvetica,Arial,sans-serif;color:#12291f;margin-top:10px">${esc(result.findings.headline)}</div>
         ${result.showProduct ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:12px"><tr>${[
-          ...(result.wellness ? [[`${result.wellness.score}/100`, `wellness score · ${result.wellness.label}`]] : []),
-          [String(result.areas.length), result.areas.length === 1 ? "focus area" : "focus areas"],
-          [String(result.coverage.ingredientCount), "ingredients for you"],
-          ...(result.nutrients
+          ...(result.gaps
             ? [
-                [
-                  `${result.nutrients.rows.filter((r) => (result.nutrients!.primary === "global" ? r.globalPct : r.indiaPct) >= 50).length}/${result.nutrients.rows.length}`,
-                  `nutrients 50%+ of ${result.nutrients.primary === "global" ? "the global" : "India's"} need`,
-                ],
+                [String(result.gaps.items.length), result.gaps.items.length === 1 ? "gap in your meals" : "gaps in your meals"],
+                [`${result.gaps.items.filter((g) => (g.status ?? (g.totalPct >= 100 ? "covered" : "partly")) === "covered").length}/${result.gaps.items.length}`, "filled by one serve"],
               ]
-            : []),
+            : showsOverallScore(result.wellness)
+              ? [[`${result.wellness!.score}/100`, `wellness score · ${result.wellness!.label}`]]
+              : []),
+          [String(result.areas.length), result.areas.length === 1 ? "focus area" : "focus areas"],
         ]
           .map(([n, l]) => `<td style="padding:8px 14px 8px 0;vertical-align:top"><div style="font:700 22px/1 Inter,Helvetica,Arial,sans-serif;color:#12291f">${esc(n)}</div><div style="font:12px/1.4 Inter,Helvetica,Arial,sans-serif;color:#4a5a3a;margin-top:4px">${esc(l)}</div></td>`)
           .join("")}</tr></table>` : ""}

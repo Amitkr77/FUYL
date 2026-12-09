@@ -27,7 +27,9 @@ function buildSteps(kb: KnowledgeBase, answered: number, result: AssessmentResul
     ...(areas.length
       ? [{ title: `Matching nutrients to ${joinNames(areas)}`, body: `${result.coverage.ingredientCount} COMPLETE+ ingredients support your focus areas.` }]
       : []),
-    ...(result.nutrients?.dietEstimated ? [{ title: "Estimating what your meals already give you", body: "From your typical week of food." }] : []),
+    ...(result.nutrients?.dietEstimated
+      ? [{ title: "Finding the gaps in your meals", body: result.gaps?.items.length ? `${result.gaps.items.length} nutrients your typical week of food is low in.` : "From your typical week of food." }]
+      : []),
     { title: "Your report is ready", body: result.name ? `Personalised for ${result.name}.` : "Personalised for you." },
   ];
 }
@@ -70,7 +72,7 @@ export default async function SummaryPage() {
 
         <Reveal delay={0.05} className="mt-8">
           <EmailGate
-            teaser={{ count: result.areas.length, names: result.areas.map((a) => a.name) }}
+            teaser={{ count: result.areas.length, names: result.areas.map((a) => a.name), gaps: result.showProduct ? result.gaps?.items.length : undefined }}
             loaderSteps={buildSteps(kb, Object.keys(answers).length, result)}
             knownEmail={session.mode === "assisted" && session.email ? maskEmail(session.email) : undefined}
           />

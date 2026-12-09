@@ -18,8 +18,8 @@ const FINDING_ICON: Record<Finding["kind"], typeof Target> = {
 
 export interface FindingStats {
   areas: number;
-  ingredients: number;
-  nutrientsHalf?: { count: number; total: number; global?: boolean };
+  /** Nutrients low in the person's meals, and how many one serve fully fills (when the food check was answered). */
+  gaps?: { count: number; filled: number };
   safety: { level: AssessmentResult["safety"]["level"]; checks: number };
 }
 
@@ -37,18 +37,20 @@ function StatTiles({ stats }: { stats: FindingStats }) {
   const serious = stats.safety.level === "consult" || stats.safety.level === "caution" || stats.safety.level === "stop";
   return (
     <div className="mt-6 grid grid-cols-2 gap-3 @2xl:grid-cols-4">
-      <Tile label={stats.areas === 1 ? "focus area for you" : "focus areas for you"}>
-        <CountUp value={stats.areas} />
-      </Tile>
-      <Tile label="COMPLETE+ ingredients matched to you">
-        <CountUp value={stats.ingredients} />
-      </Tile>
-      {stats.nutrientsHalf && (
-        <Tile label={`vitamins & minerals at 50%+ of ${stats.nutrientsHalf.global ? "the global" : "India's"} daily need`}>
-          <CountUp value={stats.nutrientsHalf.count} />
-          <span className="text-lg text-muted">/{stats.nutrientsHalf.total}</span>
+      {stats.gaps && (
+        <Tile label={stats.gaps.count === 1 ? "nutrient low in your meals" : "nutrients low in your meals"}>
+          <CountUp value={stats.gaps.count} />
         </Tile>
       )}
+      {stats.gaps && stats.gaps.count > 0 && (
+        <Tile label="fully filled by one serve">
+          <CountUp value={stats.gaps.filled} />
+          <span className="text-lg text-muted">/{stats.gaps.count}</span>
+        </Tile>
+      )}
+      <Tile label={stats.areas === 1 ? "focus area" : "focus areas"}>
+        <CountUp value={stats.areas} />
+      </Tile>
       <Tile label={serious ? `thing${stats.safety.checks === 1 ? "" : "s"} to check with your doctor` : "safety check"}>
         {serious ? (
           <span className="inline-flex items-center gap-2">
@@ -92,10 +94,10 @@ export function FindingsCard({ findings, stats }: { findings: NonNullable<Assess
   );
 }
 
-/** Short "% of daily need" text for an ingredient tile, from the comparison rows. */
-export function nutrientNote(rows: NutrientRow[] | undefined, key: string): string | null {
+/** Short "% of daily need" text for an ingredient tile (the person's guideline only — India unless they live elsewhere). */
+export function nutrientNote(rows: NutrientRow[] | undefined, key: string, primary: "india" | "global" = "india"): string | null {
   const r = rows?.find((x) => x.key === key);
-  return r ? `${r.indiaPct}% India · ${r.globalPct}% global daily need` : null;
+  return r ? `${primary === "global" ? r.globalPct : r.indiaPct}% of your daily need` : null;
 }
 
 /** Areas outside the chosen focus areas that the person's answers mentioned — reported as said, not explored. */
@@ -104,9 +106,9 @@ export function AlsoNoted({ items }: { items: NonNullable<AssessmentResult["also
   return (
     <section aria-labelledby="also-noted-heading" className="glass rounded-[var(--radius-glass)] p-6 sm:p-8">
       <h2 id="also-noted-heading" className="flex items-center gap-2 font-display text-xl text-forest">
-        <MessageCircle className="h-5 w-5 text-teal-deep" aria-hidden /> Your answers also point to
+        <MessageCircle className="h-5 w-5 text-teal-deep" aria-hidden /> Also noticed in your answers
       </h2>
-      <p className="mt-1 text-sm text-muted">These came up in your answers but aren&rsquo;t among your focus areas. We didn&rsquo;t ask more about them, so they aren&rsquo;t assessed in this report.</p>
+      <p className="mt-1 text-sm text-muted">Outside your focus areas, so we didn&rsquo;t ask more — worth keeping an eye on.</p>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {items.map((n) => (
           <li key={n.key} className="rounded-2xl bg-white/55 p-4">

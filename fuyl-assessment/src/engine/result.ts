@@ -1,6 +1,7 @@
 import { prune } from "./flow";
 import { buildBody } from "./body";
 import { buildBlends, buildFindings, buildNutrients, buildWellness } from "./findings";
+import { buildGaps } from "./gaps";
 import { evaluate } from "./conditions";
 import { evaluateSafety } from "./safety";
 import { bandFor, buildContext, keywordMatches, maxScores } from "./scoring";
@@ -10,6 +11,7 @@ import type {
   AreaLevel,
   Answers,
   AssessmentResult,
+  CommonIngredient,
   FocusArea,
   KnowledgeBase,
   NotedArea,
@@ -69,6 +71,17 @@ export function evidenceFor(kb: KnowledgeBase, answers: Answers, area: string, l
   return { reasons, evidence: [...new Set(scored.map((s) => s.key))] };
 }
 
+/** Answers the gaps section already explains (diet, food check, sunlight, periods, food follow-ups, supplements). */
+const GAP_QUESTIONS = ["diet", "diet_week", "sun", "periods", "tea_meals", "nuts_seeds", "supplements"];
+
+/** Every reason text those answers can produce. */
+function gapReasonTexts(kb: KnowledgeBase): string[] {
+  return kb.questions
+    .filter((q) => GAP_QUESTIONS.includes(q.key))
+    .flatMap((q) => [...(q.options ?? []).map((o) => o.reason), ...(q.rows ?? []).flatMap((r) => Object.values(r.reasons ?? {}))])
+    .filter((t): t is string => Boolean(t));
+}
+
 /** Tips whose condition holds come first (they're about this person), then the general ones. */
 function tipsFor(area: FocusArea, ctx: ReturnType<typeof buildContext>): string[] {
   const personal = (area.conditionalTips ?? []).filter((t) => evaluate(t.when, ctx)).map((t) => t.text);
@@ -110,6 +123,8 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
   // already-listed ones, marked `sharedWith` (e.g. "Also in Stress").
   const MIN_PER_AREA = Math.min(3, kb.settings.ingredientsPerArea);
   const firstShownIn = new Map<string, string>(); // ingredient key → area name
+  // Each reason is shown once: under the first (highest-ranked) area it explains.
+  const shownReasons = new Set<string>();
   const areas: ResultArea[] = ranked.map(({ area, fraction, isPriority }) => {
     const linked = [...area.ingredients].sort((a, b) => b.weight - a.weight).filter((ai) => ingByKey.has(ai.key));
     const fresh = linked.filter((ai) => !firstShownIn.has(ai.key)).slice(0, kb.settings.ingredientsPerArea);
@@ -119,13 +134,17 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
       ...topUp.map((ai) => ({ ...ingByKey.get(ai.key)!, why: ai.why, sharedWith: firstShownIn.get(ai.key) })),
     ];
     for (const ai of fresh) firstShownIn.set(ai.key, area.name);
+    const ev = evidenceFor(kb, answers, area.key, 12);
+    const reasons = ev.reasons.filter((r) => !shownReasons.has(r)).slice(0, 3);
+    reasons.forEach((r) => shownReasons.add(r));
     return {
       key: area.key,
       name: area.name,
       copy: area.copy,
       level: levelFor(fraction, kb.settings.bands),
       match: Math.round(fraction * 100),
-      ...evidenceFor(kb, answers, area.key),
+      reasons,
+      evidence: ev.evidence,
       ingredients,
       tips: tipsFor(area, ctx).slice(0, 2),
       isPriority,
@@ -142,6 +161,7 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
   const name = firstName(kb, answers);
   const showProduct = safety.level !== "stop";
   const nutrients = buildNutrients(kb, answers);
+  const gaps = showProduct ? buildGaps(answers, nutrients) : undefined;
   const wellness = showProduct ? buildWellness(kb, answers) : undefined;
   const body = buildBody(answers);
   const shownKeys = new Set(areas.map((a) => a.key));
@@ -149,7 +169,10 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
   // Each reason is shown once across the list (e.g. "fried food most days" would
   // otherwise repeat under liver, energy and blood sugar); an area left with no
   // new reason is dropped.
-  const usedReasons = new Set<string>();
+  // Reasons already in the report (focus areas, and — when there's a gaps section — the diet,
+  // sunlight, periods and other food answers it explains) aren't repeated here.
+  const usedReasons = new Set<string>(shownReasons);
+  if (gaps) for (const t of gapReasonTexts(kb)) usedReasons.add(t);
   const alsoNoted: NotedArea[] = [];
   for (const { area } of all.filter((x) => !x.isPriority && x.score > 0).sort(byMatch)) {
     if (alsoNoted.length >= 4) break;
@@ -159,6 +182,23 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
     fresh.forEach((r) => usedReasons.add(r));
     alsoNoted.push({ key: area.key, name: area.name, reasons: fresh, evidence: ev.evidence });
   }
+  // Ingredients that serve several focus areas at once: linked in the KB to two or
+  // more of the chosen areas (whichever area the cards list them under).
+  const commonIngredients: CommonIngredient[] =
+    ranked.length < 2
+      ? []
+      : kb.ingredients
+          .filter((ing) => supporting.has(ing.key))
+          .map((ing) => {
+            const links = ranked.filter((r) => r.area.ingredients.some((ai) => ai.key === ing.key));
+            const weight = links.reduce((sum, r) => sum + (r.area.ingredients.find((ai) => ai.key === ing.key)?.weight ?? 0), 0);
+            return { ing, areas: links.map((r) => r.area.name), weight };
+          })
+          .filter((x) => x.areas.length >= 2)
+          .sort((a, b) => b.areas.length - a.areas.length || b.weight - a.weight)
+          .slice(0, 6)
+          .map(({ ing, areas }) => ({ key: ing.key, name: ing.name, ...(ing.dose ? { dose: ing.dose } : {}), ...(ing.image ? { image: ing.image } : {}), areas }));
+
   // Profile chart: only the chosen focus areas and the ones the answers also point to.
   const notedKeys = new Set(alsoNoted.map((n) => n.key));
   const profile = all
@@ -170,11 +210,13 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
     name,
     profile,
     blends: buildBlends(kb, supporting),
-    findings: buildFindings({ name, areas, alsoNoted, safety, showProduct, ingredientCount: supporting.size, nutrients, wellness, body }),
+    findings: buildFindings({ name, areas, safety, showProduct, gaps, wellness, body }),
     wellness,
     alsoNoted,
+    ...(commonIngredients.length ? { commonIngredients } : {}),
     ...(body ? { body } : {}),
     nutrients,
+    ...(gaps ? { gaps } : {}),
     summary: buildSummary(kb, answers),
     areas,
     safety,

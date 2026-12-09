@@ -1,3 +1,4 @@
+import { likelyGaps } from "./findings";
 import type { Answer, Answers, Effect, EvalContext, KnowledgeBase, NumberBand, Option, Question } from "./types";
 
 export function bandFor(q: Question, n: number | undefined): NumberBand | undefined {
@@ -60,7 +61,11 @@ export function contributions(q: Question, answers: Answers): { effects: Effect[
  * Build the evaluation context (scores + flags) from answers. Only questions
  * present in `answers` contribute; callers prune hidden answers first.
  */
-export function buildContext(kb: KnowledgeBase, answers: Answers): EvalContext {
+/**
+ * Scores, flags and (when gap-driven questions are on) likely nutrient gaps.
+ * Pass `gaps` to reuse a set already worked out (prune does, from the full answers).
+ */
+export function buildContext(kb: KnowledgeBase, answers: Answers, gaps?: Set<string>): EvalContext {
   const scores: Record<string, number> = {};
   const flags = new Set<string>();
   for (const q of kb.questions) {
@@ -69,7 +74,8 @@ export function buildContext(kb: KnowledgeBase, answers: Answers): EvalContext {
     for (const e of effects) scores[e.area] = (scores[e.area] ?? 0) + e.weight;
     f.forEach((x) => flags.add(x));
   }
-  return { answers, scores, flags };
+  const g = gaps ?? likelyGaps(kb, answers);
+  return { answers, scores, flags, ...(g ? { gaps: g } : {}) };
 }
 
 /**

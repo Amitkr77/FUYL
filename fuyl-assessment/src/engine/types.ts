@@ -28,7 +28,13 @@ export type Condition =
   /** Running focus-area score comparison. */
   | { score: string; gte: number }
   /** True if any answer so far has raised this flag. */
-  | { flag: string };
+  | { flag: string }
+  /**
+   * True if the 4-row food check points to a likely gap in ANY of these
+   * nutrients (ingredient keys, e.g. "vitamin-d3"). Only when gap-driven
+   * questions are switched on in settings; otherwise always false.
+   */
+  | { gap: string[] };
 
 // ─── Knowledge base ─────────────────────────────────────────────────────────
 
@@ -259,6 +265,8 @@ export interface EngineSettings {
   bands: { high: number; moderate: number };
   /** Wellness score: weight of each pillar in the overall 0–100 score. */
   wellness?: { weights: Record<string, number> };
+  /** Gap-driven questions: questions with a `gap` condition show when the food check points to that gap. Off by default. */
+  gapQuestions?: boolean;
 }
 
 /**
@@ -302,6 +310,8 @@ export interface EvalContext {
   answers: Answers;
   scores: Record<string, number>;
   flags: Set<string>;
+  /** Likely nutrient gaps from the food check (only when gap-driven questions are on). */
+  gaps?: Set<string>;
 }
 
 // ─── Engine outputs ─────────────────────────────────────────────────────────
@@ -324,6 +334,16 @@ export interface SummaryLine {
 }
 
 export type AreaLevel = "high" | "moderate" | "mild";
+
+/** One ingredient that supports several of the person's focus areas at once. */
+export interface CommonIngredient {
+  key: string;
+  name: string;
+  dose?: string;
+  image?: string;
+  /** Names of the focus areas it supports, in report order. */
+  areas: string[];
+}
 
 export interface ResultIngredient extends Ingredient {
   why: string;
@@ -391,6 +411,42 @@ export interface NutrientRow {
   sources?: string[];
 }
 
+/** One nutrient gap: what meals give, what one serve adds, and why (from the person's answers). */
+export interface NutrientGap {
+  key: string;
+  name: string;
+  /** % of the daily need from meals (estimated, rounded to 5). */
+  dietPct: number;
+  /** % of the daily need one serve adds (rounded to 5). */
+  servePct: number;
+  totalPct: number;
+  /** Meals + one serve reach the daily need (status "covered"). */
+  filled: boolean;
+  /** covered: 100%+ · almost: 90–99% · partly: under 90% (same cut-offs everywhere in the report). */
+  status: CoverStatus;
+  reasons: string[];
+  /** Food tip for what one serve leaves uncovered. */
+  tip?: string;
+}
+
+export type CoverStatus = "covered" | "almost" | "partly";
+
+/** Something COMPLETE+ doesn't provide, with a food tip. */
+export interface NotCovered {
+  key: string;
+  name: string;
+  text: string;
+  tip: string;
+  /** The person's answers suggest they're low on it. */
+  low?: boolean;
+}
+
+export interface GapReport {
+  primary: "india" | "global";
+  items: NutrientGap[];
+  notCovered: NotCovered[];
+}
+
 /** Match for every focus area (for the profile chart), not just the ones shown. */
 export interface ProfileArea {
   key: string;
@@ -434,6 +490,8 @@ export interface AssessmentResult {
     /** True when the diet questions were answered, so rows carry a diet estimate. */
     dietEstimated?: boolean;
   };
+  /** Nutrient gaps from the diet estimate and how one serve fills them (absent on older reports). */
+  gaps?: GapReport;
   /** BMI from height and weight (when both were answered). */
   body?: {
     heightCm: number;
@@ -458,6 +516,8 @@ export interface AssessmentResult {
   wellness?: { score: number; label: string; pillars: WellnessPillar[]; notAssessed?: { key: string; name: string; mentioned?: boolean }[] };
   /** Areas outside the focus areas that answers mentioned (e.g. check-in ticks). */
   alsoNoted?: NotedArea[];
+  /** Ingredients that support two or more of the focus areas (absent on older reports). */
+  commonIngredients?: CommonIngredient[];
   /** Every focus area's match, for the profile chart. */
   profile?: ProfileArea[];
   /** The formula by blend, with the ingredients matched to this person. */

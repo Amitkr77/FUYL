@@ -9,7 +9,8 @@ import type { EditorMeta } from "./meta";
 /**
  * No-code editor for conditions: "Always", or "All / Any of" a list of rules.
  * Each rule is one of: answer is / isn't one of…, number in range, question
- * answered, flag raised, focus-area score at least. Conditions that use
+ * answered, flag raised, focus-area score at least, food check shows a gap
+ * in a nutrient (gap-driven questions). Conditions that use
  * nesting beyond that (e.g. "not", groups inside groups) open in a JSON view
  * so nothing is ever silently lost.
  */
@@ -32,9 +33,9 @@ function compose(mode: Mode, rows: Leaf[]): Condition | undefined {
   return mode === "all" ? { all: rows } : { any: rows };
 }
 
-type RowKind = "answerIn" | "answerNotIn" | "number" | "answered" | "flag" | "score";
+type RowKind = "answerIn" | "answerNotIn" | "number" | "answered" | "flag" | "score" | "gap";
 const kindOf = (r: Leaf): RowKind =>
-  "answer" in r ? ("in" in r ? "answerIn" : "answerNotIn") : "number" in r ? "number" : "answered" in r ? "answered" : "flag" in r ? "flag" : "score";
+  "answer" in r ? ("in" in r ? "answerIn" : "answerNotIn") : "number" in r ? "number" : "answered" in r ? "answered" : "flag" in r ? "flag" : "gap" in r ? "gap" : "score";
 
 export function ConditionBuilder({
   value,
@@ -102,6 +103,8 @@ export function ConditionBuilder({
         return { flag: meta.flags[0] ?? "" };
       case "score":
         return { score: meta.areas[0]?.key ?? "", gte: 1 };
+      case "gap":
+        return { gap: [meta.nutrients?.[0]?.key ?? "vitamin-d3"] };
     }
   };
 
@@ -134,6 +137,7 @@ export function ConditionBuilder({
                   <option value="answered">Question was answered</option>
                   <option value="flag">Flag was raised</option>
                   <option value="score">Focus-area score at least</option>
+                  <option value="gap">Food check shows a gap in</option>
                 </select>
 
                 {(kind === "answerIn" || kind === "answerNotIn") && "answer" in row && (
@@ -192,6 +196,25 @@ export function ConditionBuilder({
                       ))}
                     </datalist>
                   </>
+                )}
+
+                {kind === "gap" && "gap" in row && (
+                  <div className="flex max-w-xl flex-wrap gap-x-3 gap-y-1 text-sm" role="group" aria-label="Nutrients">
+                    {(meta.nutrients ?? []).map((n) => (
+                      <label key={n.key} className="inline-flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={row.gap.includes(n.key)}
+                          onChange={(e) => {
+                            const next = e.target.checked ? [...row.gap, n.key] : row.gap.filter((k) => k !== n.key);
+                            if (next.length) setRow(i, { gap: next });
+                          }}
+                        />
+                        {n.name.replace(/\s*\(.*\)$/, "")}
+                      </label>
+                    ))}
+                    <span className="w-full text-xs text-muted">Only used when &ldquo;Gap-driven questions&rdquo; is on in Settings.</span>
+                  </div>
                 )}
 
                 {kind === "score" && "score" in row && (

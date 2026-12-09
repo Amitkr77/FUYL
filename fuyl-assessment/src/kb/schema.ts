@@ -43,6 +43,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
       .refine((c) => [c.gte, c.gt, c.lte, c.lt].some((v) => v !== undefined), "Set at least one bound"),
     z.object({ score: Key, gte: z.number() }).strict(),
     z.object({ flag: Key }).strict(),
+    z.object({ gap: z.array(Key).min(1) }).strict(),
   ]),
 );
 
@@ -221,6 +222,7 @@ export const SettingsSchema = z
       .strict()
       .refine((b) => b.moderate < b.high, "Moderate must be below High"),
     wellness: z.object({ weights: z.record(z.string(), z.number().min(0).max(100)) }).strict().optional(),
+    gapQuestions: z.boolean().optional(),
   })
   .strict();
 

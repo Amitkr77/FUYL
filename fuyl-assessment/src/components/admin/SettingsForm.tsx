@@ -43,6 +43,19 @@ export function SettingsForm({ initial, canEdit }: { initial: EngineSettings; ca
         </Field>
       </fieldset>
       <fieldset disabled={!canEdit} className="mt-6">
+        <legend className="mb-1 text-sm font-medium text-forest">Gap-driven questions</legend>
+        <label className="flex items-start gap-2 text-sm text-forest">
+          <input type="checkbox" className="mt-1" checked={Boolean(s.gapQuestions)} onChange={(e) => setS({ ...s, gapQuestions: e.target.checked })} />
+          <span>
+            Ask extra questions based on the food check
+            <span className="block text-xs text-muted">
+              After the 4-row food check, questions with a &ldquo;Food check shows a gap in&rdquo; rule are asked when that nutrient looks low (under half the daily need). Off: everyone gets the
+              questions chosen by focus areas only.
+            </span>
+          </span>
+        </label>
+      </fieldset>
+      <fieldset disabled={!canEdit} className="mt-6">
         <legend className="mb-1 text-sm font-medium text-forest">Wellness score weights</legend>
         <p className="mb-3 text-xs text-muted">How much each pillar counts in the overall 0–100 score. Only the ratios matter.</p>
         <div className="grid gap-4 sm:grid-cols-3">

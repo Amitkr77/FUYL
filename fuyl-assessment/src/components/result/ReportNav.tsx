@@ -58,7 +58,7 @@ export function ReportSidebar({
 }: {
   name?: string;
   date: string;
-  topAreas: { name: string; match: number }[];
+  topAreas: { name: string; level: "high" | "moderate" | "mild" }[];
   wellness?: { score: number; label: string };
   chapters: Chapter[];
   pdfHref: string;
@@ -90,7 +90,7 @@ export function ReportSidebar({
                 <span className="flex items-center gap-2 text-forest">
                   <span className="h-2 w-2 rounded-full bg-[#00897b]" aria-hidden /> {a.name}
                 </span>
-                <span className="tabular-nums text-muted">{a.match}%</span>
+                <span className="text-xs text-muted">{{ high: "High", moderate: "Moderate", mild: "Mild" }[a.level]}</span>
               </li>
             ))}
           </ul>

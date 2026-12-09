@@ -54,7 +54,7 @@ export const AREAS: FocusArea[] = [
     ],
     tips: [
       "Eat slowly and chew well — digestion starts in the mouth.",
-      "Add a fermented food like curd or buttermilk to one meal a day.",
+      "Add a fermented food to one meal a day — idli, dosa or kanji, or curd if you eat dairy.",
       "Give it time: most people notice digestive changes in the first two weeks.",
     ],
   },
@@ -236,7 +236,7 @@ export const AREAS: FocusArea[] = [
     ],
     tips: [
       "Build meals around a mix of colours, grains and pulses.",
-      "If you're vegetarian, include dairy, pulses and nuts daily.",
+      "Include pulses, nuts or seeds every day — plus dairy or eggs if you eat them.",
       "Get 15–20 minutes of sunlight on bare skin most days.",
     ],
   },
@@ -276,7 +276,7 @@ export const AREAS: FocusArea[] = [
       { key: "zinc", weight: 2, why: "Contributes to the maintenance of normal bones." },
     ],
     tips: [
-      "Have a calcium-rich food — milk, curd, paneer, ragi or til — every day (FUYL COMPLETE+ has no calcium).",
+      "Have a calcium-rich food every day — ragi, til or tofu, or milk and curd if you eat dairy (COMPLETE+ has no calcium).",
       "Do some weight-bearing exercise, like walking or stairs, most days.",
       "Get 15–20 minutes of sunlight on bare skin most days.",
     ],
@@ -297,7 +297,7 @@ export const AREAS: FocusArea[] = [
     tips: [
       "Include strength training two or three times a week.",
       "Aim for 7–8 hours of sleep — recovery happens overnight.",
-      "Add protein to every meal — dal, paneer, curd, eggs or chana.",
+      "Add protein to every meal — dal, chana or soy, or paneer, curd and eggs if you eat them.",
     ],
     conditionalTips: [{ text: "Keep alcohol low; it affects sleep, energy and recovery.", when: { answer: "alcohol", in: ["weekly", "most"] } }],
   },
@@ -335,7 +335,7 @@ export const AREAS: FocusArea[] = [
     ],
     tips: [
       "Eat at regular times and start each meal with vegetables or dal.",
-      "Add protein to every meal — dal, paneer, curd, eggs or chana.",
+      "Add protein to every meal — dal, chana or soy, or paneer, curd and eggs if you eat them.",
       "Swap sugary drinks for water, buttermilk or lemon water.",
     ],
   },

@@ -149,12 +149,17 @@ function DietBar({ r, sex, primary }: { r: NutrientRow; sex: Sex | "max"; primar
           One serve <strong className="font-medium text-forest tabular-nums">+{servePct}%</strong>
         </span>
         <span>
-          {gap ? (
+          {/* Same cut-offs as "Your gaps": 100%+ filled · 90–99% almost · below that, partly. */}
+          {!gap ? (
+            <strong className="font-medium text-forest">Daily need covered</strong>
+          ) : total >= 90 ? (
+            <>
+              Almost covered · <strong className="font-medium text-forest tabular-nums">{gap}%</strong> to go
+            </>
+          ) : (
             <>
               Still to get <strong className="font-medium text-forest tabular-nums">{gap}%</strong>
             </>
-          ) : (
-            <strong className="font-medium text-forest">Daily need covered</strong>
           )}
         </span>
         <span className="text-muted/80">

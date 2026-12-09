@@ -1,7 +1,7 @@
 /**
  * "Where FUYL fits" copy for the summary report: for each focus area, a short
  * headline in the person's terms and the support phrase that ends the line
- * "FUYL contains A, B and C for … ." DRAFT — claim-safe wording for review.
+ * "COMPLETE+ contains A, B and C for … ." DRAFT — claim-safe wording for review.
  */
 export const AREA_FIT: Record<string, { title: string; support: string }> = {
   energy: { title: "Energy that runs out", support: "energy health support" },
@@ -14,7 +14,7 @@ export const AREA_FIT: Record<string, { title: string; support: string }> = {
   fitness: { title: "Training and recovery", support: "fitness and recovery support" },
   ageing: { title: "Ageing well", support: "healthy ageing support" },
   liver: { title: "Liver and everyday load", support: "liver health support" },
-  nutrients: { title: "Fruit, vegetable and nutrient intake", support: "antioxidant and nutrition health support" },
+  nutrients: { title: "Fruit, vegetable and nutrient intake", support: "everyday nutrition support" },
   heart: { title: "Looking after your heart", support: "heart health support" },
   bones: { title: "Bones and joints", support: "bone and joint health support" },
   men: { title: "Men's energy and vitality", support: "men's health support" },
@@ -23,4 +23,4 @@ export const AREA_FIT: Record<string, { title: string; support: string }> = {
   sugar: { title: "Steadier energy after meals", support: "carbohydrate metabolism support" },
 };
 
-export const FIT_DISCLAIMER = "FUYL is a dietary supplement, not a replacement for a varied diet.";
+export const FIT_DISCLAIMER = "COMPLETE+ is a dietary supplement, not a replacement for a varied diet.";

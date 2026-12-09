@@ -63,6 +63,11 @@ test("editing an answer from the summary opens the new branch and updates the su
   await page.getByRole("checkbox", { name: "Energy", exact: true }).click();
   await page.getByRole("checkbox", { name: "Sleep", exact: true }).click();
   await page.getByRole("button", { name: "Continue" }).click();
+  // The edit opened a new branch: the summary sends us straight on to its first question
+  // (rendered on the server, so re-read the session for the tracker).
+  await expect(page.getByRole("heading", { level: 1, name: /How well are you sleeping/ })).toBeVisible();
+  tracker.reset();
+  await browserFetch(page, "/api/session");
   const { asked } = await runAssessment(page, tracker, {});
   expect(asked).toContain("sleep");
   expect(asked).not.toContain("energy");

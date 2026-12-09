@@ -1,5 +1,6 @@
 import { evaluate } from "./conditions";
 import { buildContext } from "./scoring";
+import { likelyGaps } from "./findings";
 import { firstName, render } from "./text";
 import {
   BLOCK_ORDER,
@@ -26,9 +27,13 @@ export function orderedQuestions(kb: KnowledgeBase): Question[] {
  */
 export function prune(kb: KnowledgeBase, answers: Answers): Answers {
   const kept: Answers = {};
+  // Gaps come from the food check and the basics (unconditional questions, never pruned),
+  // so work them out once from the full answers: a question asked before the food check
+  // in order but shown because of a gap (e.g. sunlight) must keep its answer.
+  const gaps = likelyGaps(kb, answers);
   for (const q of orderedQuestions(kb)) {
     if (!answers[q.key]) continue;
-    const ctx = buildContext(kb, kept);
+    const ctx = buildContext(kb, kept, gaps);
     if (!evaluate(q.showIf, ctx)) continue;
     if (q.type === "grid") {
       // Keep only rows that are still shown; if a newly shown row is unanswered, ask the grid again.

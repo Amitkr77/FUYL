@@ -57,7 +57,17 @@ const WAVE = "M0 4 Q12.5 0 25 4 T50 4 T75 4 T100 4 T125 4 T150 4 T175 4 T200 4 V
  * body: hover or tap a bar to light it up on the figure, or point at the
  * figure to find its pillars. The reveal plays on the first view only.
  */
-export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness; /** Play the reveal (first view); otherwise show the final state at once. */ reveal?: boolean }) {
+export function WellnessScore({
+  wellness,
+  reveal = true,
+  showScore = true,
+}: {
+  wellness: Wellness;
+  /** Play the reveal (first view); otherwise show the final state at once. */
+  reveal?: boolean;
+  /** Show the overall 0–100 score (only when enough areas were assessed); otherwise just the pillars. */
+  showScore?: boolean;
+}) {
   const reduce = useReducedMotion();
   const id = useId().replace(/:/g, "");
   const [active, setActive] = useState<Region | null>(null);
@@ -70,7 +80,8 @@ export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness;
 
   return (
     <section aria-labelledby="wellness-heading" className="@container glass-strong rounded-[var(--radius-glass)] p-6 sm:p-8">
-      <div className="grid items-center gap-8 @xl:grid-cols-[auto_minmax(0,1fr)]">
+      <div className={clsx("grid items-center gap-8", showScore && "@xl:grid-cols-[auto_minmax(0,1fr)]")}>
+        {showScore && (
         <div className="flex flex-col items-center text-center">
           <p id="wellness-heading" className="text-xs font-medium uppercase tracking-[0.2em] text-teal-deep">
             Overall wellness score
@@ -184,12 +195,21 @@ export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness;
               : "Point at a bar or the body to explore"}
           </p>
         </div>
+        )}
 
         <div>
-          <h3 className="font-display text-xl text-forest">How you&rsquo;re doing in each part of your wellbeing</h3>
+          {showScore ? (
+            <h3 className="font-display text-xl text-forest">How you&rsquo;re doing in each part of your wellbeing</h3>
+          ) : (
+            <h3 id="wellness-heading" className="font-display text-xl text-forest">
+              How you&rsquo;re doing in each part of your wellbeing
+            </h3>
+          )}
           <p className="mt-1 text-sm text-muted">
             Higher is better. Based only on what you told us — not a medical test.
-            {notAssessed.length > 0 && " Areas we didn't ask about are marked “Not assessed” and left out of your score."}
+            {showScore
+              ? notAssessed.length > 0 && " Areas we didn't ask about are marked “Not assessed” and left out of your score."
+              : ` We asked about ${wellness.pillars.length} of ${of} areas — too few for an overall score, so each one is shown on its own.`}
           </p>
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Colour key">
             {PILLAR_RANGES.map((r) => (

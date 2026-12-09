@@ -1,12 +1,14 @@
 import path from "node:path";
-import { Circle, Document, Font, Line, Page, Polygon, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
-import type { AssessmentResult, NutrientRow, ProfileArea } from "@/engine";
+import { Document, Font, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import type { AssessmentResult, CoverStatus, GapReport, NutrientGap, NutrientRow } from "@/engine";
+import { showsOverallScore } from "@/engine/findings";
 
 /**
  * The downloadable report — a real, paginated A4 PDF generated on the server
- * (no browser print). Mirrors the report page's chapters: summary, focus
- * areas, nutrition, safety & next steps. Informational first; the product is
- * mentioned once, at the end.
+ * (no browser print). Same story and order as the web report: takeaway →
+ * wellbeing → your gaps & how COMPLETE+ fills them → focus areas (+ common
+ * ingredients) → every nutrient → safety & next steps. One daily-need guideline (the person's
+ * primary one) throughout, and the product is described once, after safety.
  */
 
 const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
@@ -57,6 +59,11 @@ const s = StyleSheet.create({
 
 const fmt = (n: number) => (Number.isInteger(n) ? n.toLocaleString("en-IN") : n.toLocaleString("en-IN", { maximumFractionDigits: 1 }));
 const LEVEL = { high: "High match", moderate: "Moderate match", mild: "Mild match" } as const;
+const STATUS: Record<CoverStatus, { label: string; color: string }> = {
+  covered: { label: "Filled by one serve", color: C.teal },
+  almost: { label: "Almost filled", color: C.serve },
+  partly: { label: "Partly filled", color: C.ember },
+};
 
 function Footer({ name }: { name?: string }) {
   return (
@@ -76,107 +83,104 @@ function Chapter({ n, title }: { n: number; title: string }) {
   );
 }
 
-const SHORT: Record<string, string> = {
-  "Skin, Hair & Nails": "Skin & hair",
-  "Fitness & Recovery": "Fitness",
-  "Healthy Ageing": "Ageing",
-  "Liver Support": "Liver",
-  "Everyday Nutrient Gaps": "Nutrient gaps",
-  "Gut Health": "Gut",
-};
-
-function Radar({ profile, size = 230 }: { profile: ProfileArea[]; size?: number }) {
-  const c = size / 2;
-  const r = size / 2 - 50;
-  const n = profile.length;
-  const pt = (i: number, v: number) => {
-    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-    return { x: c + Math.cos(a) * (v / 100) * r, y: c + Math.sin(a) * (v / 100) * r, a };
-  };
-  const ring = (v: number) => profile.map((_, i) => `${pt(i, v).x},${pt(i, v).y}`).join(" ");
+/** One serve vs the daily need (primary guideline only), with a marker at 100%. */
+function NutrientRowPdf({ r, global }: { r: NutrientRow; global: boolean }) {
+  const need = global ? r.global : r.india;
+  const pct = global ? r.globalPct : r.indiaPct;
+  const scale = Math.max(100, Math.min(pct, 200)) * 1.05;
+  const w = (v: number) => `${(Math.min(v, scale) / scale) * 100}%`;
   return (
-    <Svg width={size} height={size}>
-      {[25, 50, 75, 100].map((v) => (
-        <Polygon key={v} points={ring(v)} stroke={C.line} strokeWidth={0.7} fill={v === 100 ? "#ffffff" : "none"} />
-      ))}
-      {profile.map((_, i) => (
-        <Line key={i} x1={c} y1={c} x2={pt(i, 100).x} y2={pt(i, 100).y} stroke={C.line} strokeWidth={0.6} />
-      ))}
-      <Polygon points={profile.map((p, i) => `${pt(i, p.match).x},${pt(i, p.match).y}`).join(" ")} fill={C.teal} fillOpacity={0.18} stroke={C.teal} strokeWidth={1.4} />
-      {profile.map((p, i) => (
-        <Circle key={p.key} cx={pt(i, p.match).x} cy={pt(i, p.match).y} r={p.shown ? 2.6 : 1.8} fill={p.shown ? C.teal : "#ffffff"} stroke={C.teal} strokeWidth={0.8} />
-      ))}
-      {profile.map((p, i) => {
-        const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-        const x = c + Math.cos(a) * (r + 10);
-        const y = c + Math.sin(a) * (r + 10);
-        const anchor = Math.abs(Math.cos(a)) < 0.2 ? "middle" : Math.cos(a) > 0 ? "start" : "end";
-        return (
-          <Text key={p.key} x={x} y={y + 2} textAnchor={anchor} style={{ fontSize: 6.5, fill: p.shown ? C.forest : C.muted, fontWeight: p.shown ? 600 : 400 }}>
-            {SHORT[p.name] ?? p.name}
-          </Text>
-        );
-      })}
-    </Svg>
-  );
-}
-
-function NutrientRowPdf({ r }: { r: NutrientRow }) {
-  const scale = Math.max(r.amount, r.india, r.global) * 1.08;
-  const w = (v: number) => `${(v / scale) * 100}%`;
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", paddingVertical: 3, borderBottomWidth: 0.5, borderBottomColor: C.line }} wrap={false}>
-      <View style={{ width: 120 }}>
-        <Text style={{ fontSize: 8.5, fontWeight: 500 }}>{r.name.replace(/\s*\(.*\)$/, "")}</Text>
+    <View style={{ flexDirection: "row", alignItems: "center", paddingVertical: 1.5, borderBottomWidth: 0.5, borderBottomColor: C.line }} wrap={false}>
+      <View style={{ width: 150, flexDirection: "row", alignItems: "baseline" }}>
+        <Text style={{ fontSize: 8.5, fontWeight: 500, width: 62 }}>{r.name.replace(/\s*\(.*\)$/, "")}</Text>
         <Text style={{ fontSize: 7, color: C.muted }}>
-          {fmt(r.amount)} {r.unit} per serve
+          {fmt(r.amount)} of {fmt(need)} {r.unit}
         </Text>
       </View>
       <View style={{ flex: 1, height: 10, marginHorizontal: 8, justifyContent: "center" }}>
         <View style={{ height: 5, backgroundColor: C.track, borderRadius: 3 }} />
-        <View style={{ position: "absolute", left: 0, height: 5, width: w(r.amount), backgroundColor: C.amount, borderRadius: 3 }} />
-        <View style={{ position: "absolute", left: w(r.india), width: 2, height: 10, backgroundColor: C.teal }} />
-        <View style={{ position: "absolute", left: w(r.global), width: 2, height: 10, backgroundColor: C.global }} />
+        <View style={{ position: "absolute", left: 0, height: 5, width: w(pct), backgroundColor: C.amount, borderRadius: 3 }} />
+        <View style={{ position: "absolute", left: w(100), width: 2, height: 10, backgroundColor: C.teal }} />
       </View>
-      <Text style={{ width: 92, fontSize: 7.5, color: C.muted }}>
-        India {fmt(r.india)} {r.unit} · <Text style={{ color: C.forest, fontWeight: 600 }}>{r.indiaPct}%</Text>
-      </Text>
-      <Text style={{ width: 92, fontSize: 7.5, color: C.muted }}>
-        Global {fmt(r.global)} {r.unit} · <Text style={{ color: C.forest, fontWeight: 600 }}>{r.globalPct}%</Text>
-      </Text>
+      <Text style={{ width: 70, fontSize: 8, fontWeight: 600, textAlign: "right" }}>{pct}% of need</Text>
     </View>
   );
 }
 
-/** Diet gap: meals (estimated) + one serve, stacked, in % of the daily need (marker at 100%). */
-function DietRowPdf({ r, global }: { r: NutrientRow; global: boolean }) {
-  const need = global ? r.global : r.india;
-  const dietPct = need > 0 ? Math.round(((r.diet ?? 0) / need) * 100) : 0;
-  const servePct = global ? r.globalPct : r.indiaPct;
-  const gap = Math.max(0, 100 - dietPct - servePct);
-  const scale = Math.min(200, Math.max(100, dietPct + servePct)) * 1.05;
-  const dietW = Math.min(dietPct, scale);
-  const serveW = Math.max(0, Math.min(servePct, scale - dietW));
+const statusOf = (g: NutrientGap): CoverStatus => g.status ?? (g.totalPct >= 100 ? "covered" : g.totalPct >= 90 ? "almost" : "partly");
+
+/** Meals (estimated) + one serve, stacked, in % of the daily need (marker at 100%). */
+function GapBar({ g }: { g: NutrientGap }) {
+  const scale = Math.max(100, Math.min(g.totalPct, 200)) * 1.05;
+  const dietW = Math.min(g.dietPct, scale);
+  const serveW = Math.max(0, Math.min(g.servePct, scale - dietW));
   const w = (v: number) => `${(v / scale) * 100}%`;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", paddingVertical: 3, borderBottomWidth: 0.5, borderBottomColor: C.line }} wrap={false}>
-      <Text style={{ width: 120, fontSize: 8.5, fontWeight: 500 }}>{r.name.replace(/\s*\(.*\)$/, "")}</Text>
-      <View style={{ flex: 1, height: 10, marginHorizontal: 8, justifyContent: "center" }}>
-        <View style={{ height: 5, backgroundColor: C.track, borderRadius: 3 }} />
-        {dietW > 0 && <View style={{ position: "absolute", left: 0, height: 5, width: w(dietW), backgroundColor: C.diet, borderRadius: 3 }} />}
-        {serveW > 0 && <View style={{ position: "absolute", left: w(dietW), height: 5, width: w(serveW), backgroundColor: C.serve, borderRadius: 3, borderLeftWidth: dietW ? 1 : 0, borderLeftColor: "#ffffff" }} />}
-        <View style={{ position: "absolute", left: w(100), width: 2, height: 10, backgroundColor: C.teal }} />
-      </View>
-      <Text style={{ width: 184, fontSize: 7.5, color: C.muted }}>
-        Meals ~<Text style={{ color: C.forest, fontWeight: 600 }}>{dietPct}%</Text> · serve <Text style={{ color: C.forest, fontWeight: 600 }}>+{servePct}%</Text> ·{" "}
-        {gap ? (
-          <>
-            gap <Text style={{ color: C.forest, fontWeight: 600 }}>{gap}%</Text>
-          </>
-        ) : (
-          <Text style={{ color: C.forest, fontWeight: 600 }}>covered</Text>
-        )}
+    <View style={{ height: 10, marginVertical: 3, justifyContent: "center" }}>
+      <View style={{ height: 5, backgroundColor: C.track, borderRadius: 3 }} />
+      {dietW > 0 && <View style={{ position: "absolute", left: 0, height: 5, width: w(dietW), backgroundColor: C.diet, borderRadius: 3 }} />}
+      {serveW > 0 && <View style={{ position: "absolute", left: w(dietW), height: 5, width: w(serveW), backgroundColor: C.serve, borderRadius: 3 }} />}
+      <View style={{ position: "absolute", left: w(100), width: 2, height: 10, backgroundColor: C.forest }} />
+    </View>
+  );
+}
+
+/** "Your gaps & how COMPLETE+ fills them" — the ranked gaps, why, the fill, and what it doesn't cover. */
+function GapsPdf({ gaps }: { gaps: GapReport }) {
+  return (
+    <View style={{ marginBottom: 6 }}>
+      <Text style={{ ...s.p, fontSize: 8.5, marginBottom: 6 }}>
+        Estimated from your answers about a typical week, against your daily need ({gaps.primary === "global" ? "US NIH" : "ICMR-NIN 2020"}). A rough guide, not a blood test.
       </Text>
+      {gaps.items.length > 0 && (
+        <View style={{ ...s.row, marginBottom: 4, alignItems: "center" }}>
+          <View style={{ width: 14, height: 5, backgroundColor: C.diet, borderRadius: 2, marginRight: 4 }} />
+          <Text style={{ fontSize: 7.5, color: C.muted, marginRight: 14 }}>Your meals (estimated)</Text>
+          <View style={{ width: 14, height: 5, backgroundColor: C.serve, borderRadius: 2, marginRight: 4 }} />
+          <Text style={{ fontSize: 7.5, color: C.muted, marginRight: 14 }}>One serve of COMPLETE+</Text>
+          <View style={{ width: 2, height: 9, backgroundColor: C.forest, marginRight: 4 }} />
+          <Text style={{ fontSize: 7.5, color: C.muted }}>Your daily need</Text>
+        </View>
+      )}
+      {gaps.items.length === 0 && <Text style={{ fontSize: 9, color: C.muted }}>Your usual meals already give about your full daily need of every nutrient we could estimate.</Text>}
+      {gaps.items.map((g, i) => {
+        const st = STATUS[statusOf(g)];
+        return (
+          <View key={g.key} style={{ paddingVertical: 5, borderBottomWidth: 0.5, borderBottomColor: C.line }} wrap={false}>
+            <View style={{ ...s.row, justifyContent: "space-between" }}>
+              <Text style={{ fontSize: 9.5, fontWeight: 600 }}>
+                {i + 1}. {g.name}
+              </Text>
+              <Text style={{ fontSize: 8, fontWeight: 600, color: st.color }}>{st.label}</Text>
+            </View>
+            <GapBar g={g} />
+            <Text style={{ fontSize: 8.5 }}>
+              Your meals about {g.dietPct}% · one serve +{g.servePct}% = <Text style={{ fontWeight: 600 }}>about {g.totalPct}%</Text> of your daily need
+            </Text>
+            {g.reasons.length > 0 && <Text style={{ fontSize: 8, color: C.muted }}>Why: {g.reasons.join(". ")}.</Text>}
+            {g.tip && <Text style={{ fontSize: 8, color: C.muted }}>To close the rest: {g.tip}</Text>}
+          </View>
+        );
+      })}
+      {gaps.notCovered.length > 0 && (
+        <View style={{ ...s.card, marginTop: 8, marginBottom: 0 }} wrap={false}>
+          <Text style={{ fontSize: 8, fontWeight: 600, color: C.teal, marginBottom: 2 }}>NOT COVERED BY COMPLETE+</Text>
+          {gaps.notCovered.map((n) => (
+            <Text key={n.key} style={{ fontSize: 8.5 }}>
+              • {n.name}: {n.text} {n.tip}
+            </Text>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Tile({ n, label, color, last }: { n: string; label: string; color?: string; last?: boolean }) {
+  return (
+    <View style={{ ...s.tile, ...(last ? { marginRight: 0 } : {}) }}>
+      <Text style={{ ...s.tileNum, ...(color ? { color } : {}) }}>{n}</Text>
+      <Text style={s.tileLabel}>{label}</Text>
     </View>
   );
 }
@@ -199,116 +203,131 @@ export function ReportPdf({
   const name = result.name;
   const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" }).format(createdAt);
   const globalFirst = result.nutrients?.primary === "global";
-  const half = result.nutrients?.rows.filter((r) => (globalFirst ? r.globalPct : r.indiaPct) >= 50).length;
-  const dietRows = result.nutrients?.dietEstimated ? result.nutrients.rows.filter((r) => r.diet !== undefined) : [];
   const checks = result.safety.notes.filter((n) => n.level === "consult" || n.level === "caution");
   const basis = result.nutrients?.basis === "male" ? "adult men" : result.nutrients?.basis === "female" ? "adult women" : "adults (the higher of men's and women's values)";
+  const gaps = result.showProduct ? result.gaps : undefined;
+  const filled = gaps ? gaps.items.filter((g) => statusOf(g) === "covered").length : 0;
+  const showScore = showsOverallScore(result.wellness);
+  const guideline = globalFirst ? "US NIH" : "ICMR-NIN 2020";
+
+  // Chapters are numbered in the order they appear (some are skipped).
+  const order = [
+    ...(result.wellness || result.body ? ["wellbeing"] : []),
+    ...(gaps ? ["gaps"] : []),
+    ...(result.areas.length ? ["areas"] : []),
+    ...(result.showProduct && result.nutrients ? ["nutrition"] : []),
+    "next",
+  ];
+  const no = (id: string) => order.indexOf(id) + 1;
+
+  const tiles: { n: string; label: string; color?: string }[] = [
+    ...(gaps
+      ? [
+          { n: String(gaps.items.length), label: gaps.items.length === 1 ? "gap in your meals" : "gaps in your meals" },
+          { n: `${filled}/${gaps.items.length}`, label: "filled by one serve" },
+        ]
+      : []),
+    { n: String(result.areas.length), label: result.areas.length === 1 ? "focus area" : "focus areas" },
+    ...(!gaps && showScore && result.wellness ? [{ n: `${result.wellness.score}`, label: `wellness score /100 · ${result.wellness.label}` }] : []),
+    { n: checks.length ? String(checks.length) : "Clear", label: checks.length ? "to check with a doctor" : "safety check", color: checks.length ? C.ember : C.teal },
+  ];
 
   return (
     <Document title={`FUYL wellness report${name ? ` — ${name}` : ""}`} author="FUYL" subject="Personalised wellness assessment" creator="FUYL Assessment">
-      {/* ── Cover + Summary ── */}
+      {/* ── Takeaway + your gaps ── */}
       <Page size="A4" style={s.page}>
-        <Text style={s.eyebrow}>FUYL · Personalised wellness report</Text>
+        <Text style={s.eyebrow}>Your FUYL wellness report · {date}</Text>
         <Text style={s.h1}>{name ? `Made for ${name}` : "Your wellness report"}</Text>
-        <Text style={{ ...s.p, marginTop: 8 }}>Created {date}</Text>
+        {result.findings?.headline && <Text style={{ fontSize: 13, fontWeight: 600, marginTop: 10, lineHeight: 1.35 }}>{result.findings.headline}</Text>}
 
-        <View style={{ ...s.row, marginTop: 18, alignItems: "center" }}>
-          {result.profile && result.showProduct && (
-            <View style={{ marginRight: 14 }}>
-              <Radar profile={result.profile} />
-            </View>
-          )}
-          <View style={{ flex: 1 }}>
-            <Text style={s.eyebrow}>Summary of your findings</Text>
-            <Text style={{ fontSize: 13, fontWeight: 600, marginTop: 6 }}>{result.findings?.headline}</Text>
-            {result.showProduct && (
-              <View style={{ ...s.row, marginTop: 12 }}>
-                <View style={s.tile}>
-                  <Text style={s.tileNum}>{result.areas.length}</Text>
-                  <Text style={s.tileLabel}>focus areas</Text>
-                </View>
-                {half !== undefined && (
-                  <View style={s.tile}>
-                    <Text style={s.tileNum}>
-                      {half}/{result.nutrients!.rows.length}
-                    </Text>
-                    <Text style={s.tileLabel}>nutrients at 50%+ of {globalFirst ? "the global" : "India's"} need</Text>
+        {checks.length > 0 && (
+          <View style={{ ...s.card, backgroundColor: C.warnBg, marginTop: 12, marginBottom: 0 }}>
+            <Text style={{ fontSize: 9 }}>
+              <Text style={{ fontWeight: 600 }}>Before you start anything new:</Text> {checks.length === 1 ? "one thing" : `${checks.length} things`} to check with your doctor — see
+              &quot;Safety &amp; next steps&quot;.
+            </Text>
+          </View>
+        )}
+
+        <View style={{ ...s.row, marginTop: 14 }}>
+          {tiles.map((t, i) => (
+            <Tile key={t.label} {...t} last={i === tiles.length - 1} />
+          ))}
+        </View>
+
+        {(result.findings?.points ?? []).length > 0 && (
+          <View style={{ marginTop: 12 }}>
+            {result.findings!.points.map((p) => (
+              <View key={p.text} style={{ ...s.row, marginBottom: 4 }}>
+                <Text style={{ color: C.teal, marginRight: 6 }}>•</Text>
+                <Text style={{ flex: 1, fontSize: 9.5 }}>{p.text}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {(result.wellness || result.body) && (
+          <View style={{ marginTop: 16 }}>
+            <Chapter n={no("wellbeing")} title="Your wellbeing" />
+            {result.wellness && (
+              <View style={{ ...s.card, marginTop: 6, flexDirection: "row", alignItems: "center" }} wrap={false}>
+                {showScore && (
+                  <View style={{ width: 120, alignItems: "center", marginRight: 16 }}>
+                    <Text style={{ ...s.eyebrow, textAlign: "center" }}>Wellness score</Text>
+                    <Text style={{ fontSize: 34, fontWeight: 700, marginTop: 6, lineHeight: 1 }}>{result.wellness.score}</Text>
+                    <Text style={{ fontSize: 8, color: C.muted, marginTop: 2 }}>out of 100 · {result.wellness.label}</Text>
                   </View>
                 )}
-                <View style={{ ...s.tile, marginRight: 0 }}>
-                  <Text style={{ ...s.tileNum, color: checks.length ? C.ember : C.teal }}>{checks.length ? checks.length : "Clear"}</Text>
-                  <Text style={s.tileLabel}>{checks.length ? "to check with a doctor" : "safety check"}</Text>
+                <View style={{ flex: 1 }}>
+                  {result.wellness.pillars.map((p) => (
+                    <View key={p.key} style={{ flexDirection: "row", alignItems: "center", marginBottom: 3 }}>
+                      <Text style={{ width: 80, fontSize: 8.5 }}>{p.name}</Text>
+                      <View style={{ flex: 1, height: 5, backgroundColor: C.track, borderRadius: 3, marginHorizontal: 6 }}>
+                        <View style={{ height: 5, width: `${Math.max(2, p.score)}%`, backgroundColor: C.teal, borderRadius: 3 }} />
+                      </View>
+                      <Text style={{ width: 20, fontSize: 8.5, fontWeight: 600, textAlign: "right" }}>{p.score}</Text>
+                    </View>
+                  ))}
+                  {(result.wellness.notAssessed ?? []).map((p) => (
+                    <View key={p.key} style={{ flexDirection: "row", alignItems: "center", marginBottom: 3 }}>
+                      <Text style={{ width: 80, fontSize: 8.5, color: C.muted }}>{p.name}</Text>
+                      <Text style={{ flex: 1, fontSize: 8, color: C.muted, marginHorizontal: 6 }}>{p.mentioned ? "Not assessed — you mentioned this, but we didn’t ask more" : "Not assessed — we didn’t ask about this"}</Text>
+                    </View>
+                  ))}
+                  <Text style={{ fontSize: 7, color: C.muted, marginTop: 2 }}>
+                    {showScore
+                      ? `Higher is better. Based only on what you told us${result.wellness.notAssessed?.length ? ` (${result.wellness.pillars.length} of ${result.wellness.pillars.length + result.wellness.notAssessed.length} areas)` : ""}, not a medical test.`
+                      : `Higher is better. We asked about only ${result.wellness.pillars.length === 1 ? "one area" : `${result.wellness.pillars.length} areas`} — too few for a fair overall score. Not a medical test.`}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {result.body && (
+              <View style={{ ...s.card, marginTop: 4, flexDirection: "row", alignItems: "center" }} wrap={false}>
+                <View style={{ width: 120, alignItems: "center", marginRight: 16 }}>
+                  <Text style={{ ...s.eyebrow, textAlign: "center" }}>BMI</Text>
+                  <Text style={{ fontSize: 26, fontWeight: 700, marginTop: 4, lineHeight: 1 }}>{result.body.bmi.toFixed(1)}</Text>
+                  <Text style={{ fontSize: 8, color: C.muted, marginTop: 2 }}>{result.body.label}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 9 }}>
+                    {result.body.heightCm} cm · {result.body.weightKg} kg. For your height, a healthy weight is about {result.body.healthyRange[0]}–{result.body.healthyRange[1]} kg.
+                  </Text>
+                  <Text style={{ fontSize: 7, color: C.muted, marginTop: 3 }}>
+                    {result.body.standard === "asian" ? `Cut-offs for ${result.body.population ?? "Asian adults"} (WHO Asia-Pacific): healthy 18.5–22.9.` : "WHO cut-offs: healthy 18.5–24.9."}
+                    {result.body.olderAdult ? " Over 65, a slightly higher BMI is often fine." : ""} BMI is a screening number and can&apos;t tell muscle from fat.
+                  </Text>
                 </View>
               </View>
             )}
           </View>
-        </View>
-
-        {result.wellness && (
-          <View style={{ ...s.card, marginTop: 16, flexDirection: "row", alignItems: "center" }} wrap={false}>
-            <View style={{ width: 120, alignItems: "center", marginRight: 16 }}>
-              <Text style={{ ...s.eyebrow, textAlign: "center" }}>Wellness score</Text>
-              <Text style={{ fontSize: 34, fontWeight: 700, marginTop: 6, lineHeight: 1 }}>{result.wellness.score}</Text>
-              <Text style={{ fontSize: 8, color: C.muted, marginTop: 2 }}>out of 100 · {result.wellness.label}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              {result.wellness.pillars.map((p) => (
-                <View key={p.key} style={{ flexDirection: "row", alignItems: "center", marginBottom: 3 }}>
-                  <Text style={{ width: 80, fontSize: 8.5 }}>{p.name}</Text>
-                  <View style={{ flex: 1, height: 5, backgroundColor: C.track, borderRadius: 3, marginHorizontal: 6 }}>
-                    <View style={{ height: 5, width: `${Math.max(2, p.score)}%`, backgroundColor: C.teal, borderRadius: 3 }} />
-                  </View>
-                  <Text style={{ width: 20, fontSize: 8.5, fontWeight: 600, textAlign: "right" }}>{p.score}</Text>
-                </View>
-              ))}
-              {(result.wellness.notAssessed ?? []).map((p) => (
-                <View key={p.key} style={{ flexDirection: "row", alignItems: "center", marginBottom: 3 }}>
-                  <Text style={{ width: 80, fontSize: 8.5, color: C.muted }}>{p.name}</Text>
-                  <Text style={{ flex: 1, fontSize: 8, color: C.muted, marginHorizontal: 6 }}>{p.mentioned ? "Not assessed — you mentioned this, but we didn’t ask more" : "Not assessed — we didn’t ask about this"}</Text>
-                </View>
-              ))}
-              <Text style={{ fontSize: 7, color: C.muted, marginTop: 2 }}>
-                Higher is better. Based only on what you told us{result.wellness.notAssessed?.length ? ` (${result.wellness.pillars.length} of ${result.wellness.pillars.length + result.wellness.notAssessed.length} areas)` : ""}, not a medical test.
-              </Text>
-            </View>
-          </View>
         )}
 
-        {result.body && (
-          <View style={{ ...s.card, marginTop: 10, flexDirection: "row", alignItems: "center" }} wrap={false}>
-            <View style={{ width: 120, alignItems: "center", marginRight: 16 }}>
-              <Text style={{ ...s.eyebrow, textAlign: "center" }}>BMI</Text>
-              <Text style={{ fontSize: 26, fontWeight: 700, marginTop: 4, lineHeight: 1 }}>{result.body.bmi.toFixed(1)}</Text>
-              <Text style={{ fontSize: 8, color: C.muted, marginTop: 2 }}>{result.body.label}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 9 }}>
-                {result.body.heightCm} cm · {result.body.weightKg} kg. For your height, a healthy weight is about {result.body.healthyRange[0]}–{result.body.healthyRange[1]} kg.
-              </Text>
-              <Text style={{ fontSize: 7, color: C.muted, marginTop: 3 }}>
-                {result.body.standard === "asian" ? `Cut-offs for ${result.body.population ?? "Asian adults"} (WHO Asia-Pacific): healthy 18.5–22.9.` : "WHO cut-offs: healthy 18.5–24.9."}
-                {result.body.olderAdult ? " Over 65, a slightly higher BMI is often fine." : ""} BMI is a screening number and can&apos;t tell muscle from fat.
-              </Text>
-            </View>
-          </View>
-        )}
-
-        <View style={{ marginTop: 18 }}>
-          <Chapter n={1} title="Summary" />
-          {(result.findings?.points ?? []).map((p) => (
-            <View key={p.text} style={{ ...s.row, marginBottom: 5 }}>
-              <Text style={{ color: C.teal, marginRight: 6 }}>•</Text>
-              <Text style={{ flex: 1 }}>{p.text}</Text>
-            </View>
-          ))}
-        </View>
-
-        {result.showProduct && result.profile && (
-          <View style={{ ...s.card, marginTop: 12 }}>
-            <Text style={{ fontSize: 8.5, fontWeight: 600, marginBottom: 4 }}>What &quot;match&quot; means</Text>
-            <Text style={{ ...s.p, fontSize: 8.5 }}>
-              How strongly your answers point to each area, compared with the strongest possible answers. It is not a health score or a diagnosis.
-            </Text>
+        {gaps && (
+          <View style={{ marginTop: 16 }} break={Boolean(result.wellness && result.body)}>
+            <Chapter n={no("gaps")} title="Your gaps & how COMPLETE+ fills them" />
+            <GapsPdf gaps={gaps} />
           </View>
         )}
         <Footer name={name} />
@@ -317,19 +336,17 @@ export function ReportPdf({
       {/* ── Focus areas ── */}
       {result.areas.length > 0 && (
         <Page size="A4" style={s.page}>
-          <Chapter n={2} title="Your focus areas" />
+          <Chapter n={no("areas")} title="Your focus areas" />
+          <Text style={{ ...s.p, fontSize: 8.5, marginBottom: 8 }}>
+            High, Moderate or Mild match shows how strongly your answers point to each area. It is not a health score or a diagnosis.
+          </Text>
           {result.areas.map((a, i) => (
             <View key={a.key} style={s.card} wrap={false}>
               <View style={{ ...s.row, justifyContent: "space-between", alignItems: "center" }}>
                 <Text style={s.h3}>
                   {String(i + 1).padStart(2, "0")} · {a.name}
                 </Text>
-                <Text style={s.chip}>
-                  {LEVEL[a.level]} · {a.match}%
-                </Text>
-              </View>
-              <View style={{ height: 4, backgroundColor: C.track, borderRadius: 2, marginTop: 6 }}>
-                <View style={{ height: 4, width: `${a.match}%`, backgroundColor: C.teal, borderRadius: 2 }} />
+                <Text style={s.chip}>{LEVEL[a.level]}</Text>
               </View>
               <Text style={{ ...s.p, marginTop: 6 }}>{a.copy}</Text>
               {(a.isPriority || a.reasons.length > 0) && (
@@ -343,8 +360,6 @@ export function ReportPdf({
                   ))}
                 </View>
               )}
-              <Text style={{ fontSize: 8, fontWeight: 600, color: C.teal, marginTop: 6, marginBottom: 2 }}>NUTRIENTS THAT SUPPORT THIS</Text>
-              <Text style={{ fontSize: 9 }}>{a.ingredients.map((x) => x.name + (x.dose ? ` (${x.dose})` : "")).join(" · ")}</Text>
               {a.tips.length > 0 && (
                 <>
                   <Text style={{ fontSize: 8, fontWeight: 600, color: C.teal, marginTop: 6, marginBottom: 2 }}>SIMPLE HABITS THAT HELP</Text>
@@ -355,12 +370,30 @@ export function ReportPdf({
                   ))}
                 </>
               )}
+              {result.showProduct && a.ingredients.length > 0 && (
+                <>
+                  <Text style={{ fontSize: 8, fontWeight: 600, color: C.teal, marginTop: 6, marginBottom: 2 }}>IN ONE SERVE OF COMPLETE+</Text>
+                  <Text style={{ fontSize: 9 }}>{a.ingredients.map((x) => x.name + (x.dose ? ` (${x.dose})` : "")).join(" · ")}</Text>
+                </>
+              )}
             </View>
           ))}
+          {result.showProduct && result.commonIngredients && result.commonIngredients.length > 0 && (
+            <View style={{ ...s.card, marginTop: 4 }} wrap={false}>
+              <Text style={{ fontSize: 8, fontWeight: 600, color: C.teal, marginBottom: 2 }}>COMMON TO YOUR FOCUS AREAS</Text>
+              <Text style={{ fontSize: 8, color: C.muted, marginBottom: 4 }}>These ingredients in COMPLETE+ support more than one of your areas at once.</Text>
+              {result.commonIngredients.map((c) => (
+                <Text key={c.key} style={{ fontSize: 9 }}>
+                  • <Text style={{ fontWeight: 600 }}>{c.name.replace(/\s*\(.*\)$/, "")}</Text>
+                  {c.dose ? ` (${c.dose})` : ""} — {c.areas.join(", ")}
+                </Text>
+              ))}
+            </View>
+          )}
           {result.alsoNoted && result.alsoNoted.length > 0 && (
-            <View style={{ ...s.card, marginTop: 10 }} wrap={false}>
-              <Text style={{ fontSize: 8, fontWeight: 600, color: C.teal, marginBottom: 2 }}>YOUR ANSWERS ALSO POINT TO</Text>
-              <Text style={{ fontSize: 8, color: C.muted, marginBottom: 4 }}>From your answers, outside your focus areas — not assessed further.</Text>
+            <View style={{ ...s.card, marginTop: 4 }} wrap={false}>
+              <Text style={{ fontSize: 8, fontWeight: 600, color: C.teal, marginBottom: 2 }}>ALSO NOTICED IN YOUR ANSWERS</Text>
+              <Text style={{ fontSize: 8, color: C.muted, marginBottom: 4 }}>Outside your focus areas, so we didn&apos;t ask more — worth keeping an eye on.</Text>
               {result.alsoNoted.map((n) => (
                 <Text key={n.key} style={{ fontSize: 9 }}>
                   • {n.name}: {n.reasons.join("; ")}
@@ -372,48 +405,25 @@ export function ReportPdf({
         </Page>
       )}
 
-      {/* ── Nutrition ── */}
+      {/* ── Every vitamin and mineral ── */}
       {result.showProduct && result.nutrients && (
         <Page size="A4" style={s.page}>
-          <Chapter n={3} title="Your nutrition: one serve vs your daily needs" />
+          <Chapter n={no("nutrition")} title="All vitamins & minerals in one serve" />
           <Text style={{ ...s.p, marginBottom: 8 }}>
-            How much of each daily requirement one 10 g serve provides, in India (ICMR-NIN 2020) and globally (US NIH). Needs shown for {basis}.
+            How much of your daily need one 10 g serve of COMPLETE+ provides on its own ({guideline}, for {basis}). Your gaps above add what your meals already give.
           </Text>
-          {dietRows.length > 0 && (
-            <View style={{ marginBottom: 14 }}>
-              <Text style={{ ...s.h3, marginBottom: 2 }}>Your meals + one serve</Text>
-              <Text style={{ ...s.p, fontSize: 8.5, marginBottom: 6 }}>
-                Roughly how much of your daily need ({globalFirst ? "US NIH" : "ICMR-NIN"}) your meals already give, estimated from your answers about a typical week, what one serve
-                adds, and any gap left.
-              </Text>
-              <View style={{ ...s.row, marginBottom: 6, alignItems: "center" }}>
-                <View style={{ width: 14, height: 5, backgroundColor: C.diet, borderRadius: 2, marginRight: 4 }} />
-                <Text style={{ fontSize: 7.5, color: C.muted, marginRight: 14 }}>Your meals (estimated)</Text>
-                <View style={{ width: 14, height: 5, backgroundColor: C.serve, borderRadius: 2, marginRight: 4 }} />
-                <Text style={{ fontSize: 7.5, color: C.muted, marginRight: 14 }}>One serve</Text>
-                <View style={{ width: 2, height: 9, backgroundColor: C.teal, marginRight: 4 }} />
-                <Text style={{ fontSize: 7.5, color: C.muted }}>Your daily need (100%)</Text>
-              </View>
-              {dietRows.map((r) => (
-                <DietRowPdf key={r.key} r={r} global={globalFirst} />
-              ))}
-            </View>
-          )}
-          {dietRows.length > 0 && <Text style={{ ...s.h3, marginBottom: 6 }}>One serve vs India and global needs</Text>}
           <View style={{ ...s.row, marginBottom: 6, alignItems: "center" }}>
             <View style={{ width: 14, height: 5, backgroundColor: C.amount, borderRadius: 2, marginRight: 4 }} />
             <Text style={{ fontSize: 7.5, color: C.muted, marginRight: 14 }}>One serve</Text>
             <View style={{ width: 2, height: 9, backgroundColor: C.teal, marginRight: 4 }} />
-            <Text style={{ fontSize: 7.5, color: C.muted, marginRight: 14 }}>India daily need (ICMR-NIN 2020)</Text>
-            <View style={{ width: 2, height: 9, backgroundColor: C.global, marginRight: 4 }} />
-            <Text style={{ fontSize: 7.5, color: C.muted }}>Global daily need (US NIH)</Text>
+            <Text style={{ fontSize: 7.5, color: C.muted }}>Your daily need (100%)</Text>
           </View>
           {result.nutrients.rows.map((r) => (
-            <NutrientRowPdf key={r.key} r={r} />
+            <NutrientRowPdf key={r.key} r={r} global={globalFirst} />
           ))}
           <Text style={{ fontSize: 7.5, color: C.muted, marginTop: 8 }}>
             A supplement adds to what you get from food; it isn&apos;t meant to cover 100% on its own.
-            {dietRows.length > 0 && " Meal estimates are rough averages from typical Indian portions (IFCT 2017) and your answers, not a lab measurement."}
+            {result.nutrients.dietEstimated && " Meal estimates are rough averages from typical Indian portions (IFCT 2017) and your answers, not a lab measurement."}
           </Text>
           <Footer name={name} />
         </Page>
@@ -421,7 +431,7 @@ export function ReportPdf({
 
       {/* ── Safety & next steps ── */}
       <Page size="A4" style={s.page}>
-        <Chapter n={4} title="Safety & next steps" />
+        <Chapter n={no("next")} title="Safety & next steps" />
         {result.safety.notes.length > 0 ? (
           result.safety.notes.map((n) => (
             <View key={n.key} style={{ ...s.card, backgroundColor: C.warnBg }} wrap={false}>
@@ -432,16 +442,23 @@ export function ReportPdf({
           ))
         ) : (
           <View style={s.card}>
-            <Text>No safety concerns came up in your answers.</Text>
+            <Text>No safety concerns came up in your answers. If your health or medicines change, take the assessment again.</Text>
           </View>
         )}
 
-        {result.showProduct && (
+        {result.showProduct ? (
           <View style={{ ...s.card, marginTop: 8 }} wrap={false}>
-            <Text style={{ fontWeight: 600 }}>If you&apos;d like support</Text>
+            <Text style={{ fontWeight: 600 }}>About COMPLETE+</Text>
             <Text style={{ ...s.p, marginTop: 3 }}>
-              {productTitle} brings together the nutrients listed in this report in one daily serve. Learn more at {productUrl.replace(/^https?:\/\//, "").split("?")[0]}.
+              {productTitle} brings together {result.coverage.ingredientCount} of the ingredients in this report in one daily 10 g serve. Learn more at{" "}
+              {productUrl.replace(/^https?:\/\//, "").split("?")[0]}.
             </Text>
+            <Text style={{ fontSize: 7.5, color: C.muted, marginTop: 4 }}>COMPLETE+ is a dietary supplement, not a medicine. If you take medicines or have a health condition, check with your doctor first.</Text>
+          </View>
+        ) : (
+          <View style={{ ...s.card, marginTop: 8 }} wrap={false}>
+            <Text style={{ fontWeight: 600 }}>Please speak to your doctor first</Text>
+            <Text style={{ ...s.p, marginTop: 3 }}>Based on your answers we can&apos;t recommend COMPLETE+ right now. Your doctor can advise on the right nutrition for you.</Text>
           </View>
         )}
 
@@ -458,10 +475,10 @@ export function ReportPdf({
 
         <View style={{ marginTop: 14, borderTopWidth: 0.5, borderTopColor: C.line, paddingTop: 8 }}>
           <Text style={{ fontSize: 8, color: C.muted }}>
-            Questions? {support.email} · {support.phone}
+            Questions about your results? {support.email} · {support.phone}
           </Text>
           <Text style={{ fontSize: 7, color: C.muted, marginTop: 6 }}>
-            Sources: ICMR-NIN &quot;Nutrient Requirements for Indians&quot; (2020); US National Institutes of Health RDA/AI (adults 19–50).
+            Sources: {globalFirst ? "US National Institutes of Health RDA/AI (adults 19–50)" : "ICMR-NIN “Nutrient Requirements for Indians” (2020)"}; Indian Food Composition Tables (IFCT 2017).
           </Text>
           <Text style={{ fontSize: 7, color: C.muted, marginTop: 4 }}>{disclaimer}</Text>
         </View>

@@ -61,14 +61,34 @@ describe("India vs global nutrient comparison", () => {
 });
 
 describe("summary of findings", () => {
-  it("leads with the focus areas, then safety, nutrition and ingredients", () => {
+  it("without a food check: leads with the focus areas, then a few short points", () => {
     const r = buildResult(kb, { ...base, priorities: { values: ["energy", "sleep"] } });
     expect(r.findings!.headline).toMatch(/^Riya, your chosen focus areas are /);
     const kinds = r.findings!.points.map((p) => p.kind);
-    expect(kinds).toContain("focus");
     expect(kinds).toContain("safety");
-    expect(kinds).toContain("nutrition");
+    expect(kinds).not.toContain("focus"); // already in the headline
+    expect(r.findings!.points.length).toBeLessThanOrEqual(5);
     expect(r.findings!.points.find((p) => p.kind === "safety")!.text).toBe("No safety concerns came up in your answers.");
+  });
+
+  it("with a food check: the headline says what's missing and how much one serve fills", () => {
+    const r = buildResult(kb, {
+      ...base,
+      diet: { values: ["vegan"] },
+      priorities: { values: ["energy", "sleep"] },
+      diet_week: { grid: { grains: "d2", protein: "w3", veg: "d1", fruits: "w1" } },
+    });
+    const gaps = r.gaps!.items;
+    expect(gaps.length).toBeGreaterThan(0);
+    expect(r.findings!.headline.startsWith(`Riya, your meals are low in ${gaps.length} nutrients. One daily serve of COMPLETE+ `)).toBe(true);
+    const kinds = r.findings!.points.map((p) => p.kind);
+    expect(kinds.slice(0, 2)).toEqual(["diet", "focus"]);
+    expect(r.findings!.points.length).toBeLessThanOrEqual(5);
+  });
+
+  it("shows the overall wellness score only when 3+ areas were assessed", () => {
+    const thin = buildResult(kb, { ...base, priorities: { values: ["energy"] } });
+    if (thin.wellness && thin.wellness.pillars.length < 3) expect(thin.findings!.points.find((p) => p.kind === "wellness")!.text).toMatch(/too few for an overall score/);
   });
 
   it("names doctor checks when a consult rule fires", () => {

@@ -20,7 +20,7 @@ export function EmailGate({
   loaderSteps,
   knownEmail,
 }: {
-  teaser: { count: number; names: string[] };
+  teaser: { count: number; names: string[]; gaps?: number };
   loaderSteps: { title: string; body: string }[];
   /** Assisted assessment: the email was given up front (masked here) — no form, just "See my report". */
   knownEmail?: string;
@@ -94,6 +94,10 @@ export function EmailGate({
     }
   }
 
+  const promise = teaser.gaps
+    ? `It shows the ${teaser.gaps === 1 ? "nutrient" : `${teaser.gaps} nutrients`} your meals are low in, how one serve of COMPLETE+ fills ${teaser.gaps === 1 ? "it" : "them"}, and your safety check.`
+    : "It shows which COMPLETE+ ingredients support each area and why, and your safety check.";
+
   return (
     <>
       <div className="glass-strong rounded-[var(--radius-glass)] px-6 py-10 text-center sm:px-12">
@@ -101,7 +105,7 @@ export function EmailGate({
           <Sparkles className="h-5 w-5 text-forest" aria-hidden />
         </div>
         <h2 className="mt-5 font-display text-3xl leading-tight text-forest sm:text-4xl">
-          We found {teaser.count} focus area{teaser.count === 1 ? "" : "s"} for you
+          Your {teaser.count === 1 ? "focus area" : `${teaser.count} focus areas`}
         </h2>
         <ul className="mt-5 flex flex-wrap justify-center gap-2" aria-label="Your focus areas">
           {teaser.names.map((n, i) => (
@@ -119,8 +123,8 @@ export function EmailGate({
         </ul>
         <p className="mx-auto mt-5 max-w-sm text-[15px] text-muted">
           {knownEmail
-            ? `Your full report shows which COMPLETE+ ingredients support each area and why. We’ll also send a copy to ${knownEmail}.`
-            : "Enter your email to open your full report — which COMPLETE+ ingredients support each area, your safety check, and how one serve compares with your daily needs. We’ll email you a copy too."}
+            ? `${promise} We’ll also send a copy to ${knownEmail}.`
+            : `Enter your email to open your full report. ${promise} We’ll email you a copy too.`}
         </p>
 
         {knownEmail ? (

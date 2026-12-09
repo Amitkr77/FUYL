@@ -6,6 +6,8 @@ export interface EditorMeta {
   areas: { key: string; name: string }[];
   ingredients: { key: string; name: string }[];
   flags: string[];
+  /** Nutrients the food check can estimate (for "food check shows a gap in" rules). */
+  nutrients?: { key: string; name: string }[];
 }
 
 export function buildEditorMeta(kb: KnowledgeBase): EditorMeta {
@@ -19,5 +21,9 @@ export function buildEditorMeta(kb: KnowledgeBase): EditorMeta {
     areas: kb.areas.map((a) => ({ key: a.key, name: a.name })),
     ingredients: kb.ingredients.map((i) => ({ key: i.key, name: i.name })),
     flags: [...flags].sort(),
+    nutrients: (() => {
+      const estimable = new Set((kb.foods ?? []).flatMap((f) => Object.keys(f.nutrients)));
+      return kb.ingredients.filter((i) => i.nutrient && estimable.has(i.key)).map((i) => ({ key: i.key, name: i.name }));
+    })(),
   };
 }
