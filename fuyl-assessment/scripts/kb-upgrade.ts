@@ -74,7 +74,11 @@ async function main() {
     const fresh = seed.areas.find((a) => a.key === key);
     const cur = kb.areas.find((a) => a.key === key);
     if (!fresh || !cur) continue;
-    const next = { ...cur, copy: fresh.copy, tips: fresh.tips, conditionalTips: fresh.conditionalTips };
+    // Leave conditionalTips out when the seed has none: an `undefined` value is saved as
+    // null, which the schema rejects (and that blocked a publish).
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { conditionalTips: _old, ...rest } = cur;
+    const next = { ...rest, copy: fresh.copy, tips: fresh.tips, ...(fresh.conditionalTips?.length ? { conditionalTips: fresh.conditionalTips } : {}) };
     if (canon(next) !== canon(cur)) step("area", next, key, key, `~ focus area "${key}": copy/tips (only what was answered)`);
   }
   for (const q of seed.questions) {
