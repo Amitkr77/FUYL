@@ -65,6 +65,8 @@ export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness;
   const score = Math.min(100, Math.max(0, wellness.score));
   // The figure spans y = 5…204; the liquid surface sits at the score.
   const top = 5 + 199 * (1 - score / 100);
+  const notAssessed = wellness.notAssessed ?? [];
+  const of = wellness.pillars.length + notAssessed.length;
 
   return (
     <section aria-labelledby="wellness-heading" className="@container glass-strong rounded-[var(--radius-glass)] p-6 sm:p-8">
@@ -166,6 +168,11 @@ export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness;
               <p className="mt-3 inline-block rounded-full bg-white/70 px-3 py-1 text-sm font-medium text-forest shadow-[inset_0_0_0_1px_rgba(18,41,31,0.08)]">
                 {wellness.label}
               </p>
+              {notAssessed.length > 0 && (
+                <p className="mt-2 text-xs text-muted">
+                  Based on {wellness.pillars.length} of {of} areas
+                </p>
+              )}
             </div>
           </div>
           <p className="mt-3 h-4 text-xs text-muted" aria-live="polite">
@@ -180,7 +187,10 @@ export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness;
 
         <div>
           <h3 className="font-display text-xl text-forest">How you&rsquo;re doing in each part of your wellbeing</h3>
-          <p className="mt-1 text-sm text-muted">Higher is better. Based on how you said you feel and your daily habits — not a medical test.</p>
+          <p className="mt-1 text-sm text-muted">
+            Higher is better. Based only on what you told us — not a medical test.
+            {notAssessed.length > 0 && " Areas we didn't ask about are marked “Not assessed” and left out of your score."}
+          </p>
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Colour key">
             {PILLAR_RANGES.map((r) => (
               <li key={r.min} className="inline-flex items-center gap-1.5">
@@ -222,6 +232,17 @@ export function WellnessScore({ wellness, reveal = true }: { wellness: Wellness;
                 </li>
               );
             })}
+            {notAssessed.map((p) => (
+              <li
+                key={p.key}
+                className="grid w-full grid-cols-[6.5rem_minmax(0,1fr)_2.25rem] items-center gap-3 px-2 py-1.5 text-sm @sm:grid-cols-[7.5rem_minmax(0,1fr)_2.5rem]"
+              >
+                <span className="text-muted">{p.name}</span>
+                <span className="col-span-2 text-xs italic text-muted">
+                  {p.mentioned ? "Not assessed — you mentioned this, but we didn’t ask more" : "Not assessed — we didn’t ask about this"}
+                </span>
+              </li>
+            ))}
           </ul>
         </div>
       </div>

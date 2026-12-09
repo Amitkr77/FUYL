@@ -25,7 +25,7 @@ describe("frontierView", () => {
   });
 
   it("never leaks scoring internals to the browser", () => {
-    const { answers, path } = answerAll({ name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 }, pregnancy: { values: ["no"] }, height: { number: 160 }, weight: { number: 58 } });
+    const { answers, path } = answerAll({ name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 }, country: { values: ["in"] }, pregnancy: { values: ["no"] }, height: { number: 160 }, weight: { number: 58 } });
     const v = frontierView(kb, answers, path);
     expect(v.kind).toBe("question");
     const json = JSON.stringify(v);
@@ -46,8 +46,8 @@ describe("applyAnswer", () => {
   });
 
   it("moves through the flow and records the path", () => {
-    const { path } = answerAll({ name: { text: "Riya" }, sex: { values: ["male"] }, age: { number: 30 } });
-    expect(path).toEqual(["name", "sex", "age"]);
+    const { path } = answerAll({ name: { text: "Riya" }, sex: { values: ["male"] }, age: { number: 30 }, country: { values: ["in"] } });
+    expect(path).toEqual(["name", "sex", "age", "country"]);
   });
 
   it("goes to the stop screen for under-19s, with Back to fix a typo", () => {
@@ -60,15 +60,17 @@ describe("applyAnswer", () => {
       name: { text: "Riya" },
       sex: { values: ["male"] },
       age: { number: 30 },
+      country: { values: ["in"] },
       height: { number: 175 },
       weight: { number: 70 },
       priorities: { values: ["energy"] },
       diet: { values: ["nonveg"] },
     });
-    // Sex and age share a card: re-saving it moves on one step, to the next card (height & weight), pre-filled.
+    // Sex, age and country share a card: re-saving it moves on one step, to the next card (height & weight), pre-filled.
     const r = applyAnswers(kb, answers, path, [
       { key: "sex", input: { values: ["male"] } },
       { key: "age", input: { number: 30 } },
+      { key: "country", input: { values: ["in"] } },
     ]);
     expect(r.ok && r.state.view).toMatchObject({ kind: "question", question: { key: "height" }, answer: { number: 175 } });
   });
@@ -78,6 +80,7 @@ describe("applyAnswer", () => {
       name: { text: "Riya" },
       sex: { values: ["male"] },
       age: { number: 30 },
+      country: { values: ["in"] },
       height: { number: 175 },
       weight: { number: 70 },
       priorities: { values: ["energy"] },
@@ -91,20 +94,44 @@ describe("applyAnswer", () => {
       work: { values: ["desk"] },
       meals: { values: ["regular"] },
       water: { values: ["2+"] },
-      diet_week: { grid: { grains: "d2", dairy: "d1", pulses: "d1", veg: "d1", fruits: "d1", nuts: "w1", treats: "w1" } },
+      diet_week: { grid: { grains: "d2", protein: "d1", veg: "d1", fruits: "d1" } },
     });
-    // Switch to non-veg: the grid gains the eggs / meat row, so its old (incomplete) answer is dropped and it's asked again.
-    const r = applyAnswer(kb, answers, path, "diet", { values: ["nonveg"] });
+    // Switch focus from energy to sleep: sun and water only matter for energy here, so those answers are dropped.
+    const r = applyAnswer(kb, answers, path, "priorities", { values: ["sleep"] });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.answers.diet_week).toBeUndefined();
-    expect(r.path).not.toContain("diet_week");
+    expect(r.answers.sun).toBeUndefined();
+    expect(r.answers.water).toBeUndefined();
+    expect(r.path).not.toContain("sun");
+    // Answers still relevant to sleep are kept.
+    expect(r.answers.caffeine).toEqual({ values: ["0-1"] });
+  });
+
+  it("switching diet keeps the food answers — the 4 rows are the same, only the protein examples change", () => {
+    const { answers, path } = answerAll({
+      name: { text: "Riya" },
+      sex: { values: ["male"] },
+      age: { number: 30 },
+      country: { values: ["in"] },
+      height: { number: 175 },
+      weight: { number: 70 },
+      priorities: { values: ["nutrients"] },
+      diet: { values: ["veg"] },
+      checkin: { values: ["none"] },
+      activity: { values: ["light"] },
+      sun: { values: ["some"] },
+      work: { values: ["desk"] },
+      meals: { values: ["regular"] },
+      diet_week: { grid: { grains: "d2", protein: "d1", veg: "d1", fruits: "d1" } },
+    });
+    const r = applyAnswer(kb, answers, path, "diet", { values: ["nonveg"] });
+    expect(r.ok && r.answers.diet_week).toEqual({ grid: { grains: "d2", protein: "d1", veg: "d1", fruits: "d1" } });
   });
 });
 
 describe("questionView", () => {
   it("shows an answered question pre-filled with the right back target", () => {
-    const { answers, path } = answerAll({ name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 } });
+    const { answers, path } = answerAll({ name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 }, country: { values: ["in"] } });
     const v = questionView(kb, answers, path, "sex");
     expect(v).toMatchObject({ kind: "question", question: { key: "sex" }, answer: { values: ["female"] }, backKey: "name" });
   });
@@ -124,9 +151,9 @@ describe("hardening", () => {
 });
 
 describe("shared cards (several questions on one screen)", () => {
-  const basics = { name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 } };
+  const basics = { name: { text: "Riya" }, sex: { values: ["female"] }, age: { number: 30 }, country: { values: ["in"] } };
 
-  const male = { name: { text: "Kabir" }, sex: { values: ["male"] }, age: { number: 30 } };
+  const male = { name: { text: "Kabir" }, sex: { values: ["male"] }, age: { number: 30 }, country: { values: ["in"] } };
 
   it("height and weight come on one card", () => {
     const { answers, path } = answerAll(male);
@@ -145,7 +172,7 @@ describe("shared cards (several questions on one screen)", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.answers.weight).toEqual({ number: 68 });
-    expect(r.path).toEqual(["name", "sex", "age", "height", "weight"]);
+    expect(r.path).toEqual(["name", "sex", "age", "country", "height", "weight"]);
     expect(r.state.view.kind === "question" && r.state.view.question.key).toBe("priorities");
   });
 

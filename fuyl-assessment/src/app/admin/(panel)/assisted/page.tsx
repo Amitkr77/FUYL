@@ -84,7 +84,7 @@ export default async function AssistedPage() {
                         <Badge tone={STATUS_TONE[c.status as keyof typeof STATUS_TONE] ?? "neutral"}>{c.status}</Badge>
                       </td>
                       <td className="py-2.5 pr-3 text-xs text-muted">
-                        {s.mode ?? "—"} · {s.provider ?? "—"}
+                        {s.provider ?? "—"}
                       </td>
                       <td className="py-2.5 pr-3 tabular-nums">{c.chat?.userTurns ?? 0}</td>
                       <td className="py-2.5 tabular-nums">

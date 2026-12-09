@@ -36,19 +36,12 @@ const describe = (q: Question | RenderedQuestion) => ({
   ...(q.type === "number" ? { min: q.min, max: q.max, unit: q.unit } : {}),
 });
 
-// ─── Understand one free-text answer (both modes) ──────────────────────────
-
-const ANSWER_FIELDS = {
-  key: { type: "string" },
-  values: { type: "array", items: { type: "string" } },
-  number: { type: ["number", "null"] },
-  text: { type: ["string", "null"] },
-} as const;
+// ─── Understand one free-text answer ───────────────────────────────────────
 
 export const ASSIST_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["action", "values", "number", "text", "ack", "message", "others"],
+  required: ["action", "values", "number", "text", "ack", "message"],
   properties: {
     action: { type: "string", enum: ["answer", "clarify"] },
     values: { type: "array", items: { type: "string" } },
@@ -56,63 +49,53 @@ export const ASSIST_SCHEMA = {
     text: { type: ["string", "null"] },
     ack: { type: "string" },
     message: { type: "string" },
-    others: {
-      type: "array",
-      items: { type: "object", additionalProperties: false, required: ["key", "values", "number", "text"], properties: ANSWER_FIELDS },
-    },
   },
 } as const;
 
-const AnswerFields = {
+const AssistOut = z.object({
+  action: z.enum(["answer", "clarify"]),
   values: z.array(z.string()).max(20).default([]),
   number: z.number().nullable().default(null),
   text: z.string().nullable().default(null),
-};
-
-const AssistOut = z.object({
-  action: z.enum(["answer", "clarify"]),
-  ...AnswerFields,
   ack: z.string().default(""),
   message: z.string().default(""),
-  others: z
-    .array(z.object({ key: z.string().max(60), ...AnswerFields }))
-    .max(12)
-    .default([]),
 });
 export type AssistOut = z.infer<typeof AssistOut>;
 
-/** How many upcoming questions the model may also fill in (Full-AI mode; keeps prompts small for the free tier). */
-export const FULL_WINDOW = 6;
+/** A focus area the model may match a goal to (value = area key). */
+export interface AreaChoice {
+  value: string;
+  label: string;
+}
 
 /**
- * One question on screen + the user's own words. In Full-AI mode, `upcoming`
- * lists the next few questions so one reply ("vegetarian, not pregnant") can
- * answer several at once.
+ * One question on screen + the user's own words — only that question is
+ * answered (later questions are always asked, never inferred). For a goal in
+ * the person's own words, `areas` lists the focus areas it can be matched to.
  */
-export function assistRequest(q: RenderedQuestion, reply: string, upcoming: RenderedQuestion[] = []): AiRequest {
-  const others = upcoming.length
+export function assistRequest(q: RenderedQuestion, reply: string, areas: AreaChoice[] = []): AiRequest {
+  const matching = areas.length
     ? `
-- "others": the user may ALSO clearly answer some of the upcoming questions listed under "upcoming". Record those (key + the field for its type). Only what they clearly said — never guess. Otherwise [].`
-    : `
-- "others": always [].`;
+- This question also lists "areas": the person is describing what they want help with. Besides "text" (their goal, tidied up, in their words), put in "values" the 1 or 2 area values that best match it — only listed values; [] if none fits.`
+    : "";
   return {
     schemaName: "questionnaire_answer",
     schema: ASSIST_SCHEMA as unknown as Record<string, unknown>,
-    maxTokens: upcoming.length ? 900 : 600,
+    maxTokens: 600,
     messages: [
       {
         role: "system",
         content: `You help people answer a wellness questionnaire for FUYL, an Indian nutrition brand, in their own words. You get the question on screen and what they typed. Work out their answer.
-- action "answer": fill ONLY the field for the question type — "values" with option values (single: exactly one; multi: one or more; an exclusive option can't be combined with others), "number" for number questions, "text" for text questions (for a name question, just the first name, properly capitalised). Use only the listed option values; pick the closest option when the meaning is clear (e.g. "about 6 hours" → "5-6").
+- action "answer": fill ONLY the field for the question type — "values" with option values (single: exactly one; multi: one or more; an exclusive option can't be combined with others), "number" for number questions, "text" for text questions (for a name question, just the first name, properly capitalised). Use only the listed option values; pick the closest option when the meaning is clear (e.g. "about 6 hours" → "5-6").${matching}
 - action "clarify": when the reply is unclear, off-topic, or doesn't answer the question. Put a short, kind follow-up in "message" (max 2 sentences) that helps them answer.
-- "ack": a short, warm reaction to their answer (max 12 words, no advice), or "".${others}
+- "ack": a short, warm reaction to their answer (max 12 words, no advice), or "".
 Users may write in English, Hindi or Hinglish; understand them, but write ack/message in simple English.
 ${RULES}
 Reply with JSON only.`,
       },
       {
         role: "user",
-        content: JSON.stringify({ question: describe(q), ...(upcoming.length ? { upcoming: upcoming.map(describe) } : {}), reply }),
+        content: JSON.stringify({ question: { ...describe(q), ...(areas.length ? { areas } : {}) }, reply }),
       },
     ],
   };
@@ -132,7 +115,7 @@ export function aiInputFor(q: Pick<Question, "type">, out: { values?: string[]; 
     case "number":
       return { number: out.number ?? undefined };
     case "text":
-      return { text: out.text ?? undefined };
+      return { text: out.text ?? undefined, ...(out.values?.length ? { values: out.values } : {}) };
     case "grid":
       return {};
   }

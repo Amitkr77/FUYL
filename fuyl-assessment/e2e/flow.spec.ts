@@ -36,10 +36,11 @@ test("Back re-shows the previous answer; option tiles are keyboard accessible", 
   await male.focus();
   await page.keyboard.press("Enter");
   await expect(male).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("radio", { name: "Yes", exact: true }).click();
   await page.locator("main form input:not([inert] *)").fill("30");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "How tall are you?" })).toBeVisible();
-  // Back re-opens the whole card with both answers.
+  // Back re-opens the whole card with its answers.
   await page.getByRole("button", { name: "Previous question" }).click();
   await expect(page.getByRole("radio", { name: "Male", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("main form input:not([inert] *)")).toHaveValue("30");
@@ -48,34 +49,29 @@ test("Back re-shows the previous answer; option tiles are keyboard accessible", 
 test("editing an answer from the summary opens the new branch and updates the summary", async ({ page }) => {
   const tracker = trackView(page);
   await startAssessment(page);
-  await runAssessment(page, tracker, { sex: "Male", diet: "Vegetarian" });
+  await runAssessment(page, tracker, { sex: "Male", priorities: ["Energy"], diet: "Vegetarian" });
   // The email step comes first; reviewing answers is optional and folded away.
   await expect(page.getByRole("heading", { name: /Your report is ready/ })).toBeVisible();
   await openReview(page);
-  await expect(page.getByText("You follow a vegetarian diet.")).toBeVisible();
+  await expect(page.getByText("Your priorities are energy.")).toBeVisible();
+  await expect(page.getByText(/sleeping/i)).toHaveCount(0);
 
+  // Switch the focus area to sleep: its questions are a new branch, asked next.
   tracker.reset();
-  await page.getByRole("link", { name: /You follow a vegetarian diet\./ }).click();
-  await page.waitForURL(/\/q\?edit=diet/);
-  await page.getByRole("radio", { name: "Non-vegetarian", exact: true }).click();
-  // The "typical week" grid gains the eggs / meat row for this branch, so it's asked again.
-  await expect(page.getByRole("heading", { name: "In a typical week, how often do you eat these?" })).toBeVisible();
-  // (One row covers eggs, chicken, fish and mutton.)
-  await expect(page.getByRole("radiogroup", { name: /chicken/i })).toBeVisible();
-  // Rows come in two groups: macros, then micros.
-  await expect(page.getByText("Base of your plate (macros)")).toBeVisible();
-  await expect(page.getByText("Protective foods (micros)")).toBeVisible();
-  const continueBtn = page.getByRole("button", { name: "Continue" });
-  await expect(continueBtn).toBeDisabled();
-  for (const g of await page.getByRole("radiogroup").all()) {
-    const animal = (await g.getAttribute("aria-labelledby"))?.endsWith("-animal");
-    await g.getByRole("radio", { name: animal ? "Daily" : "1–2× a week", exact: true }).click();
-  }
-  await continueBtn.click();
+  await page.getByRole("link", { name: /Your priorities are energy\./ }).click();
+  await page.waitForURL(/\/q\?edit=priorities/);
+  await page.getByRole("checkbox", { name: "Energy", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Sleep", exact: true }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  const { asked } = await runAssessment(page, tracker, {});
+  expect(asked).toContain("sleep");
+  expect(asked).not.toContain("energy");
+
   await page.waitForURL("**/summary");
   await openReview(page);
-  await expect(page.getByText("You follow a non-vegetarian diet.")).toBeVisible();
-  await expect(page.getByText(/In a typical week you eat .*eggs, chicken, fish or mutton daily/)).toBeVisible();
+  await expect(page.getByText("Your priorities are better sleep.")).toBeVisible();
+  // The four food rows don't depend on diet, so the food answers are kept as they were.
+  await expect(page.getByText(/In a typical week you eat .*carbs \(rice, roti or millets\)/)).toBeVisible();
 });
 
 test("email gate validates, and unlocking is idempotent", async ({ page }) => {
@@ -127,6 +123,7 @@ test("the browser Back button returns to the previous question, and Forward goes
   await page.getByRole("button", { name: "Continue" }).click();
   // Sex + age share a card.
   await page.getByRole("radio", { name: "Female", exact: true }).click();
+  await page.getByRole("radio", { name: "Yes", exact: true }).click();
   await page.locator("main form input:not([inert] *)").fill("29");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: /pregnant/ })).toBeVisible();

@@ -205,7 +205,7 @@ export function FocusAreaTiles({
               <div className="mt-4">
                 <MatchScale value={a.match} level={a.level} bands={bands} name={a.name} />
               </div>
-              <p className="mt-3 text-sm leading-snug text-muted">{a.isPriority ? "You chose this as a top priority" : (a.reasons[0] ?? "Based on your answers")}</p>
+              <p className="mt-3 text-sm leading-snug text-muted">{a.reasons[0] ?? "You chose this as a focus area"}</p>
               {(ingredients.length > 0 || foods.length > 0 || habits.length > 0) && (
                 <div className="mt-4 space-y-2.5 border-t border-line/50 pt-4" aria-label={`What works for ${a.name}`}>
                   <p className="text-xs font-medium uppercase tracking-[0.14em] text-teal-deep">What works</p>
@@ -306,7 +306,7 @@ export function WhereFuylFits({ areas, goHref, consult }: { areas: ResultArea[];
     .map((a) => {
       const fit = AREA_FIT[a.key] ?? { title: a.name, support: `${a.name.toLowerCase()} support` };
       const names = a.ingredients.slice(0, 3).map((i) => i.name);
-      return names.length ? { key: a.key, title: fit.title, text: `FUYL contains ${joinNames(names)} for ${fit.support}.` } : null;
+      return names.length ? { key: a.key, title: a.name, text: `FUYL contains ${joinNames(names)} for ${fit.support}.` } : null;
     })
     .filter(Boolean) as { key: string; title: string; text: string }[];
   if (!lines.length) return null;

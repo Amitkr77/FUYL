@@ -16,40 +16,43 @@ import type { FoodSource } from "@/engine";
 const grid = (row: string) => ({ question: "diet_week", row });
 
 export const FOODS: FoodSource[] = [
-  // ── Base of your plate (macros) ──
+  // ── Macros: carbs & protein ──
   {
     key: "grains",
-    name: "Rice, roti or millets (1 katori rice or 2 rotis; an India-wide average)",
+    name: "Carbs: rice, roti or millets (1 katori rice or 2 rotis; India-wide average)",
     from: grid("grains"),
     nutrients: { iron: 1.2, zinc: 1.0, magnesium: 36, "vitamin-b1": 0.12, "vitamin-b2": 0.05, folate: 10 },
   },
+  // One "protein" row; what a serving is made of follows the diet (a typical mix).
   {
-    key: "pulses",
-    name: "Dal, beans, chana, rajma or soy (1 katori)",
-    from: grid("pulses"),
+    key: "protein-veg",
+    name: "Protein, vegetarian: ~60% dal/beans, ~40% milk/curd/paneer (per serving)",
+    from: grid("protein"),
+    when: { not: { answer: "diet", in: ["vegan", "eggetarian", "nonveg"] } },
+    nutrients: { iron: 1.3, folate: 40, zinc: 0.86, magnesium: 34, "vitamin-b1": 0.09, "vitamin-b2": 0.18, "vitamin-b12": 0.36, "vitamin-a": 24, iodine: 12, "vitamin-c": 0.8 },
+  },
+  {
+    key: "protein-vegan",
+    name: "Protein, vegan: dal, beans, chana or soy (1 katori)",
+    from: grid("protein"),
+    when: { answer: "diet", in: ["vegan"] },
     nutrients: { iron: 2.0, folate: 60, zinc: 0.9, magnesium: 40, "vitamin-b1": 0.15, "vitamin-b2": 0.06 },
   },
   {
-    key: "dairy",
-    name: "Milk, curd or paneer (1 cup / 40 g paneer)",
-    from: grid("dairy"),
-    nutrients: { "vitamin-b12": 0.9, "vitamin-b2": 0.35, "vitamin-a": 60, zinc: 0.8, magnesium: 25, iodine: 30, folate: 10, iron: 0.2, "vitamin-c": 2 },
-  },
-  {
-    key: "eggs",
-    name: "Eggs (1 egg)",
-    from: grid("animal"),
+    key: "protein-egg",
+    name: "Protein, eggetarian: ~50% dal, ~30% dairy, ~20% eggs (per serving)",
+    from: grid("protein"),
     when: { answer: "diet", in: ["eggetarian"] },
-    nutrients: { "vitamin-b12": 0.5, "vitamin-d3": 40, "vitamin-a": 75, iron: 0.9, zinc: 0.6, folate: 22, "vitamin-b2": 0.25, iodine: 25, magnesium: 6, "vitamin-e": 0.5 },
+    nutrients: { iron: 1.24, folate: 37, zinc: 0.81, magnesium: 29, "vitamin-b1": 0.08, "vitamin-b2": 0.19, "vitamin-b12": 0.37, "vitamin-a": 33, iodine: 14, "vitamin-c": 0.6, "vitamin-d3": 8, "vitamin-e": 0.1 },
   },
   {
-    key: "animal",
-    name: "Eggs, chicken, mutton or fish (1 egg or ~75 g cooked; an average)",
-    from: grid("animal"),
+    key: "protein-nonveg",
+    name: "Protein, non-veg: ~40% dal, ~25% dairy, ~35% eggs/chicken/fish (per serving)",
+    from: grid("protein"),
     when: { answer: "diet", in: ["nonveg"] },
-    nutrients: { "vitamin-b12": 1.0, "vitamin-d3": 70, "vitamin-a": 42, iron: 1.2, zinc: 1.55, folate: 13, "vitamin-b2": 0.2, iodine: 20, magnesium: 13, "vitamin-e": 0.25 },
+    nutrients: { iron: 1.27, folate: 31, zinc: 1.1, magnesium: 27, "vitamin-b1": 0.06, "vitamin-b2": 0.18, "vitamin-b12": 0.58, "vitamin-a": 30, iodine: 14.5, "vitamin-c": 0.5, "vitamin-d3": 24.5, "vitamin-e": 0.09 },
   },
-  // ── Protective foods (micros) ──
+  // ── Micros: vitamins & fibre ──
   {
     key: "veg",
     name: "Vegetables and leafy greens (1 katori; about 40% greens)",
@@ -61,12 +64,6 @@ export const FOODS: FoodSource[] = [
     name: "Fruit (1 medium fruit)",
     from: grid("fruits"),
     nutrients: { "vitamin-c": 40, folate: 20, "vitamin-a": 30, magnesium: 10 },
-  },
-  {
-    key: "nuts",
-    name: "Nuts & seeds (1 small handful)",
-    from: grid("nuts"),
-    nutrients: { "vitamin-e": 3.5, magnesium: 60, zinc: 1.0, iron: 1.0, folate: 15, "vitamin-b1": 0.1 },
   },
   // Iodised salt (FSSAI standard): ~5 g/day at 15 ppm.
   { key: "iodised-salt", name: "Iodised salt (daily use)", from: { question: "iodised" }, nutrients: { iodine: 75 } },

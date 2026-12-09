@@ -64,10 +64,11 @@ describe("understand (built-in)", () => {
     expect(vals("pregnancy", "none of these")).toEqual(["no"]);
   });
 
-  it("multi choice: several picks (no limit) and 'none'", () => {
+  it("multi choice: several picks (up to the limit) and 'none'", () => {
     expect(vals("priorities", "energy and sleep")).toEqual(["energy", "sleep"]);
-    // No selection limit any more: all four are taken.
-    expect(vals("priorities", "energy, sleep, gut, skin")).toEqual(["energy", "gut", "sleep", "skin"]);
+    expect(vals("priorities", "energy, sleep and gut")).toEqual(["energy", "gut", "sleep"]);
+    // Focus areas are capped at 3.
+    expect(understand(q("priorities"), "energy, sleep, gut, skin")).toMatchObject({ ok: false, reason: "too-many", max: 3 });
     expect(vals("energy_signs", "none")).toEqual(["none"]);
     expect(vals("gut_issues", "bloating and acidity after meals")).toEqual(expect.arrayContaining(["bloating", "acidity"]));
   });

@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Downl
 import type { AssessmentResult, ResultArea, SafetyNote } from "@/engine";
 import { Reveal } from "@/components/motion/Reveal";
 import { MatchBar, Stagger, StaggerItem, WordReveal } from "@/components/result/Motion";
-import { FindingsCard, nutrientNote, type FindingStats } from "@/components/result/ReportSections";
+import { AlsoNoted, FindingsCard, WhyThis, nutrientNote, type FindingStats } from "@/components/result/ReportSections";
 import { ReportChapterBar, ReportSidebar, type Chapter } from "@/components/result/ReportNav";
 import { FormulaBars } from "@/components/result/charts/FormulaBars";
 import { NutrientExplorer } from "@/components/result/charts/NutrientExplorer";
@@ -165,6 +165,12 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
               </section>
             )}
 
+            {result.alsoNoted && result.alsoNoted.length > 0 && (
+              <Reveal>
+                <AlsoNoted items={result.alsoNoted} />
+              </Reveal>
+            )}
+
             {result.showProduct && result.nutrients && (
               <section aria-labelledby="nutrition-glance-heading">
                 <h2 id="nutrition-glance-heading" className="font-display text-2xl text-forest sm:text-3xl">
@@ -318,7 +324,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
                     <FindingsCard findings={result.findings} stats={result.showProduct ? stats : undefined} />
                   </Reveal>
                 )}
-                {result.showProduct && result.profile && (
+                {result.showProduct && result.profile && result.profile.length >= 3 && (
                   <Reveal delay={0.05}>
                     <ProfileRadar profile={result.profile} compact />
                   </Reveal>
@@ -340,9 +346,14 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
                 <div className="@container mt-8 space-y-6">
                   {result.areas.map((area, i) => (
                     <Reveal key={area.key} delay={0.05}>
-                      <AreaCard area={area} index={i} nutrients={result.nutrients?.rows} />
+                      <AreaCard area={area} index={i} nutrients={result.nutrients?.rows} summary={result.summary} />
                     </Reveal>
                   ))}
+                  {result.alsoNoted && result.alsoNoted.length > 0 && (
+                    <Reveal>
+                      <AlsoNoted items={result.alsoNoted} />
+                    </Reveal>
+                  )}
                 </div>
               </section>
             )}
@@ -456,7 +467,7 @@ function ChapterHeading({ n, id, title }: { n: number; id: string; title: string
   );
 }
 
-function AreaCard({ area, index, nutrients }: { area: ResultArea; index: number; nutrients?: NonNullable<AssessmentResult["nutrients"]>["rows"] }) {
+function AreaCard({ area, index, nutrients, summary }: { area: ResultArea; index: number; nutrients?: NonNullable<AssessmentResult["nutrients"]>["rows"]; summary: AssessmentResult["summary"] }) {
   return (
     <article className="glass-strong grid gap-8 rounded-[var(--radius-glass)] p-6 sm:p-9 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       {/* Left: what and why */}
@@ -475,11 +486,11 @@ function AreaCard({ area, index, nutrients }: { area: ResultArea; index: number;
 
         {(area.reasons.length > 0 || area.isPriority) && (
           <div className="mt-6">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-teal-deep">Why this matters for you</p>
+            <p className="text-xs font-medium uppercase tracking-[0.2em] text-teal-deep">Why this is in your report</p>
             <ul className="mt-3 space-y-2">
               {area.isPriority && (
                 <li className="flex gap-2 text-sm text-forest">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-deep" aria-hidden /> You chose this as a top priority
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-deep" aria-hidden /> You chose this as a focus area
                 </li>
               )}
               {area.reasons.map((r) => (
@@ -488,6 +499,7 @@ function AreaCard({ area, index, nutrients }: { area: ResultArea; index: number;
                 </li>
               ))}
             </ul>
+            <WhyThis evidence={area.evidence} summary={summary} isPriority={area.isPriority} />
           </div>
         )}
 

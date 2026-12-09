@@ -1,7 +1,7 @@
 import { evaluate } from "./conditions";
 import { ageGroupOf, refForAge } from "./ages";
 import { buildContext, maxScores } from "./scoring";
-import type { Answers, AssessmentResult, BlendSummary, Finding, KnowledgeBase, NutrientRow, ResultArea } from "./types";
+import type { Answers, AssessmentResult, BlendSummary, Finding, KnowledgeBase, NotedArea, NutrientRow, ResultArea, WellnessPillar } from "./types";
 
 const MINERALS = new Set(["magnesium", "zinc", "iron", "selenium", "iodine", "manganese", "calcium", "copper", "chromium", "potassium"]);
 
@@ -100,6 +100,7 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 export function buildFindings(input: {
   name?: string;
   areas: ResultArea[];
+  alsoNoted?: NotedArea[];
   safety: AssessmentResult["safety"];
   showProduct: boolean;
   ingredientCount: number;
@@ -120,17 +121,28 @@ export function buildFindings(input: {
 
   const names = input.areas.map((a) => a.name);
   const headline = names.length
-    ? `${who} top focus area${names.length === 1 ? " is" : "s are"} ${joinNames(names)}.`
-    : `${who} answers didn't point to a specific focus area — COMPLETE+ covers everyday nutrition.`;
+    ? `${who} chosen focus area${names.length === 1 ? " is" : "s are"} ${joinNames(names)}.`
+    : `${who} answers didn't include a focus area — COMPLETE+ covers everyday nutrition.`;
 
   if (input.wellness) {
-    const sorted = [...input.wellness.pillars].sort((a, b) => b.score - a.score);
+    const w = input.wellness;
+    const of = w.pillars.length + (w.notAssessed?.length ?? 0);
+    const sorted = [...w.pillars].sort((a, b) => b.score - a.score);
     const best = sorted[0];
     const worst = sorted.at(-1)!;
+    // Strongest / weakest only when there's something to compare and they differ.
+    const compare = sorted.length >= 2 && best.score !== worst.score;
     points.push({
       kind: "wellness",
-      text: `Overall wellness score: ${input.wellness.score}/100 (${input.wellness.label})${best && worst && best !== worst ? ` — strongest: ${best.name.toLowerCase()}; most room to improve: ${worst.name.toLowerCase()}` : ""}.`,
+      text: `Overall wellness score: ${w.score}/100 (${w.label}), based on the ${w.pillars.length} of ${of} areas you answered about${compare ? ` — strongest: ${best.name.toLowerCase()}; most room to improve: ${worst.name.toLowerCase()}` : ""}.`,
     });
+    if (w.notAssessed?.length) {
+      const mentioned = w.notAssessed.filter((p) => p.mentioned).map((p) => p.name.toLowerCase());
+      points.push({
+        kind: "unassessed",
+        text: `Not assessed: ${joinNames(w.notAssessed.map((p) => p.name.toLowerCase()))} — we didn't ask about ${w.notAssessed.length === 1 ? "this" : "these"}, so ${w.notAssessed.length === 1 ? "it isn't" : "they aren't"} part of your score${mentioned.length ? ` (you mentioned ${joinNames(mentioned)}, but we didn't ask more)` : ""}.`,
+      });
+    }
   }
 
   if (input.body) {
@@ -147,7 +159,16 @@ export function buildFindings(input: {
     const why = a.reasons.slice(0, 2).map(lowerFirst);
     points.push({
       kind: "focus",
-      text: `${a.name}: ${LEVEL_WORD[a.level]} match (${a.match}%)${a.isPriority ? ", one of your priorities" : ""}${why.length ? ` — ${joinNames(why)}` : ""}.`,
+      text: `${a.name}: ${LEVEL_WORD[a.level]} match (${a.match}%)${why.length ? ` — ${joinNames(why)}` : " — you chose it; your answers didn't add more"}.`,
+    });
+  }
+
+  if (input.alsoNoted?.length) {
+    // One line per area, no repeats, at most three — the full list is in its own section.
+    const lines = [...new Set(input.alsoNoted.map((n) => n.reasons[0]))].slice(0, 3);
+    points.push({
+      kind: "noted",
+      text: `Your answers also point to ${joinNames(input.alsoNoted.slice(0, 3).map((n) => n.name.toLowerCase()))} (${joinNames(lines.map(lowerFirst))}). These are outside your focus areas, so we didn't ask more about them.`,
     });
   }
 
@@ -187,7 +208,7 @@ export function buildFindings(input: {
   }
 
   if (input.ingredientCount > 0) {
-    points.push({ kind: "ingredients", text: `${input.ingredientCount} ingredients in COMPLETE+ support your focus areas.` });
+    points.push({ kind: "ingredients", text: `${input.ingredientCount} ingredients in COMPLETE+ support your chosen focus areas.` });
   }
 
   return { headline, points };
@@ -215,14 +236,19 @@ export function buildBlends(kb: KnowledgeBase, supporting: Set<string>): BlendSu
     .sort((a, b) => (b.mg ?? -1) - (a.mg ?? -1) || b.total - a.total);
 }
 
-/** The six pillars: four read from area "need" (symptoms & habits), activity from its own answer. */
-const PILLARS: { key: string; name: string; areas?: string[] }[] = [
-  { key: "nutrition", name: "Nutrition", areas: ["nutrients"] },
-  { key: "sleep", name: "Sleep", areas: ["sleep"] },
-  { key: "mind", name: "Stress & mind", areas: ["stress", "focus"] },
-  { key: "activity", name: "Activity" },
-  { key: "digestion", name: "Digestion", areas: ["gut"] },
-  { key: "immunity", name: "Immunity", areas: ["immunity"] },
+/**
+ * The six pillars. A pillar is scored only when the person answered one of
+ * its `questions` (or ticked its `checkin` item); otherwise it's "not
+ * assessed" — never assumed to be fine. Four read from area need (symptoms &
+ * habits), activity from its own answer.
+ */
+const PILLARS: { key: string; name: string; areas?: string[]; questions: string[]; checkin?: string[] }[] = [
+  { key: "nutrition", name: "Nutrition", areas: ["nutrients"], questions: ["diet_week", "diet"] },
+  { key: "sleep", name: "Sleep", areas: ["sleep"], questions: ["sleep", "sleep_hours"], checkin: ["sleep"] },
+  { key: "mind", name: "Stress & mind", areas: ["stress", "focus"], questions: ["stress", "stress_impact", "focus", "focus_type"], checkin: ["stress", "focus"] },
+  { key: "activity", name: "Activity", questions: ["activity"] },
+  { key: "digestion", name: "Digestion", areas: ["gut"], questions: ["gut", "gut_issues"], checkin: ["gut"] },
+  { key: "immunity", name: "Immunity", areas: ["immunity"], questions: ["colds", "recovery"], checkin: ["colds"] },
 ];
 const ACTIVITY_SCORE: Record<string, number> = { sitting: 35, light: 65, regular: 85, intense: 90 };
 /** Need at or above this share of an area's maximum counts as a pillar score of 0. */
@@ -232,11 +258,23 @@ export function wellnessLabel(score: number): string {
   return score >= 85 ? "Excellent" : score >= 70 ? "Good" : score >= 50 ? "Fair" : "Needs attention";
 }
 
+/** The questions behind a pillar that this person answered (and the check-in, if they ticked its item). */
+export function pillarEvidence(p: (typeof PILLARS)[number], answers: Answers): string[] {
+  const asked = p.questions.filter((k) => answers[k] && !isEmpty(answers[k]));
+  const ticked = p.checkin?.some((v) => answers.checkin?.values?.includes(v)) ? ["checkin"] : [];
+  return [...asked, ...ticked];
+}
+
+const isEmpty = (a: NonNullable<Answers[string]>) =>
+  !a.values?.length && a.number === undefined && !a.text && !(a.grid && Object.keys(a.grid).length);
+
 /**
  * Overall wellness score, 0–100 — higher means doing better (the opposite of
- * the focus-area "match"). Each pillar is 100 minus how strongly the person's
- * symptoms and habits point to that area; picking an area as a priority is a
- * goal, not a problem, so priorities don't lower the score.
+ * the focus-area "match"). Each assessed pillar is 100 minus how strongly the
+ * person's symptoms and habits point to that area; picking an area as a
+ * priority is a goal, not a problem, so priorities don't lower the score.
+ * Pillars nobody asked about are left out of the average and listed as not
+ * assessed.
  */
 export function buildWellness(kb: KnowledgeBase, answers: Answers): AssessmentResult["wellness"] {
   const priorityQ = kb.questions.find((q) => q.isPriorityQuestion)?.key;
@@ -246,21 +284,30 @@ export function buildWellness(kb: KnowledgeBase, answers: Answers): AssessmentRe
   const areaKeys = new Set(kb.areas.map((a) => a.key));
   const weights = kb.settings.wellness?.weights ?? {};
 
-  const pillars: { key: string; name: string; score: number }[] = [];
+  const pillars: WellnessPillar[] = [];
+  const notAssessed: { key: string; name: string; mentioned?: boolean }[] = [];
   for (const p of PILLARS) {
+    const evidence = pillarEvidence(p, answers);
     if (p.areas) {
       const present = p.areas.filter((a) => areaKeys.has(a) && max[a]);
       if (!present.length) continue;
+      // A check-in tick alone says there's something, not how much — scoring it
+      // would show "doing well" next to a problem the person just reported.
+      if (!evidence.some((k) => k !== "checkin")) {
+        notAssessed.push({ key: p.key, name: p.name, ...(evidence.length ? { mentioned: true } : {}) });
+        continue;
+      }
       const need = present.reduce((s, a) => s + Math.min(1, (ctx.scores[a] ?? 0) / max[a]), 0) / present.length;
-      pillars.push({ key: p.key, name: p.name, score: Math.round(100 * (1 - Math.min(1, need / NEED_FOR_ZERO))) });
+      pillars.push({ key: p.key, name: p.name, score: Math.round(100 * (1 - Math.min(1, need / NEED_FOR_ZERO))), evidence });
     } else {
       const v = answers.activity?.values?.[0];
-      if (v && ACTIVITY_SCORE[v] !== undefined) pillars.push({ key: p.key, name: p.name, score: ACTIVITY_SCORE[v] });
+      if (v && ACTIVITY_SCORE[v] !== undefined) pillars.push({ key: p.key, name: p.name, score: ACTIVITY_SCORE[v], evidence });
+      else notAssessed.push({ key: p.key, name: p.name });
     }
   }
   if (!pillars.length) return undefined;
   const w = (k: string) => weights[k] ?? 1;
   const totalW = pillars.reduce((s, p) => s + w(p.key), 0);
   const score = Math.round(pillars.reduce((s, p) => s + p.score * w(p.key), 0) / (totalW || 1));
-  return { score, label: wellnessLabel(score), pillars };
+  return { score, label: wellnessLabel(score), pillars, ...(notAssessed.length ? { notAssessed } : {}) };
 }

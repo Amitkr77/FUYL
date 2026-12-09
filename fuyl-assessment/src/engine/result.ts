@@ -1,6 +1,7 @@
 import { prune } from "./flow";
 import { buildBody } from "./body";
 import { buildBlends, buildFindings, buildNutrients, buildWellness } from "./findings";
+import { evaluate } from "./conditions";
 import { evaluateSafety } from "./safety";
 import { bandFor, buildContext, keywordMatches, maxScores } from "./scoring";
 import { buildSummary } from "./summary";
@@ -9,7 +10,9 @@ import type {
   AreaLevel,
   Answers,
   AssessmentResult,
+  FocusArea,
   KnowledgeBase,
+  NotedArea,
   ResultArea,
   ResultIngredient,
 } from "./types";
@@ -25,21 +28,23 @@ export function priorityAreas(kb: KnowledgeBase, answers: Answers): string[] {
   // A goal in the person's own words ("Something else") counts as a priority too.
   const typed = kb.questions
     .filter((x) => x.type === "text" && x.keywordEffects?.length && answers[x.key])
-    .flatMap((x) => keywordMatches(x, answers[x.key]?.text).filter((e) => e.weight > 0).map((e) => e.area));
+    .flatMap((x) => keywordMatches(x, answers[x.key]).filter((e) => e.weight > 0).map((e) => e.area));
   return [...new Set([...chosen, ...typed])];
 }
 
 /**
- * Personal reasons for an area: the `reason` phrases of answers that pushed
- * this area up, strongest contribution first, de-duplicated.
+ * What pushed an area up: every answered question (except the priorities pick)
+ * that added to it, strongest first. `reasons` are the reviewed phrases of
+ * those answers; `evidence` the question keys — so every line in the report
+ * can be traced back to an answer.
  */
-function reasonsFor(kb: KnowledgeBase, answers: Answers, area: string, limit = 3): string[] {
-  const scored: { text: string; weight: number }[] = [];
+export function evidenceFor(kb: KnowledgeBase, answers: Answers, area: string, limit = 3): { reasons: string[]; evidence: string[] } {
+  const scored: { text?: string; weight: number; key: string }[] = [];
   for (const q of kb.questions) {
     if (!answers[q.key] || q.isPriorityQuestion) continue;
     const pick = (reason: string | undefined, effects: { area: string; weight: number }[] | undefined) => {
       const w = (effects ?? []).filter((e) => e.area === area).reduce((s, e) => s + e.weight, 0);
-      if (reason && w > 0) scored.push({ text: reason, weight: w });
+      if (w > 0) scored.push({ text: reason, weight: w, key: q.key });
     };
     if (q.type === "number") {
       const band = bandFor(q, answers[q.key]?.number);
@@ -47,17 +52,27 @@ function reasonsFor(kb: KnowledgeBase, answers: Answers, area: string, limit = 3
     } else if (q.type === "grid") {
       const g = answers[q.key]?.grid ?? {};
       for (const r of q.rows ?? []) if (g[r.key]) pick(r.reasons?.[g[r.key]], r.effects?.[g[r.key]]);
+    } else if (q.type === "text") {
+      // A goal in the person's own words is a priority, not a symptom.
+      continue;
     } else {
       const vals = answers[q.key]?.values ?? [];
       for (const o of q.options ?? []) if (vals.includes(o.value)) pick(o.reason, o.effects);
     }
   }
+  scored.sort((a, b) => b.weight - a.weight);
   const seen = new Set<string>();
-  return scored
-    .sort((a, b) => b.weight - a.weight)
+  const reasons = scored
     .map((s) => s.text)
-    .filter((t) => (seen.has(t) ? false : (seen.add(t), true)))
+    .filter((t): t is string => Boolean(t) && (seen.has(t!) ? false : (seen.add(t!), true)))
     .slice(0, limit);
+  return { reasons, evidence: [...new Set(scored.map((s) => s.key))] };
+}
+
+/** Tips whose condition holds come first (they're about this person), then the general ones. */
+function tipsFor(area: FocusArea, ctx: ReturnType<typeof buildContext>): string[] {
+  const personal = (area.conditionalTips ?? []).filter((t) => evaluate(t.when, ctx)).map((t) => t.text);
+  return [...personal, ...area.tips];
 }
 
 function levelFor(fraction: number, bands: { high: number; moderate: number }): AreaLevel {
@@ -78,29 +93,16 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
   const safety = evaluateSafety(kb, ctx);
   const ingByKey = new Map(kb.ingredients.map((i) => [i.key, i]));
 
-  // Rank: user-picked priorities first, then everything else — each group by
-  // match (share of the area's maximum), which is the % the user sees, so the
-  // order always agrees with the numbers on screen. Ties: raw score, then KB order.
+  // The report's focus areas are exactly the ones the person chose — nothing
+  // is added on top. Ordered by match (the % the user sees), then raw score,
+  // then KB order. Other areas their answers touched go to `alsoNoted`.
   const all = kb.areas.map((a) => {
     const score = ctx.scores[a.key] ?? 0;
     return { area: a, score, fraction: max[a.key] ? Math.min(1, score / max[a.key]) : 0, isPriority: priorities.includes(a.key) };
   });
-  const ranked = kb.areas
-    .map((a) => {
-      const score = ctx.scores[a.key] ?? 0;
-      const fraction = max[a.key] ? Math.min(1, score / max[a.key]) : 0;
-      return { area: a, score, fraction, isPriority: priorities.includes(a.key) };
-    })
-    .filter((x) => x.score > 0)
-    .sort(
-      (x, y) =>
-        Number(y.isPriority) - Number(x.isPriority) ||
-        y.fraction - x.fraction ||
-        y.score - x.score ||
-        x.area.order - y.area.order,
-    )
-    // Every area the user picked as a priority is shown, even beyond topAreas.
-    .slice(0, Math.max(kb.settings.topAreas, new Set(priorities).size));
+  const byMatch = (x: (typeof all)[number], y: (typeof all)[number]) =>
+    y.fraction - x.fraction || y.score - x.score || x.area.order - y.area.order;
+  const ranked = all.filter((x) => x.isPriority).sort(byMatch);
 
   // Each ingredient is listed once, under the highest-ranked area that links
   // it — but no area is left looking thin: if it has fewer than
@@ -123,9 +125,9 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
       copy: area.copy,
       level: levelFor(fraction, kb.settings.bands),
       match: Math.round(fraction * 100),
-      reasons: reasonsFor(kb, answers, area.key),
+      ...evidenceFor(kb, answers, area.key),
       ingredients,
-      tips: area.tips.slice(0, 2),
+      tips: tipsFor(area, ctx).slice(0, 2),
       isPriority,
     };
   });
@@ -143,7 +145,24 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
   const wellness = showProduct ? buildWellness(kb, answers) : undefined;
   const body = buildBody(answers);
   const shownKeys = new Set(areas.map((a) => a.key));
+  // Mentioned but not chosen: only areas with a real, phrased reason from an answer.
+  // Each reason is shown once across the list (e.g. "fried food most days" would
+  // otherwise repeat under liver, energy and blood sugar); an area left with no
+  // new reason is dropped.
+  const usedReasons = new Set<string>();
+  const alsoNoted: NotedArea[] = [];
+  for (const { area } of all.filter((x) => !x.isPriority && x.score > 0).sort(byMatch)) {
+    if (alsoNoted.length >= 4) break;
+    const ev = evidenceFor(kb, answers, area.key, 5);
+    const fresh = ev.reasons.filter((r) => !usedReasons.has(r)).slice(0, 2);
+    if (!fresh.length) continue;
+    fresh.forEach((r) => usedReasons.add(r));
+    alsoNoted.push({ key: area.key, name: area.name, reasons: fresh, evidence: ev.evidence });
+  }
+  // Profile chart: only the chosen focus areas and the ones the answers also point to.
+  const notedKeys = new Set(alsoNoted.map((n) => n.key));
   const profile = all
+    .filter((x) => x.isPriority || notedKeys.has(x.area.key))
     .sort((x, y) => x.area.order - y.area.order)
     .map(({ area, fraction, isPriority }) => ({ key: area.key, name: area.name, match: Math.round(fraction * 100), shown: shownKeys.has(area.key), isPriority }));
   return {
@@ -151,8 +170,9 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
     name,
     profile,
     blends: buildBlends(kb, supporting),
-    findings: buildFindings({ name, areas, safety, showProduct, ingredientCount: supporting.size, nutrients, wellness, body }),
+    findings: buildFindings({ name, areas, alsoNoted, safety, showProduct, ingredientCount: supporting.size, nutrients, wellness, body }),
     wellness,
+    alsoNoted,
     ...(body ? { body } : {}),
     nutrients,
     summary: buildSummary(kb, answers),

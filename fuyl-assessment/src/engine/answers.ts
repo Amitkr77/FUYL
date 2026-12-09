@@ -1,3 +1,4 @@
+import { matchableAreas } from "./scoring";
 import type { Answer, Question } from "./types";
 
 export type AnswerInput = { values?: unknown; number?: unknown; text?: unknown; grid?: unknown };
@@ -69,7 +70,10 @@ export function validateAnswer(q: Question, input: AnswerInput, opts: { required
       const max = q.maxLength ?? 60;
       if (t.length > max) return { ok: false, error: `Please keep it under ${max} characters.` };
       if (q.isNameQuestion && !NAME_RE.test(t)) return { ok: false, error: "Please use letters only." };
-      return { ok: true, answer: { text: t } };
+      // A goal question may also carry the focus areas it was matched to (at most 2, only areas it can score).
+      const allowed = new Set(matchableAreas(q).map((e) => e.area));
+      const areas = Array.isArray(input.values) ? [...new Set(input.values.filter((v): v is string => typeof v === "string" && allowed.has(v)))].slice(0, 2) : [];
+      return { ok: true, answer: { text: t, ...(areas.length ? { values: areas } : {}) } };
     }
   }
 }

@@ -1,4 +1,4 @@
-import { AlertTriangle, Apple, CheckCircle2, FlaskConical, Gauge, Leaf, Scale, ShieldCheck, Sparkles, Target } from "lucide-react";
+import { AlertTriangle, Apple, CheckCircle2, CircleDashed, FlaskConical, Gauge, Leaf, MessageCircle, Scale, ShieldCheck, Sparkles, Target } from "lucide-react";
 import { CountUp } from "./charts/CountUp";
 import type { AssessmentResult, Finding, NutrientRow } from "@/engine";
 
@@ -12,6 +12,8 @@ const FINDING_ICON: Record<Finding["kind"], typeof Target> = {
   wellness: Gauge,
   body: Scale,
   diet: Apple,
+  noted: MessageCircle,
+  unassessed: CircleDashed,
 };
 
 export interface FindingStats {
@@ -94,4 +96,54 @@ export function FindingsCard({ findings, stats }: { findings: NonNullable<Assess
 export function nutrientNote(rows: NutrientRow[] | undefined, key: string): string | null {
   const r = rows?.find((x) => x.key === key);
   return r ? `${r.indiaPct}% India · ${r.globalPct}% global daily need` : null;
+}
+
+/** Areas outside the chosen focus areas that the person's answers mentioned — reported as said, not explored. */
+export function AlsoNoted({ items }: { items: NonNullable<AssessmentResult["alsoNoted"]> }) {
+  if (!items.length) return null;
+  return (
+    <section aria-labelledby="also-noted-heading" className="glass rounded-[var(--radius-glass)] p-6 sm:p-8">
+      <h2 id="also-noted-heading" className="flex items-center gap-2 font-display text-xl text-forest">
+        <MessageCircle className="h-5 w-5 text-teal-deep" aria-hidden /> Your answers also point to
+      </h2>
+      <p className="mt-1 text-sm text-muted">These came up in your answers but aren&rsquo;t among your focus areas. We didn&rsquo;t ask more about them, so they aren&rsquo;t assessed in this report.</p>
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+        {items.map((n) => (
+          <li key={n.key} className="rounded-2xl bg-white/55 p-4">
+            <p className="text-sm font-medium text-forest">{n.name}</p>
+            <ul className="mt-1 space-y-0.5">
+              {n.reasons.map((r) => (
+                <li key={r} className="text-sm text-muted">
+                  {r}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** "Why am I seeing this?": the person's own answers behind an area, as they appear in "Your answers". */
+export function WhyThis({ evidence, summary, isPriority }: { evidence?: string[]; summary: AssessmentResult["summary"]; isPriority?: boolean }) {
+  const keys = new Set(evidence ?? []);
+  const lines = summary.filter((l) => keys.has(l.questionKey) || (isPriority && (l.questionKey === "priorities" || l.questionKey === "priorities_other")));
+  if (!lines.length) return null;
+  return (
+    <details className="group mt-4 rounded-2xl bg-white/45 px-4 py-3">
+      <summary className="cursor-pointer list-none text-sm font-medium text-teal-deep">
+        <span className="group-open:hidden">Why am I seeing this?</span>
+        <span className="hidden group-open:inline">Hide the answers behind this</span>
+      </summary>
+      <p className="mt-2 text-xs text-muted">Everything in this card comes from these answers:</p>
+      <ul className="mt-1.5 space-y-1">
+        {lines.map((l) => (
+          <li key={l.questionKey} className="text-sm text-forest">
+            {l.text}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 }

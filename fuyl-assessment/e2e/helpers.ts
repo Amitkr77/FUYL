@@ -34,12 +34,13 @@ export async function startAssessment(page: Page, query = "") {
   await page.waitForURL("**/q");
 }
 
-const NEUTRAL = ["None of these — I feel good", "None of these", "All good", "No", "I feel energised", "I sleep well most nights", "Low — I feel balanced", "Comfortable and regular", "Rarely", "No, I feel sharp", "Never", "Non-vegetarian", "Lightly active", "15–30 minutes a day", "2–3", "4–5", "Under 4 hours", "0–1", "Every day", "Twice a week or more", "A few days", "None of these / doesn't apply", "None", "No / not sure", "Three regular meals", "Daily", "Yes"];
+const NEUTRAL = ["Nothing else", "None of these — I feel good", "None of these", "All good", "No", "I feel energised", "I sleep well most nights", "Low — I feel balanced", "Comfortable and regular", "Rarely", "No, I feel sharp", "Never", "Non-vegetarian", "Lightly active", "15–30 minutes a day", "2–3", "4–5", "Under 4 hours", "0–1", "Every day", "Twice a week or more", "A few days", "None of these / doesn't apply", "None", "No / not sure", "Three regular meals", "Daily", "Yes"];
 
 function neutralAnswer(q: ClientQuestion): string | string[] {
   if (q.type === "text") return "Sam";
   if (q.type === "number") return q.key === "height" ? "165" : q.key === "weight" ? "62" : "30";
   if (q.type === "grid") return "Daily";
+  if (q.key === "country") return "Yes";
   const labels = (q.options ?? []).map((o) => o.label);
   const pick = NEUTRAL.find((n) => labels.includes(n)) ?? labels[0];
   return q.type === "multi" ? [pick] : pick;

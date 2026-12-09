@@ -31,7 +31,7 @@ export default async function Transcript({ params }: { params: Promise<{ id: str
       </Link>
       <PageHeader
         title="Typed answers"
-        description={`${email ?? "No email yet"} · started ${fmtDate(s.createdAt)} · ${String(settings.mode ?? "?")} mode, ${String(settings.provider ?? "?")}${settings.provider === "groq" ? ` (${String(settings.model)})` : ""}`}
+        description={`${email ?? "No email yet"} · started ${fmtDate(s.createdAt)} · ${String(settings.provider ?? "?")}${settings.provider === "groq" ? ` (${String(settings.model)})` : ""}`}
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
         <Card title={messages.length ? `${messages.length / 2} typed answers` : "No typed answers — every question was answered by tapping"}>

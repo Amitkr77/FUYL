@@ -3,11 +3,11 @@ import type { Option, Question } from "@/engine";
 /**
  * The adaptive question graph (draft — for nutritionist review).
  *
- *   A · about     — basics, priorities, diet, and ONE "what have you noticed
- *                   lately?" check-in that decides which areas get a deep dive
- *   B · lifestyle — only the habits that matter for this person's areas
- *   C · feel      — deep dives, shown only for areas the person ticked in the
- *                   check-in or picked as a priority
+ *   A · about     — basics, up to 3 focus areas (priorities), diet, and an
+ *                   optional "anything else?" check-in that is only noted in
+ *                   the report — it never opens extra questions
+ *   B · lifestyle — only the habits that matter for the chosen focus areas
+ *   C · feel      — deep dives, shown only for the chosen focus areas
  *   D · safety    — one gate; detail only if the user has a condition/medication
  *
  * So a person with no concerns answers ~12 questions, and someone with several
@@ -16,13 +16,12 @@ import type { Option, Question } from "@/engine";
  * showIf). Prompts may use {name}. `insight` lines appear after an answer.
  */
 
-/** True when the person ticked any of `noticed` in the check-in or picked any of `priorities`. */
-const relevant = (noticed: string[], priorities: string[]): Question["showIf"] => ({
-  any: [
-    ...(noticed.length ? [{ answer: "checkin", in: noticed }] : []),
-    ...(priorities.length ? [{ answer: "priorities", in: priorities }] : []),
-  ],
-});
+/**
+ * True when the person picked any of these focus areas. Every follow-up is
+ * driven by the chosen focus areas only — the optional check-in never opens
+ * extra questions.
+ */
+const relevant = (priorities: string[]): Question["showIf"] => ({ answer: "priorities", in: priorities });
 
 const none = (label = "None of these"): Option => ({ value: "none", label, exclusive: true, summary: null });
 
@@ -76,6 +75,21 @@ const about: Question[] = [
       { min: 19, max: 39, summary: "{value}" },
       { min: 40, max: 54, summary: "{value}", reason: "You're over 40, when bone and heart health deserve more attention", effects: [{ area: "ageing", weight: 3 }] },
       { min: 55, summary: "{value}", reason: "You're over 55, when bones, heart and B12 absorption need extra support", effects: [{ area: "ageing", weight: 5 }, { area: "nutrients", weight: 2 }] },
+    ],
+  },
+  {
+    key: "country",
+    screen: "basics",
+    block: "about",
+    order: 4,
+    type: "single",
+    tier: "core",
+    prompt: "Do you live in India?",
+    why: "We compare your nutrients with India's guidelines (ICMR-NIN) if you live in India, or global ones if you don't — and use the matching BMI ranges.",
+    summaryTemplate: "You live {answer}.",
+    options: [
+      { value: "in", label: "Yes", summary: "in India" },
+      { value: "other", label: "No", summary: "outside India" },
     ],
   },
   {
@@ -137,9 +151,10 @@ const about: Question[] = [
     tier: "core",
     scoreTop: 3,
     isPriorityQuestion: true,
+    maxSelect: 3,
     prompt: "{name}, what are your top priorities right now?",
-    helper: "Pick as many as you like.",
-    why: "Your priorities always appear in your report, and we'll ask a little more about them.",
+    helper: "Pick up to 3 — we'll only ask about these.",
+    why: "Your report is built around these focus areas, and the questions that follow are only about them.",
     summaryTemplate: "Your priorities are {answer}.",
     options: [
       { value: "energy", label: "Energy", summary: "energy", effects: [{ area: "energy", weight: 6 }] },
@@ -219,9 +234,9 @@ const about: Question[] = [
     order: 11,
     type: "multi",
     tier: "core",
-    prompt: "{name}, which of these have you noticed lately?",
-    helper: "Pick all that apply — we'll only ask about what matters to you.",
-    why: "Instead of asking everyone about everything, we ask a few focused questions about what you tick here.",
+    prompt: "Anything else you've noticed lately, {name}?",
+    helper: "Optional — tick any that apply. We'll mention them in your report but won't ask more about them.",
+    why: "So your report can mention things outside your focus areas, without adding more questions.",
     summaryTemplate: "Lately you've noticed {answer}.",
     options: [
       { value: "tired", label: "Low energy or tiredness", summary: "low energy", reason: "You've been feeling low on energy", effects: [{ area: "energy", weight: 3 }] },
@@ -232,7 +247,7 @@ const about: Question[] = [
       { value: "focus", label: "Brain fog or poor focus", summary: "brain fog", reason: "You've had trouble focusing", effects: [{ area: "focus", weight: 3 }] },
       { value: "skin", label: "Skin, hair or nail concerns", summary: "skin, hair or nail concerns", reason: "You'd like healthier skin, hair or nails", effects: [{ area: "skin", weight: 2 }] },
       { value: "joints", label: "Stiff joints or aches", summary: "stiff joints", reason: "You've noticed stiff joints or aches", effects: [{ area: "ageing", weight: 2 }, { area: "bones", weight: 2 }] },
-      { value: "none", label: "None of these — I feel good", exclusive: true, summary: null, insight: "Great to hear! We'll focus on everyday nutrition and the priorities you picked." },
+      { value: "none", label: "Nothing else", exclusive: true, summary: null },
     ],
   },
 ];
@@ -285,14 +300,7 @@ const lifestyle: Question[] = [
     type: "single",
     tier: "core",
     // Vitamin D: bones, immunity, energy, plant-based diets and over-50s.
-    showIf: {
-      any: [
-        { answer: "checkin", in: ["tired", "colds", "joints"] },
-        { answer: "priorities", in: ["energy", "immunity", "ageing", "nutrients"] },
-        { answer: "diet", in: ["vegan"] },
-        { number: "age", gte: 50 },
-      ],
-    },
+    showIf: relevant(["energy", "immunity", "ageing", "nutrients", "bones"]),
     prompt: "How much time do you spend in direct sunlight?",
     why: "Sunlight is the main way your body makes vitamin D — and many people in India don't get enough.",
     summaryTemplate: "You get {answer}.",
@@ -309,7 +317,7 @@ const lifestyle: Question[] = [
     order: 5,
     type: "single",
     tier: "core",
-    showIf: relevant(["sleep", "focus", "tired", "skin"], ["sleep", "focus", "skin", "energy"]),
+    showIf: relevant(["sleep", "focus", "skin", "energy"]),
     prompt: "How many hours a day do you spend looking at screens?",
     why: "Long screen days affect focus, sleep and even skin.",
     summaryTemplate: "You spend {answer} on screens.",
@@ -326,7 +334,7 @@ const lifestyle: Question[] = [
     order: 6,
     type: "single",
     tier: "core",
-    showIf: relevant(["sleep", "stress", "tired"], ["sleep", "stress", "energy"]),
+    showIf: relevant(["sleep", "stress", "energy"]),
     prompt: "How many cups of tea or coffee do you have a day?",
     why: "Caffeine affects sleep and energy swings.",
     summaryTemplate: "You drink {answer}.",
@@ -343,7 +351,7 @@ const lifestyle: Question[] = [
     order: 7,
     type: "single",
     tier: "core",
-    showIf: relevant(["tired", "sleep", "gut"], ["liver", "ageing", "sleep", "energy"]),
+    showIf: relevant(["liver", "ageing", "sleep", "energy", "heart", "weight", "sugar"]),
     prompt: "How often do you drink alcohol?",
     why: "Your liver processes alcohol, so it helps us understand your liver-support needs.",
     summaryTemplate: "You drink alcohol {answer}.",
@@ -361,13 +369,7 @@ const lifestyle: Question[] = [
     order: 8,
     type: "single",
     tier: "core",
-    showIf: {
-      any: [
-        { answer: "checkin", in: ["colds", "skin"] },
-        { answer: "priorities", in: ["ageing", "immunity", "skin"] },
-        { number: "age", gte: 40 },
-      ],
-    },
+    showIf: relevant(["ageing", "immunity", "skin", "heart"]),
     prompt: "Do you smoke or use tobacco?",
     why: "Smoking increases oxidative stress and your need for antioxidants like vitamin C.",
     summaryTemplate: "{answer}.",
@@ -398,6 +400,7 @@ const habits: Question[] = [
     order: 10,
     type: "single",
     tier: "core",
+    showIf: relevant(["energy", "focus", "sleep", "gut", "immunity", "nutrients", "weight", "sugar"]),
     prompt: "What's your work pattern like?",
     why: "Shift work and long indoor days change sleep, energy and how much sunlight (vitamin D) you get.",
     summaryTemplate: "Your work is {answer}.",
@@ -423,60 +426,36 @@ const habits: Question[] = [
     type: "grid",
     tier: "core",
     prompt: "In a typical week, how often do you eat these?",
-    helper: "A rough idea is perfect — we use it to estimate how much of each nutrient your meals already give you.",
+    helper: "Just 4 quick rows — a rough idea is perfect. We use it to estimate how much of each nutrient your meals already give you.",
     why: "Your food is your main source of nutrients. Knowing roughly what you eat lets us show what your diet covers — and the gap, if any.",
     summaryTemplate: "In a typical week you eat {answer}.",
     options: FREQUENCY,
     rows: [
       {
         key: "grains",
-        section: "Base of your plate (macros)",
+        section: "Macros — carbs & protein",
         sectionHelper: "Your main sources of energy and protein",
-        label: "Rice, roti or millets",
-        helper: "Includes idli, dosa, poha, paratha, bhakri, ragi, bajra and bread",
-        summary: "rice, roti or millets",
+        label: "Carbs — rice, roti or millets",
+        helper: "Includes idli, dosa, poha, paratha, ragi, bajra and bread",
+        summary: "carbs (rice, roti or millets)",
       },
       {
-        key: "pulses",
-        label: "Dal, beans or chana",
-        helper: "Includes rajma, chole, sambar, sprouts and soy",
-        summary: "dal or beans",
-        effects: low([{ area: "nutrients", weight: 2 }, { area: "fitness", weight: 1 }, { area: "energy", weight: 1 }, { area: "weight", weight: 1 }]),
-        reasons: { never: "You rarely eat dal or beans, a key protein and iron source", w1: "You eat dal or beans only once or twice a week" },
-      },
-      {
-        key: "dairy",
-        label: "Milk, curd or paneer",
-        helper: "Includes dahi, lassi, buttermilk and cheese",
-        summary: "dairy",
-        showIf: { not: { answer: "diet", in: ["vegan"] } },
-        effects: { never: [{ area: "nutrients", weight: 3 }, { area: "bones", weight: 2 }], w1: [{ area: "nutrients", weight: 2 }, { area: "bones", weight: 1 }], w3: [{ area: "nutrients", weight: 1 }] },
-        reasons: { never: "You rarely have dairy", w1: "You have dairy only once or twice a week" },
-      },
-      {
-        key: "animal",
-        label: "Eggs, chicken, fish or mutton",
-        summary: "eggs, chicken, fish or mutton",
-        showIf: { answer: "diet", in: ["eggetarian", "nonveg"] },
-        effects: low([{ area: "ageing", weight: 1 }, { area: "nutrients", weight: 1 }]),
-        reasons: { never: "You rarely eat eggs, fish or meat", w1: "You eat eggs, fish or meat only now and then" },
-        variants: [{ when: { answer: "diet", in: ["eggetarian"] }, label: "Eggs" }],
-      },
-      {
-        key: "treats",
-        label: "Fried snacks, sweets or eating out",
-        helper: "Includes samosa, chips, mithai, sugary drinks and takeaway",
-        summary: "fried snacks, sweets or eating out",
-        effects: {
-          w3: [{ area: "liver", weight: 1 }, { area: "energy", weight: 1 }],
-          d1: [{ area: "liver", weight: 2 }, { area: "energy", weight: 2 }, { area: "gut", weight: 1 }, { area: "skin", weight: 1 }, { area: "ageing", weight: 1 }, { area: "weight", weight: 2 }, { area: "sugar", weight: 2 }, { area: "heart", weight: 1 }],
-          d2: [{ area: "liver", weight: 3 }, { area: "energy", weight: 2 }, { area: "gut", weight: 1 }, { area: "skin", weight: 1 }, { area: "ageing", weight: 1 }, { area: "weight", weight: 3 }, { area: "sugar", weight: 3 }, { area: "heart", weight: 2 }],
-        },
-        reasons: { d1: "You have fried, packaged or sugary food most days", d2: "You have fried, packaged or sugary food more than once a day" },
+        key: "protein",
+        label: "Protein — dal, paneer, curd or milk",
+        helper: "Includes rajma, chole, sprouts, lassi and soy",
+        summary: "protein foods",
+        effects: low([{ area: "nutrients", weight: 2 }, { area: "fitness", weight: 1 }, { area: "energy", weight: 1 }, { area: "weight", weight: 1 }, { area: "bones", weight: 1 }]),
+        reasons: { never: "You rarely eat protein-rich foods", w1: "You eat protein-rich foods only once or twice a week" },
+        // The examples follow how the person eats.
+        variants: [
+          { when: { answer: "diet", in: ["vegan"] }, label: "Protein — dal, chana, soy or tofu", helper: "Includes rajma, chole, sprouts, peanuts and soy milk" },
+          { when: { answer: "diet", in: ["eggetarian"] }, label: "Protein — dal, paneer, curd or eggs", helper: "Includes rajma, chole, sprouts, milk and lassi" },
+          { when: { answer: "diet", in: ["nonveg"] }, label: "Protein — dal, paneer, eggs, chicken or fish", helper: "Includes rajma, chole, curd, milk and mutton" },
+        ],
       },
       {
         key: "veg",
-        section: "Protective foods (micros)",
+        section: "Micros — vitamins & fibre",
         sectionHelper: "Your main sources of vitamins, minerals and fibre",
         label: "Vegetables and leafy greens",
         helper: "Includes palak, methi, saag, bhindi, gobhi, beans and gourds",
@@ -492,13 +471,6 @@ const habits: Question[] = [
         effects: low([{ area: "nutrients", weight: 2 }, { area: "immunity", weight: 1 }, { area: "ageing", weight: 1 }]),
         reasons: { never: "You rarely eat fruit", w1: "You eat fruit only once or twice a week" },
       },
-      {
-        key: "nuts",
-        label: "Nuts & seeds",
-        helper: "Includes almonds, peanuts, til and flaxseed",
-        summary: "nuts and seeds",
-        effects: { never: [{ area: "nutrients", weight: 1 }, { area: "heart", weight: 1 }] },
-      },
     ],
   },
   {
@@ -508,6 +480,7 @@ const habits: Question[] = [
     order: 11,
     type: "single",
     tier: "core",
+    showIf: relevant(["energy", "focus", "sleep", "gut", "immunity", "nutrients", "weight", "sugar"]),
     prompt: "How regular are your meals?",
     why: "Skipped or late meals affect energy, focus and digestion through the day.",
     summaryTemplate: "Your meals are {answer}.",
@@ -533,12 +506,7 @@ const habits: Question[] = [
     tier: "core",
     prompt: "How much water do you drink in a day?",
     why: "Even mild dehydration affects energy, digestion and skin.",
-    showIf: {
-      any: [
-        { answer: "checkin", in: ["gut", "tired", "skin"] },
-        { answer: "priorities", in: ["gut", "skin", "energy", "fitness"] },
-      ],
-    },
+    showIf: relevant(["gut", "skin", "energy", "fitness", "weight"]),
     summaryTemplate: "You drink {answer} of water a day.",
     options: [
       {
@@ -582,7 +550,7 @@ const feel: Question[] = [
     order: 1,
     type: "single",
     tier: "core",
-    showIf: relevant(["tired"], ["energy"]),
+    showIf: relevant(["energy"]),
     prompt: "How are your energy levels on a typical day?",
     why: "Energy dips are one of the most common signs that your body needs better nutritional support.",
     summaryTemplate: "Your energy is {answer}.",
@@ -621,7 +589,7 @@ const feel: Question[] = [
     order: 4,
     type: "single",
     tier: "core",
-    showIf: relevant(["sleep"], ["sleep"]),
+    showIf: relevant(["sleep"]),
     prompt: "How well are you sleeping, {name}?",
     why: "Sleep affects energy, mood, focus and immunity.",
     summaryTemplate: "You {answer}.",
@@ -659,7 +627,7 @@ const feel: Question[] = [
     order: 7,
     type: "single",
     tier: "core",
-    showIf: relevant(["stress"], ["stress"]),
+    showIf: relevant(["stress"]),
     prompt: "How would you rate your stress lately?",
     why: "Ongoing stress affects sleep, digestion, focus and energy.",
     summaryTemplate: "Your stress has been {answer}.",
@@ -698,7 +666,7 @@ const feel: Question[] = [
     order: 9,
     type: "single",
     tier: "core",
-    showIf: { all: [{ answer: "priorities", in: ["gut"] }, { not: { answer: "checkin", in: ["gut"] } }] },
+    showIf: relevant(["gut"]),
     prompt: "How's your digestion?",
     why: "Your gut affects energy, immunity and even mood.",
     summaryTemplate: "Your digestion is {answer}.",
@@ -717,7 +685,7 @@ const feel: Question[] = [
     prompt: "What do you notice?",
     helper: "Pick all that apply.",
     why: "Different symptoms point to different kinds of gut support.",
-    showIf: { any: [{ answer: "gut", in: ["issues"] }, { answer: "checkin", in: ["gut"] }] },
+    showIf: { answer: "gut", in: ["issues"] },
     summaryTemplate: "You notice {answer}.",
     options: [
       { value: "bloating", label: "Bloating", summary: "bloating", reason: "You get bloated", effects: [{ area: "gut", weight: 3 }] },
@@ -736,7 +704,7 @@ const feel: Question[] = [
     order: 13,
     type: "single",
     tier: "core",
-    showIf: relevant(["colds"], ["immunity"]),
+    showIf: relevant(["immunity"]),
     prompt: "How often do you catch a cold or fall ill?",
     why: "How often you fall ill is a simple signal of how your immune system is coping.",
     summaryTemplate: "You fall ill {answer}.",
@@ -770,7 +738,7 @@ const feel: Question[] = [
     order: 15,
     type: "single",
     tier: "core",
-    showIf: relevant(["focus"], ["focus"]),
+    showIf: relevant(["focus"]),
     prompt: "Have you been dealing with brain fog lately?",
     why: "Focus and memory depend on nutrients like B vitamins and iodine.",
     summaryTemplate: "Your focus is {answer}.",
@@ -806,7 +774,7 @@ const feel: Question[] = [
     order: 17,
     type: "multi",
     tier: "core",
-    showIf: relevant(["skin"], ["skin"]),
+    showIf: relevant(["skin"]),
     prompt: "Anything you'd like to improve about your skin, hair or nails?",
     helper: "Pick all that apply.",
     why: "Skin, hair and nails reflect your nutrition — biotin, zinc and vitamin C matter here.",
@@ -820,7 +788,7 @@ const feel: Question[] = [
     ],
   },
 
-  // Healthy ageing (unlocked by age 40+ or picking it as a priority)
+  // Healthy ageing / bones (only when picked as a focus area)
   {
     key: "ageing_signs",
     block: "feel",
@@ -830,7 +798,7 @@ const feel: Question[] = [
     prompt: "Do any of these apply to you?",
     helper: "Pick all that apply.",
     why: "Bones, joints and heart health become more important with every decade.",
-    showIf: { any: [{ number: "age", gte: 40 }, { answer: "priorities", in: ["ageing", "bones"] }, { answer: "checkin", in: ["joints"] }] },
+    showIf: relevant(["ageing", "bones"]),
     summaryTemplate: "You mentioned {answer}.",
     options: [
       { value: "joints", label: "Stiff joints", summary: "stiff joints", reason: "You have stiff joints", effects: [{ area: "ageing", weight: 3 }, { area: "bones", weight: 3 }, { area: "fitness", weight: 1 }] },
@@ -937,9 +905,7 @@ const feel: Question[] = [
     ],
   },
 
-  // Liver (unlocked by weekly alcohol or picking it as a priority)
-
-  // Periods (female, 19–55)
+  // Periods (women 19–55 who picked women's wellness, energy or nutrient gaps)
   {
     key: "periods",
     block: "feel",
@@ -949,7 +915,7 @@ const feel: Question[] = [
     prompt: "Do any of these apply to your periods?",
     helper: "Pick all that apply.",
     why: "Heavy periods increase iron needs, and PMS can affect energy and mood.",
-    showIf: { all: [{ answer: "sex", in: ["female"] }, { number: "age", gte: 19, lte: 55 }] },
+    showIf: { all: [{ answer: "sex", in: ["female"] }, { number: "age", gte: 19, lte: 55 }, { answer: "priorities", in: ["women", "energy", "nutrients"] }] },
     summaryTemplate: "You experience {answer}.",
     options: [
       { value: "heavy", label: "Heavy periods", summary: "heavy periods", reason: "Heavy periods raise your iron needs", effects: [{ area: "nutrients", weight: 3 }, { area: "energy", weight: 2 }] },

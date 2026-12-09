@@ -211,16 +211,17 @@ export const AREAS: FocusArea[] = [
       { key: "amla", weight: 2, why: "A traditional Ayurvedic fruit, rich in vitamin C." },
     ],
     tips: [
-      "Keep alcohol to a minimum and have alcohol-free days each week.",
-      "Cut back on fried and ultra-processed foods.",
       "Stay active — regular movement helps keep liver fat in check.",
+      "Go easy on fried and ultra-processed foods.",
+      "Drink water steadily through the day.",
     ],
+    conditionalTips: [{ text: "Keep alcohol to a minimum and have alcohol-free days each week.", when: { answer: "alcohol", in: ["weekly", "most"] } }],
   },
   {
     key: "nutrients",
     name: "Everyday Nutrient Gaps",
     order: 11,
-    copy: "Busy routines, limited sunlight and some diets make it hard to get every nutrient from food alone. COMPLETE+ helps fill the common gaps.",
+    copy: "It can be hard to get every vitamin and mineral from food alone, especially on busy days or some diets. COMPLETE+ helps fill the common gaps.",
     ingredients: [
       { key: "vitamin-b12", weight: 6, why: "100% of your daily B12 — hard to get from vegetarian and vegan diets." },
       { key: "vitamin-d3", weight: 6, why: "100% of your daily vitamin D — many people in India don't get enough." },
@@ -296,8 +297,9 @@ export const AREAS: FocusArea[] = [
     tips: [
       "Include strength training two or three times a week.",
       "Aim for 7–8 hours of sleep — recovery happens overnight.",
-      "Keep alcohol low; it affects sleep, energy and recovery.",
+      "Add protein to every meal — dal, paneer, curd, eggs or chana.",
     ],
+    conditionalTips: [{ text: "Keep alcohol low; it affects sleep, energy and recovery.", when: { answer: "alcohol", in: ["weekly", "most"] } }],
   },
   {
     key: "women",

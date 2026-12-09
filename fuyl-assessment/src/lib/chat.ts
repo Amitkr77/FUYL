@@ -1,15 +1,15 @@
 import "server-only";
-import { effectiveMode, type AssistedSettings } from "@/chat/settings";
+import type { AssistedSettings } from "@/chat/settings";
 import type { AiPort } from "@/chat/ai";
 import { env } from "@/lib/env";
 import { groqPort } from "@/lib/groq";
 import { recordAiUsage, reserveAiCall } from "@/lib/assisted";
 
 /** Settings an Assisted assessment runs with (snapshot taken at start). */
-export type ChatSettings = Pick<AssistedSettings, "mode" | "input" | "provider" | "model" | "dailyAiCap">;
+export type ChatSettings = Pick<AssistedSettings, "input" | "provider" | "model" | "dailyAiCap">;
 
 export function snapshot(s: AssistedSettings): ChatSettings {
-  return { mode: effectiveMode(s), input: s.input, provider: s.provider, model: s.model, dailyAiCap: s.dailyAiCap };
+  return { input: s.input, provider: s.provider, model: s.model, dailyAiCap: s.dailyAiCap };
 }
 
 /** The AI port for an assessment, or null for built-in understanding. */
