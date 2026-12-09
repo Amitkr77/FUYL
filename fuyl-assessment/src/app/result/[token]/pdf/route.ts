@@ -4,7 +4,8 @@ import type { AssessmentResult } from "@/engine";
 import { DISCLAIMER, SUPPORT } from "@/kb/copy";
 import { sha256 } from "@/lib/crypto";
 import { connectDB } from "@/lib/db";
-import { getProduct } from "@/lib/kb";
+import { getKnowledgeBase, getProduct } from "@/lib/kb";
+import { withoutGaps } from "@/engine/findings";
 import { ReportPdf } from "@/lib/pdf/ReportPdf";
 import { clientIp, rateLimitShared } from "@/lib/rateLimit";
 import { Submission } from "@/models/assessment";
@@ -23,8 +24,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   const doc = await Submission.findOne({ tokenHash: sha256(token) }, { result: 1, createdAt: 1 }).lean();
   if (!doc) return new Response("Not found", { status: 404 });
 
-  const result = doc.result as AssessmentResult;
-  const product = await getProduct();
+  const [product, kb] = await Promise.all([getProduct(), getKnowledgeBase()]);
+  // The gaps section can be switched off in Settings — also for reports made before.
+  const result = kb.settings.showGaps === false ? withoutGaps(doc.result as AssessmentResult) : (doc.result as AssessmentResult);
   const pdf = await renderToBuffer(
     createElement(ReportPdf, {
       result,

@@ -267,6 +267,8 @@ export interface EngineSettings {
   wellness?: { weights: Record<string, number> };
   /** Gap-driven questions: questions with a `gap` condition show when the food check points to that gap. Off by default. */
   gapQuestions?: boolean;
+  /** The "Your gaps & how COMPLETE+ fills them" section in reports. On unless set to false. */
+  showGaps?: boolean;
 }
 
 /**

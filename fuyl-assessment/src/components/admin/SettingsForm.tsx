@@ -43,6 +43,19 @@ export function SettingsForm({ initial, canEdit }: { initial: EngineSettings; ca
         </Field>
       </fieldset>
       <fieldset disabled={!canEdit} className="mt-6">
+        <legend className="mb-1 text-sm font-medium text-forest">Nutrient gaps in reports</legend>
+        <label className="flex items-start gap-2 text-sm text-forest">
+          <input type="checkbox" className="mt-1" checked={s.showGaps !== false} onChange={(e) => setS({ ...s, showGaps: e.target.checked })} />
+          <span>
+            Show the nutrient gaps section in reports
+            <span className="block text-xs text-muted">
+              &ldquo;Your gaps &amp; how COMPLETE+ fills them&rdquo;, its numbers and the takeaway that mentions them — on the web report, PDF and email. Off: reports (including
+              ones already made) use the focus-area takeaway instead.
+            </span>
+          </span>
+        </label>
+      </fieldset>
+      <fieldset disabled={!canEdit} className="mt-6">
         <legend className="mb-1 text-sm font-medium text-forest">Gap-driven questions</legend>
         <label className="flex items-start gap-2 text-sm text-forest">
           <input type="checkbox" className="mt-1" checked={Boolean(s.gapQuestions)} onChange={(e) => setS({ ...s, gapQuestions: e.target.checked })} />

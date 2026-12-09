@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Download, Info, Leaf, Mail, Phone, ShieldCheck, Sparkles } from "lucide-react";
 import type { AssessmentResult, ResultArea, SafetyNote } from "@/engine";
-import { showsOverallScore } from "@/engine/findings";
+import { showsOverallScore, withoutGaps } from "@/engine/findings";
 import { Reveal } from "@/components/motion/Reveal";
 import { Stagger, StaggerItem, WordReveal } from "@/components/result/Motion";
 import { AlsoNoted, FindingsCard, WhyThis, nutrientNote, type FindingStats } from "@/components/result/ReportSections";
@@ -23,7 +23,7 @@ import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { connectDB } from "@/lib/db";
 import { sha256 } from "@/lib/crypto";
 import { maskEmail } from "@/lib/email";
-import { getProduct } from "@/lib/kb";
+import { getKnowledgeBase, getProduct } from "@/lib/kb";
 import { Submission } from "@/models/assessment";
 import { DISCLAIMER, SUPPORT } from "@/kb/copy";
 
@@ -50,9 +50,10 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
   const doc = await loadResult(token);
   if (!doc) notFound();
 
-  const result = doc.result as AssessmentResult;
   // Live price/image from the latest fuyl.in sync (getProduct falls back safely).
-  const product = await getProduct();
+  const [product, kb] = await Promise.all([getProduct(), getKnowledgeBase()]);
+  // The gaps section can be switched off in Settings — also for reports made before.
+  const result = kb.settings.showGaps === false ? withoutGaps(doc.result as AssessmentResult) : (doc.result as AssessmentResult);
   const name = result.name;
   const created = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" }).format(new Date(doc.createdAt as Date));
   const checks = result.safety.notes.filter((n) => n.level === "consult" || n.level === "caution");

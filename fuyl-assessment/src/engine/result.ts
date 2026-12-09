@@ -161,7 +161,7 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
   const name = firstName(kb, answers);
   const showProduct = safety.level !== "stop";
   const nutrients = buildNutrients(kb, answers);
-  const gaps = showProduct ? buildGaps(answers, nutrients) : undefined;
+  const gaps = showProduct && kb.settings.showGaps !== false ? buildGaps(answers, nutrients) : undefined;
   const wellness = showProduct ? buildWellness(kb, answers) : undefined;
   const body = buildBody(answers);
   const shownKeys = new Set(areas.map((a) => a.key));

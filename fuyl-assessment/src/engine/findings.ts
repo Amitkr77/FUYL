@@ -143,6 +143,18 @@ const inText = (name: string) => {
  * COMPLETE+ fills it", then a few short points (gaps, focus areas, wellbeing,
  * BMI, safety). Everything else lives in its own section — no repeats here.
  */
+/**
+ * A stored report as it reads with the gaps section switched off (setting
+ * `showGaps: false`): no gaps, and the takeaway and summary points rebuilt
+ * without them. Everything it needs is already in the stored result.
+ */
+export function withoutGaps(r: AssessmentResult): AssessmentResult {
+  if (!r.gaps) return r;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { gaps: _gaps, ...rest } = r;
+  return { ...rest, findings: buildFindings({ name: r.name, areas: r.areas, safety: r.safety, showProduct: r.showProduct, wellness: r.wellness, body: r.body }) };
+}
+
 export function buildFindings(input: {
   name?: string;
   areas: ResultArea[];

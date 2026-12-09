@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildResult, type Answers } from "@/engine";
+import { withoutGaps } from "@/engine/findings";
 import { seedKnowledgeBase } from "@/kb";
 
 const kb = seedKnowledgeBase();
@@ -73,5 +74,23 @@ describe("gap report", () => {
 
   it("is absent without the food grid", () => {
     expect(buildResult(kb, without(base(), "diet_week")).gaps).toBeUndefined();
+  });
+});
+
+describe("hiding the gaps section (settings.showGaps = false)", () => {
+  it("builds new reports without gaps and with the focus-area takeaway", () => {
+    const off = { ...kb, settings: { ...kb.settings, showGaps: false } };
+    const r = buildResult(off, base());
+    expect(r.gaps).toBeUndefined();
+    expect(r.findings?.headline).not.toMatch(/low in/);
+  });
+
+  it("strips gaps from a stored report and rebuilds the takeaway without them", () => {
+    const stored = buildResult(kb, base());
+    expect(stored.gaps).toBeDefined();
+    const hidden = withoutGaps(stored);
+    expect(hidden.gaps).toBeUndefined();
+    expect(hidden.findings?.headline).toBe(buildResult({ ...kb, settings: { ...kb.settings, showGaps: false } }, base()).findings?.headline);
+    expect(hidden.findings?.points.some((p) => /gaps from your meals/i.test(p.text))).toBe(false);
   });
 });

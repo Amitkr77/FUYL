@@ -223,6 +223,7 @@ export const SettingsSchema = z
       .refine((b) => b.moderate < b.high, "Moderate must be below High"),
     wellness: z.object({ weights: z.record(z.string(), z.number().min(0).max(100)) }).strict().optional(),
     gapQuestions: z.boolean().optional(),
+    showGaps: z.boolean().optional(),
   })
   .strict();
 
