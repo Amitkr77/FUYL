@@ -107,7 +107,8 @@ describe("seed knowledge base — personas", () => {
       sleep_habits: { values: ["screens", "racing"] },
     });
     expect(asked).toContain("pregnancy");
-    expect(asked).toContain("periods");
+    // Periods are only asked when women's wellness, energy or nutrient gaps is a focus area.
+    expect(asked).not.toContain("periods");
     expect(asked).toContain("stress_impact");
     expect(result.name).toBe("Riya");
     expect(result.areas.slice(0, 2).map((a) => a.key).sort()).toEqual(["sleep", "stress"]);
@@ -129,14 +130,9 @@ describe("seed knowledge base — personas", () => {
     });
     expect(asked).not.toContain("pregnancy");
     expect(asked).not.toContain("periods");
-    // Vegans aren't asked about dairy (that row of the "typical week" grid is hidden for them).
-    expect(kb.questions.find((q) => q.key === "diet_week")!.rows!.find((r) => r.key === "dairy")!.showIf).toBeDefined();
-    const keys = result.areas.map((a) => a.key);
-    expect(keys[0]).toBe("fitness");
-    expect(keys).toContain("nutrients");
-    // B12 matters most for a vegan; each ingredient is listed once, under the
-    // highest-ranked area that links it.
-    expect(result.areas.flatMap((a) => a.ingredients.map((i) => i.key))).toContain("vitamin-b12");
+    // Only the chosen focus area; the vegan-diet and low-sun answers are reported as "also mentioned".
+    expect(result.areas.map((a) => a.key)).toEqual(["fitness"]);
+    expect(result.alsoNoted?.map((n) => n.key)).toContain("nutrients");
   });
 
   it.each([
@@ -167,14 +163,23 @@ describe("seed knowledge base — personas", () => {
     expect(typed("just feel better overall").result.areas[0].key).toBe("nutrients");
   });
 
-  it("over-55 unlocks the healthy-ageing deep dive", () => {
-    const { asked, result } = persona({ age: { number: 58 }, ageing_signs: { values: ["joints", "bones"] } });
+  it("age alone doesn't open the healthy-ageing questions; picking it does", () => {
+    const older = persona({ age: { number: 58 } });
+    expect(older.asked).not.toContain("ageing_signs");
+    expect(older.result.areas.map((a) => a.key)).not.toContain("ageing");
+    const { asked, result } = persona({ age: { number: 58 }, priorities: { values: ["ageing"] }, ageing_signs: { values: ["joints", "bones"] } });
     expect(asked).toContain("ageing_signs");
-    expect(result.areas.map((a) => a.key)).toContain("ageing");
+    expect(result.areas.map((a) => a.key)).toEqual(["ageing"]);
   });
 
-  it("a weekly drinker who eats out or has fried food daily gets the liver area", () => {
-    const week = { grains: "d2", dairy: "d1", animal: "w3", pulses: "d1", veg: "d1", fruits: "d1", nuts: "w1", treats: "d2" };
+  it("the liver alcohol tip appears only for people who said they drink weekly", () => {
+    const tips = (alcohol: string) => persona({ priorities: { values: ["liver"] }, alcohol: { values: [alcohol] } }).result.areas[0].tips;
+    expect(tips("weekly")[0]).toMatch(/alcohol/i);
+    expect(tips("never").join(" ")).not.toMatch(/alcohol/i);
+  });
+
+  it("a weekly drinker who picks liver support gets the liver area", () => {
+    const week = { grains: "d2", protein: "d1", veg: "d1", fruits: "d1" };
     const { result } = persona({ priorities: { values: ["liver"] }, alcohol: { values: ["weekly"] }, diet_week: { grid: week } });
     expect(result.areas.map((a) => a.key)).toContain("liver");
   });
@@ -228,7 +233,7 @@ describe("seed knowledge base — personas", () => {
       pregnancy: { values: ["no"] },
       priorities: { values: ["energy", "gut", "ageing"] },
       diet: { values: ["veg"] },
-      diet_week: { grid: { grains: "d2", dairy: "never", pulses: "w1", veg: "w3", fruits: "w1", nuts: "never", treats: "d1" } },
+      diet_week: { grid: { grains: "d2", protein: "w1", veg: "w3", fruits: "w1" } },
       activity: { values: ["regular"] },
       training: { values: ["strength", "yoga"] },
       alcohol: { values: ["weekly"] },

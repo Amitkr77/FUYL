@@ -8,17 +8,23 @@ const base: Answers = { name: { text: "Asha" }, sex: { values: ["female"] }, age
 const label = (answers: Answers, row: string) => renderQuestionByKey(kb, answers, "diet_week")!.rows!.find((r) => r.key === row)!.label;
 
 describe("food questions", () => {
-  it("uses India-wide wording (no location question); eggetarians see just \"Eggs\"", () => {
-    expect(kb.questions.some((q) => q.key === "country" || q.key === "state")).toBe(false);
-    expect(label(base, "grains")).toBe("Rice, roti or millets");
-    expect(label({ ...base, diet: { values: ["eggetarian"] } }, "animal")).toBe("Eggs");
-    expect(label({ ...base, diet: { values: ["nonveg"] } }, "animal")).toBe("Eggs, chicken, fish or mutton");
+  it("asks only \"Do you live in India?\" (no state); the protein row's examples follow the diet", () => {
+    expect(kb.questions.find((q) => q.key === "country")?.options?.map((o) => o.value)).toEqual(["in", "other"]);
+    expect(kb.questions.some((q) => q.key === "state")).toBe(false);
+    expect(label(base, "grains")).toBe("Carbs — rice, roti or millets");
+    expect(label(base, "protein")).toBe("Protein — dal, paneer, curd or milk");
+    expect(label({ ...base, diet: { values: ["vegan"] } }, "protein")).toBe("Protein — dal, chana, soy or tofu");
+    expect(label({ ...base, diet: { values: ["eggetarian"] } }, "protein")).toBe("Protein — dal, paneer, curd or eggs");
+    expect(label({ ...base, diet: { values: ["nonveg"] } }, "protein")).toBe("Protein — dal, paneer, eggs, chicken or fish");
   });
 
-  it("the food grid has two groups and at most 8 rows", () => {
-    const q = renderQuestionByKey(kb, { ...base, diet: { values: ["nonveg"] } }, "diet_week")!;
-    expect(q.rows!.length).toBeLessThanOrEqual(8);
-    expect(q.rows!.filter((r) => r.section).map((r) => r.section)).toEqual(["Base of your plate (macros)", "Protective foods (micros)"]);
+  it("the food grid is 4 rows in two groups: carbs & protein, then vegetables & fruit", () => {
+    for (const diet of ["veg", "vegan", "eggetarian", "nonveg", "jain"]) {
+      const q = renderQuestionByKey(kb, { ...base, diet: { values: [diet] } }, "diet_week")!;
+      expect(q.rows!.map((r) => r.key)).toEqual(["grains", "protein", "veg", "fruits"]);
+    }
+    const q = renderQuestionByKey(kb, base, "diet_week")!;
+    expect(q.rows!.filter((r) => r.section).map((r) => r.section)).toEqual(["Macros — carbs & protein", "Micros — vitamins & fibre"]);
   });
 });
 
@@ -28,6 +34,7 @@ describe("BMI", () => {
       buildBody({ height: { number: h }, weight: { number: w }, ...(country ? { country: { values: [country] } } : {}), ...(age ? { age: { number: age } } : {}) })!;
     expect(b(165, 62, "in")).toMatchObject({ bmi: 22.8, category: "healthy", standard: "asian", population: "Indian adults", healthyRange: [51, 62] });
     expect(b(165, 62)).toMatchObject({ standard: "asian", population: "Indian adults" }); // no country → India-first
+    expect(b(165, 62, "other")).toMatchObject({ standard: "who" }); // "No, I don't live in India" → WHO ranges
     expect(b(170, 72, "in")).toMatchObject({ bmi: 24.9, category: "overweight" }); // Asian: 23–24.9
     expect(b(170, 75, "in")).toMatchObject({ bmi: 26, category: "obese" }); // Asian: 25+
     expect(b(170, 75, "bd")).toMatchObject({ category: "obese", standard: "asian", population: "Asian adults" }); // Bangladesh: Asian cut-offs too

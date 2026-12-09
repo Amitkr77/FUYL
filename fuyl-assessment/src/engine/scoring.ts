@@ -1,4 +1,4 @@
-import type { Answers, Effect, EvalContext, KnowledgeBase, NumberBand, Option, Question } from "./types";
+import type { Answer, Answers, Effect, EvalContext, KnowledgeBase, NumberBand, Option, Question } from "./types";
 
 export function bandFor(q: Question, n: number | undefined): NumberBand | undefined {
   if (typeof n !== "number" || !q.bands) return undefined;
@@ -16,12 +16,26 @@ export function selectedOptions(q: Question, answers: Answers): Option[] {
  * in the answer (whole-word, any case), or the fallback entry (no words) when
  * none did.
  */
-export function keywordMatches(q: Question, text: string | undefined): Effect[] {
+export function keywordMatches(q: Question, answer: Answer | undefined): Effect[] {
+  const text = answer?.text;
   if (!q.keywordEffects?.length || !text?.trim()) return [];
+  // Areas matched by the AI (validated to be areas this question can score) win over keywords.
+  if (answer?.values?.length) {
+    const picked = matchableAreas(q).filter((e) => answer.values!.includes(e.area));
+    if (picked.length) return picked;
+  }
   const t = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
   const hit = q.keywordEffects.filter((k) => k.words.some((w) => t.includes(` ${w.toLowerCase()}`)));
   const chosen = hit.length ? hit : q.keywordEffects.filter((k) => !k.words.length);
   return chosen.flatMap((k) => k.effects);
+}
+
+/** The areas a goal question can be matched to: one positive effect per area, in KB order. */
+export function matchableAreas(q: Question): Effect[] {
+  const seen = new Set<string>();
+  return (q.keywordEffects ?? [])
+    .flatMap((k) => k.effects)
+    .filter((e) => e.weight > 0 && (seen.has(e.area) ? false : (seen.add(e.area), true)));
 }
 
 /** Effects + flags contributed by one answered question. */
@@ -30,7 +44,7 @@ export function contributions(q: Question, answers: Answers): { effects: Effect[
     const band = bandFor(q, answers[q.key]?.number);
     return { effects: band?.effects ?? [], flags: band?.flags ?? [] };
   }
-  if (q.type === "text") return { effects: keywordMatches(q, answers[q.key]?.text), flags: [] };
+  if (q.type === "text") return { effects: keywordMatches(q, answers[q.key]), flags: [] };
   if (q.type === "grid") {
     const g = answers[q.key]?.grid ?? {};
     return { effects: (q.rows ?? []).flatMap((r) => (g[r.key] ? (r.effects?.[g[r.key]] ?? []) : [])), flags: [] };

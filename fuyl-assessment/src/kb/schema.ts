@@ -152,6 +152,7 @@ export const FocusAreaSchema = z
     copy: Req(500),
     ingredients: z.array(AreaIngredientSchema).min(1).max(30),
     tips: z.array(Req(200)).max(10),
+    conditionalTips: z.array(z.object({ text: Req(200), when: ConditionSchema }).strict()).max(10).optional(),
   })
   .strict()
   .refine((a) => new Set(a.ingredients.map((i) => i.key)).size === a.ingredients.length, "Each ingredient can be linked once");

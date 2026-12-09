@@ -17,7 +17,7 @@ test("stressed desk worker on anxiety medicine → stress & sleep lead, consult 
     priorities: ["Stress", "Sleep"],
     diet: "Vegetarian",
     checkin: ["Feeling stressed or anxious", "Trouble sleeping"],
-    diet_week: { "Milk, curd, buttermilk or paneer": "3–6× a week", "*": "Daily" },
+    diet_week: { "Protein — dal, paneer, curd or milk": "3–6× a week", "*": "Daily" },
     activity: "Mostly sitting",
     screen: "More than 8 hours",
     caffeine: "4 or more",
@@ -31,7 +31,9 @@ test("stressed desk worker on anxiety medicine → stress & sleep lead, consult 
     medications: ["Sleep, anxiety or antidepressant medicine"],
   });
   expect(end).toBe("summary");
-  expect(asked).toEqual(expect.arrayContaining(["pregnancy", "diet_week", "supplements", "stress_impact", "periods", "medications"]));
+  expect(asked).toEqual(expect.arrayContaining(["pregnancy", "diet_week", "supplements", "stress_impact", "medications"]));
+  // Periods aren't asked: none of her focus areas is women's wellness, energy or nutrient gaps.
+  expect(asked).not.toContain("periods");
 
   await expect(page.getByRole("heading", { name: /Your report is ready, Riya/ })).toBeVisible();
   // The focus areas are shown plainly before the email step.
@@ -45,8 +47,8 @@ test("stressed desk worker on anxiety medicine → stress & sleep lead, consult 
   await expect(page.getByRole("heading", { name: "Before you start" })).toBeVisible();
   await expect(page.getByText("Sleep, anxiety or antidepressant medicine", { exact: true })).toBeVisible();
   const areas = await page.locator("article h3").allInnerTexts();
-  expect(areas.slice(0, 2).sort()).toEqual(["Sleep", "Stress"]);
-  await expect(page.getByText("You chose this as a top priority").first()).toBeVisible();
+  expect([...areas].sort()).toEqual(["Sleep", "Stress"]);
+  await expect(page.getByText("You've been under high stress").first()).toBeVisible();
 
   const cta = page.getByRole("link", { name: /Explore FUYL/ });
   const href = await cta.getAttribute("href");
@@ -56,9 +58,15 @@ test("stressed desk worker on anxiety medicine → stress & sleep lead, consult 
   const location = new URL(go.headers().location);
   expect(location.pathname).toBe("/products/fuyl-complete");
   expect(location.searchParams.get("utm_source")).toBe("fuyl-assessment");
+
+  // The answers behind a card are one tap away (detailed view).
+  await page.getByRole("link", { name: "View detailed report" }).first().click();
+  await page.waitForURL(/view=detailed/);
+  await page.getByText("Why am I seeing this?").first().click();
+  await expect(page.getByText("Everything in this card comes from these answers:").first()).toBeVisible();
 });
 
-test("vegan runner → fitness first, B12 surfaced; no female-only questions or dairy row", async ({ page }) => {
+test("vegan runner → only fitness as a focus area, diet noted; no female-only questions or dairy row", async ({ page }) => {
   const tracker = trackView(page);
   await startAssessment(page);
   const { asked } = await runAssessment(page, tracker, {
@@ -79,8 +87,10 @@ test("vegan runner → fitness first, B12 surfaced; no female-only questions or 
 
   await unlock(page, "arjun.e2e@example.com");
   const areas = await page.locator("article h3").allInnerTexts();
-  expect(areas[0]).toBe("Fitness & Recovery");
-  await expect(page.getByText("Vitamin B12").first()).toBeVisible();
+  expect(areas).toEqual(["Fitness & Recovery"]);
+  // Low energy was ticked in the check-in: mentioned, not explored.
+  expect(asked).not.toContain("energy");
+  await expect(page.getByRole("heading", { name: "Your answers also point to" }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Before you start" })).toHaveCount(0);
 });
 
@@ -110,10 +120,10 @@ test("thyroid medicine → consult note naming the right ingredients", async ({ 
   await expect(page.getByText("Consult your doctor before use.")).toBeVisible();
 });
 
-test("over-55 → healthy-ageing deep dive and result", async ({ page }) => {
+test("healthy ageing picked → its deep dive and result (age alone doesn't open it)", async ({ page }) => {
   const tracker = trackView(page);
   await startAssessment(page);
-  const { asked } = await runAssessment(page, tracker, { sex: "Male", age: "58", ageing_signs: ["Stiff joints", "Concern about bone health"] });
+  const { asked } = await runAssessment(page, tracker, { sex: "Male", age: "58", priorities: ["Healthy ageing"], ageing_signs: ["Stiff joints", "Concern about bone health"] });
   expect(asked).toContain("ageing_signs");
   await unlock(page, "ageing.e2e@example.com");
   expect(await page.locator("article h3").allInnerTexts()).toContain("Healthy Ageing");

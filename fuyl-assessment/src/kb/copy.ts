@@ -32,7 +32,7 @@ export const LOADER_STEPS = [
 ];
 
 export const HOW_TO_USE = [
-  { title: "One sachet daily", body: "Mix one 10 g sachet with 200 ml of chilled water or your smoothie — ideally every morning." },
+  { title: "One sachet daily", body: "Mix one 10 g sachet with 200 ml of chilled water or your smoothie." },
   { title: "Give it 30 days", body: "One box has 15 sachets. A full month is two boxes." },
   { title: "Stay consistent", body: "COMPLETE+ is designed to work better the longer you take it." },
 ];
@@ -40,7 +40,7 @@ export const HOW_TO_USE = [
 export const TIMELINE = [
   { when: "Week 1", body: "Your gut adapts to the new fibres and probiotic." },
   { when: "Weeks 2–3", body: "Most people notice changes in digestion and energy." },
-  { when: "Week 4", body: "Stress and sleep benefits begin to emerge." },
+  { when: "Week 4", body: "Improvements in stress levels and sleep quality may begin to emerge." }
 ];
 
 /** FUYL customer support, as published on fuyl.in. */

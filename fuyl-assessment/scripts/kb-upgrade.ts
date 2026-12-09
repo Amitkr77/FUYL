@@ -34,7 +34,8 @@ import type { KnowledgeBase, Question } from "../src/engine";
 
 const apply = process.argv.includes("--apply");
 /** Questions the seed retired. Only these are removed — anything your team added stays. */
-const RETIRED_QUESTIONS = ["dairy", "fish", "fruitveg", "staple", "protein", "energy_when", "sleep_habits", "gut_freq", "antibiotics", "fried", "eatout", "sugar", "fortified", "state", "country"];
+const SYNCED_AREAS = ["nutrients", "liver", "men"];
+const RETIRED_QUESTIONS = ["dairy", "fish", "fruitveg", "staple", "protein", "energy_when", "sleep_habits", "gut_freq", "antibiotics", "fried", "eatout", "sugar", "fortified", "state"];
 
 /** Stable comparison (key order doesn't matter). */
 const canon = (v: unknown): string =>
@@ -64,6 +65,14 @@ async function main() {
   // New focus areas first, so questions that score them validate.
   for (const a of seed.areas) {
     if (!kb.areas.some((x) => x.key === a.key)) step("area", a, undefined, a.key, `+ focus area "${a.key}" (new)`);
+  }
+  // Areas whose wording was corrected for evidence-based reporting (no assumed habits).
+  for (const key of SYNCED_AREAS) {
+    const fresh = seed.areas.find((a) => a.key === key);
+    const cur = kb.areas.find((a) => a.key === key);
+    if (!fresh || !cur) continue;
+    const next = { ...cur, copy: fresh.copy, tips: fresh.tips, conditionalTips: fresh.conditionalTips };
+    if (canon(next) !== canon(cur)) step("area", next, key, key, `~ focus area "${key}": copy/tips (only what was answered)`);
   }
   for (const q of seed.questions) {
     if (!kb.questions.some((x) => x.key === q.key)) step("question", q, undefined, q.key, `+ question "${q.key}" (new)`);

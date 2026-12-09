@@ -261,7 +261,15 @@ export function ReportPdf({
                   <Text style={{ width: 20, fontSize: 8.5, fontWeight: 600, textAlign: "right" }}>{p.score}</Text>
                 </View>
               ))}
-              <Text style={{ fontSize: 7, color: C.muted, marginTop: 2 }}>Higher is better. Based on how you feel and your habits, not a medical test.</Text>
+              {(result.wellness.notAssessed ?? []).map((p) => (
+                <View key={p.key} style={{ flexDirection: "row", alignItems: "center", marginBottom: 3 }}>
+                  <Text style={{ width: 80, fontSize: 8.5, color: C.muted }}>{p.name}</Text>
+                  <Text style={{ flex: 1, fontSize: 8, color: C.muted, marginHorizontal: 6 }}>{p.mentioned ? "Not assessed — you mentioned this, but we didn’t ask more" : "Not assessed — we didn’t ask about this"}</Text>
+                </View>
+              ))}
+              <Text style={{ fontSize: 7, color: C.muted, marginTop: 2 }}>
+                Higher is better. Based only on what you told us{result.wellness.notAssessed?.length ? ` (${result.wellness.pillars.length} of ${result.wellness.pillars.length + result.wellness.notAssessed.length} areas)` : ""}, not a medical test.
+              </Text>
             </View>
           </View>
         )}
@@ -326,8 +334,8 @@ export function ReportPdf({
               <Text style={{ ...s.p, marginTop: 6 }}>{a.copy}</Text>
               {(a.isPriority || a.reasons.length > 0) && (
                 <View style={{ marginTop: 6 }}>
-                  <Text style={{ fontSize: 8, fontWeight: 600, color: C.teal, marginBottom: 2 }}>WHY THIS MATTERS FOR YOU</Text>
-                  {a.isPriority && <Text style={{ fontSize: 9 }}>• You chose this as a priority</Text>}
+                  <Text style={{ fontSize: 8, fontWeight: 600, color: C.teal, marginBottom: 2 }}>WHY THIS IS IN YOUR REPORT</Text>
+                  {a.isPriority && <Text style={{ fontSize: 9 }}>• You chose this as a focus area</Text>}
                   {a.reasons.map((r) => (
                     <Text key={r} style={{ fontSize: 9 }}>
                       • {r}
@@ -349,6 +357,17 @@ export function ReportPdf({
               )}
             </View>
           ))}
+          {result.alsoNoted && result.alsoNoted.length > 0 && (
+            <View style={{ ...s.card, marginTop: 10 }} wrap={false}>
+              <Text style={{ fontSize: 8, fontWeight: 600, color: C.teal, marginBottom: 2 }}>YOUR ANSWERS ALSO POINT TO</Text>
+              <Text style={{ fontSize: 8, color: C.muted, marginBottom: 4 }}>From your answers, outside your focus areas — not assessed further.</Text>
+              {result.alsoNoted.map((n) => (
+                <Text key={n.key} style={{ fontSize: 9 }}>
+                  • {n.name}: {n.reasons.join("; ")}
+                </Text>
+              ))}
+            </View>
+          )}
           <Footer name={name} />
         </Page>
       )}

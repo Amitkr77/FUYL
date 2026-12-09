@@ -13,9 +13,9 @@ const base: Answers = {
   diet: { values: ["veg"] },
 };
 
-describe("no selection limits", () => {
-  it("the seed has no maxSelect caps, and still validates", () => {
-    expect(kb.questions.filter((q) => q.maxSelect)).toEqual([]);
+describe("focus areas", () => {
+  it("only the focus-area question is capped (at 3), and the seed validates", () => {
+    expect(kb.questions.filter((q) => q.maxSelect).map((q) => [q.key, q.maxSelect])).toEqual([["priorities", 3]]);
     expect(KnowledgeBaseSchema.safeParse(kb).success).toBe(true);
   });
 
@@ -26,12 +26,12 @@ describe("no selection limits", () => {
     expect(Object.keys(capped).some((a) => uncapped[a] > capped[a])).toBe(true);
   });
 
-  it("every priority the user picks appears in the report, even more than topAreas", () => {
-    const picks = ["energy", "gut", "immunity", "stress", "sleep"];
-    const r = buildResult(kb, { ...base, priorities: { values: picks } });
-    const shown = r.areas.filter((a) => a.isPriority).length;
-    expect(shown).toBeGreaterThanOrEqual(5);
-    expect(r.areas.length).toBeGreaterThan(kb.settings.topAreas);
+  it("the report's focus areas are exactly the ones picked — nothing added", () => {
+    const picks = ["energy", "gut", "immunity"];
+    const r = buildResult(kb, { ...base, priorities: { values: picks }, checkin: { values: ["sleep", "stress"] } });
+    expect(r.areas.map((a) => a.key).sort()).toEqual([...picks].sort());
+    // Check-in ticks outside the focus areas are reported as mentioned, not as focus areas.
+    expect(r.alsoNoted?.map((n) => n.key)).toEqual(expect.arrayContaining(["sleep", "stress"]));
   });
 });
 
@@ -63,7 +63,7 @@ describe("India vs global nutrient comparison", () => {
 describe("summary of findings", () => {
   it("leads with the focus areas, then safety, nutrition and ingredients", () => {
     const r = buildResult(kb, { ...base, priorities: { values: ["energy", "sleep"] } });
-    expect(r.findings!.headline).toMatch(/^Riya, your top focus areas are /);
+    expect(r.findings!.headline).toMatch(/^Riya, your chosen focus areas are /);
     const kinds = r.findings!.points.map((p) => p.kind);
     expect(kinds).toContain("focus");
     expect(kinds).toContain("safety");
@@ -86,8 +86,9 @@ describe("summary of findings", () => {
 describe("report visuals data", () => {
   const r = buildResult(kb, { ...base, priorities: { values: ["energy", "sleep"] }, checkin: { values: ["tired", "sleep"] } });
 
-  it("profile covers every focus area with a 0–100 match, flagging the ones in the report", () => {
-    expect(r.profile).toHaveLength(kb.areas.length);
+  it("profile covers only areas the answers touched (0–100), flagging the ones in the report", () => {
+    expect(r.profile!.length).toBeLessThan(kb.areas.length);
+    for (const p of r.profile!) expect(p.isPriority || p.match > 0).toBe(true);
     for (const p of r.profile!) {
       expect(p.match).toBeGreaterThanOrEqual(0);
       expect(p.match).toBeLessThanOrEqual(100);

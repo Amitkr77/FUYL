@@ -167,6 +167,8 @@ export interface FocusArea {
   copy: string;
   ingredients: AreaIngredient[];
   tips: string[];
+  /** Tips shown (before the general ones) only when their condition holds — e.g. the alcohol tip only for people who drink weekly. */
+  conditionalTips?: { text: string; when: Condition }[];
   order: number;
 }
 
@@ -337,9 +339,27 @@ export interface ResultArea {
   /** 0–100, share of the maximum reachable score. */
   match: number;
   reasons: string[];
+  /** Keys of the questions whose answers raised this area (traceability: "Why am I seeing this?"). */
+  evidence?: string[];
   ingredients: ResultIngredient[];
   tips: string[];
   isPriority: boolean;
+}
+
+/** An area outside the chosen focus areas that the person's answers mentioned — reported, not explored. */
+export interface NotedArea {
+  key: string;
+  name: string;
+  reasons: string[];
+  evidence: string[];
+}
+
+/** One wellness pillar that was assessed, with the questions it was scored from. */
+export interface WellnessPillar {
+  key: string;
+  name: string;
+  score: number;
+  evidence?: string[];
 }
 
 export interface SafetyNote {
@@ -394,7 +414,7 @@ export interface BlendSummary {
 }
 
 export interface Finding {
-  kind: "focus" | "safety" | "nutrition" | "ingredients" | "wellness" | "diet" | "body";
+  kind: "focus" | "safety" | "nutrition" | "ingredients" | "wellness" | "diet" | "body" | "noted" | "unassessed";
   text: string;
 }
 
@@ -431,7 +451,13 @@ export interface AssessmentResult {
     healthyRange: [number, number];
   };
   /** Overall wellness score (higher = doing better) and its pillars. */
-  wellness?: { score: number; label: string; pillars: { key: string; name: string; score: number }[] };
+  /**
+   * Overall wellness, from the assessed pillars only. Pillars with no answers
+   * behind them are listed in notAssessed instead of being scored.
+   */
+  wellness?: { score: number; label: string; pillars: WellnessPillar[]; notAssessed?: { key: string; name: string; mentioned?: boolean }[] };
+  /** Areas outside the focus areas that answers mentioned (e.g. check-in ticks). */
+  alsoNoted?: NotedArea[];
   /** Every focus area's match, for the profile chart. */
   profile?: ProfileArea[];
   /** The formula by blend, with the ingredients matched to this person. */

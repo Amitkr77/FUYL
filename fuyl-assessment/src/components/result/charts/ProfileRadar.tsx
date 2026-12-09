@@ -29,6 +29,7 @@ function labelLines(name: string): string[] {
 
 export function ProfileRadar({ profile, compact = false }: { profile: ProfileArea[]; compact?: boolean }) {
   const n = profile.length;
+  const others = profile.filter((p) => !p.isPriority).length;
   if (n < 3) return null;
   const pts = profile.map((p, i) => point(i, n, p.match));
   const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
@@ -41,7 +42,7 @@ export function ProfileRadar({ profile, compact = false }: { profile: ProfileAre
         Where your answers point
       </h2>
       <p className="mt-1.5 text-sm text-muted">
-        {compact ? "Match across all 11 areas. Bolder = in your report." : "How strongly each of the 11 focus areas matches your answers (outer ring = 100%). The bolder areas are in your report."}
+        {compact ? `Your focus areas (bolder) and ${others} other area${others === 1 ? "" : "s"} your answers point to.` : `How strongly your answers point to each area (outer ring = 100%). Bolder = your focus areas; areas you weren't asked about aren't shown.`}
       </p>
 
       <div className={compact ? "mt-3" : "mt-6 grid items-center gap-6 md:grid-cols-[1.35fr_1fr]"}>

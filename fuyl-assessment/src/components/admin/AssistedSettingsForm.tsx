@@ -90,18 +90,6 @@ export function AssistedSettingsForm({ initial, canEdit, hasKey }: { initial: As
           />
         </Group>
 
-        <Group label="Conversation mode">
-          <Choice
-            name="mode"
-            value={builtin ? "hybrid" : s.mode}
-            onChange={(mode) => setS({ ...s, mode })}
-            options={[
-              { value: "hybrid", label: "Hybrid", hint: "One question at a time, in the usual order. AI only turns a typed answer into the matching option. Most predictable." },
-              { value: "full", label: "Full AI", hint: builtin ? "Needs an AI provider." : "AI can pick up several answers from one reply (e.g. “vegetarian, not pregnant”), so people skip questions they’ve already answered. The engine still validates every answer and decides safety.", disabled: builtin },
-            ]}
-          />
-        </Group>
-
         <Group label="How people answer">
           <Choice
             name="input"
@@ -132,7 +120,7 @@ export function AssistedSettingsForm({ initial, canEdit, hasKey }: { initial: As
             className={btn("primary")}
             onClick={() =>
               start(async () => {
-                const r = await saveAssistedSettingsAction({ ...s, mode: builtin ? "hybrid" : s.mode });
+                const r = await saveAssistedSettingsAction(s);
                 if (r.ok) {
                   setIssues({});
                   setMsg("Saved.");

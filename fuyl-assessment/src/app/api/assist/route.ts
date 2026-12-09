@@ -53,7 +53,7 @@ export async function POST(req: Request) {
     const kb = await getKnowledgeBase();
     const settings = (session.chat.settings ?? {}) as Partial<ChatSettings>;
     const r = await assistTurn(
-      { kb, mode: settings.mode === "full" ? "full" : "hybrid", ai: aiFor(settings), answers: sessionAnswers(session), path: session.path },
+      { kb, ai: aiFor(settings), answers: sessionAnswers(session), path: session.path },
       body.data.key,
       body.data.text,
     );

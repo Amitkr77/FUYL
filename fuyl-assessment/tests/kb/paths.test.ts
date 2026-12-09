@@ -50,13 +50,27 @@ describe("question paths are personalised", () => {
     expect(common.length).toBeLessThanOrEqual(22);
   });
 
-  it("deep dives appear only for areas the person ticked or prioritised", () => {
+  it("deep dives appear only for the chosen focus areas — check-in ticks open nothing", () => {
     expect(people.healthy).not.toContain("sleep");
     expect(people.healthy).not.toContain("stress");
-    expect(people.stressed).toEqual(expect.arrayContaining(["sleep", "sleep_hours", "stress", "stress_impact", "focus"]));
-    // Ticking digestive discomfort skips the "how's your digestion?" gate and goes straight to details.
-    expect(people.gut60).not.toContain("gut");
-    expect(people.gut60).toContain("gut_issues");
+    expect(people.stressed).toEqual(expect.arrayContaining(["sleep", "sleep_hours", "stress", "stress_impact"]));
+    // Ticked "brain fog" and "low energy" in the check-in, but didn't pick them: not asked.
+    expect(people.stressed).not.toContain("focus");
+    expect(people.stressed).not.toContain("energy");
+    // Gut is a focus area, so the gut question is asked; ageing too (not because of age).
+    expect(people.gut60).toEqual(expect.arrayContaining(["gut", "ageing_signs"]));
+    // A 62-year-old who picked only gut isn't asked about ageing or smoking.
+    const gutOnly = walk({ sex: "female", age: 62, pregnancy: "no", priorities: ["gut"], diet: "veg", checkin: ["joints"] });
+    expect(gutOnly).not.toContain("ageing_signs");
+    expect(gutOnly).not.toContain("smoke");
+    expect(gutOnly).not.toContain("periods");
+  });
+
+  it("periods are asked only of women 19–55 who picked a related focus area", () => {
+    const sleepOnly = walk({ sex: "female", age: 30, pregnancy: "no", priorities: ["sleep"], diet: "veg", checkin: ["none"] });
+    const women = walk({ sex: "female", age: 30, pregnancy: "no", priorities: ["women"], diet: "veg", checkin: ["none"] });
+    expect(sleepOnly).not.toContain("periods");
+    expect(women).toContain("periods");
   });
 
   it("safety questions are still asked of everyone", () => {
@@ -77,13 +91,14 @@ function screens(asked: string[]): number {
 }
 
 describe("the assessment is short", () => {
-  it("someone with no concerns sees about 15 screens", () => {
-    expect(screens(people.healthy)).toBeLessThanOrEqual(16);
-    expect(screens(people.runner)).toBeLessThanOrEqual(17);
+  it("one focus area: about 13 screens", () => {
+    expect(screens(people.healthy)).toBeLessThanOrEqual(14);
+    expect(screens(people.runner)).toBeLessThanOrEqual(14);
   });
 
-  it("someone with several concerns sees about 25 screens", () => {
-    expect(screens(people.stressed)).toBeLessThanOrEqual(26);
-    expect(screens(people.gut60)).toBeLessThanOrEqual(24);
+  it("two or three focus areas: under 20 screens", () => {
+    expect(screens(people.stressed)).toBeLessThanOrEqual(19);
+    expect(screens(people.gut60)).toBeLessThanOrEqual(18);
   });
 });
+

@@ -163,28 +163,22 @@ describe("summary", () => {
 });
 
 describe("result", () => {
-  it("ranks user priorities first, with levels, reasons and de-duplicated ingredients", () => {
+  it("shows only the chosen focus areas; other answered areas are 'also noted'", () => {
     const r = buildResult(kb, { ...base, sleep: { values: ["poor"] } });
     expect(r.kbVersion).toBe(7);
     expect(r.name).toBe("Riya");
-    // Both priorities first, ordered by match %; then the best non-priority area.
-    expect(r.areas.map((a) => a.key)).toEqual(["energy", "gut", "sleep"]);
-    expect(r.areas[0].isPriority).toBe(true);
-    expect(r.areas[2].isPriority).toBe(false);
+    // Exactly the two priorities, ordered by match % — sleep isn't added on top.
+    expect(r.areas.map((a) => a.key)).toEqual(["energy", "gut"]);
+    expect(r.areas.every((a) => a.isPriority)).toBe(true);
+    // Sleep was raised by an answer, so it's reported as mentioned, with that answer.
+    expect(r.alsoNoted).toEqual([{ key: "sleep", name: "Sleep", reasons: ["You don't sleep well"], evidence: ["sleep"] }]);
 
     const energy = r.areas.find((a) => a.key === "energy")!;
     expect(energy.reasons[0]).toBe("You hit an afternoon slump");
+    expect(energy.evidence).toContain("energy");
     expect(energy.ingredients.map((i) => i.key)).toEqual(["b12", "iron", "ash"]);
     expect(energy.ingredients[0]).toMatchObject({ name: "Vitamin B12", dose: "2.2 mcg", why: "B12 supports energy" });
     expect(energy.tips).toHaveLength(2);
-
-    // Ashwagandha is listed under Energy first; Sleep shows Magnesium, then
-    // tops up with Ashwagandha marked as shared so the card isn't thin.
-    const sleep = r.areas.find((a) => a.key === "sleep")!;
-    expect(sleep.ingredients.map((i) => [i.key, i.sharedWith])).toEqual([
-      ["mag", undefined],
-      ["ash", "Energy"],
-    ]);
 
     for (const a of r.areas) {
       expect(a.match).toBeGreaterThan(0);
@@ -193,8 +187,7 @@ describe("result", () => {
     }
     expect(r.showProduct).toBe(true);
     expect(r.safety.level).toBe("none");
-    expect(r.coverage.areaCount).toBe(3);
-    expect(r.coverage.ingredientCount).toBe(7);
+    expect(r.coverage.areaCount).toBe(2);
   });
 
   it("is deterministic", () => {

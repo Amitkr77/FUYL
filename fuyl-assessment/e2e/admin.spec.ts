@@ -144,7 +144,7 @@ test.describe("admin", () => {
     }
   });
 
-  test("assisted: typed answers are visible to admins; settings switch to built-in / own-words-only and to Full AI", async ({ page, browser }) => {
+  test("assisted: typed answers are visible to admins; settings switch to built-in / own-words-only and back to AI", async ({ page, browser }) => {
     await page.goto("/admin/assisted");
     await expect(page.getByRole("heading", { name: "Assisted assessment", exact: true })).toBeVisible();
     // The user project's assisted assessment is listed, with its typed answers.
@@ -155,7 +155,6 @@ test.describe("admin", () => {
     await page.goto("/admin/assisted");
     await page.getByRole("radio", { name: /Built-in \(no AI\)/ }).check();
     await page.getByRole("radio", { name: /Own words only/ }).check();
-    await expect(page.getByRole("radio", { name: /Full AI/ })).toBeDisabled();
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
 
@@ -183,16 +182,18 @@ test.describe("admin", () => {
     expect(await calls()).toBe(before);
     await a.ctx.close();
 
-    // Full AI: one typed reply can answer several questions, which are then skipped.
+    // AI: a typed reply answers only the question on screen — later questions are still asked, never inferred.
     await page.getByRole("radio", { name: /Groq/ }).check();
     await page.getByRole("radio", { name: /Answer options \+ own words/ }).check();
-    await page.getByRole("radio", { name: /Full AI/ }).check();
+    // The old "Full AI" mode is gone.
+    await expect(page.getByRole("radio", { name: /Full AI/ })).toHaveCount(0);
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
     const b = await start();
     await b.user.locator("main form input:not([inert] *)").first().fill("Dev");
     await b.user.getByRole("button", { name: "Continue" }).click();
     await b.user.getByRole("radio", { name: "Male", exact: true }).click();
+    await b.user.getByRole("radio", { name: "Yes", exact: true }).click();
     await expect(b.user.getByRole("heading", { name: "How old are you?" })).toBeVisible();
     await b.user.getByRole("button", { name: "Continue" }).waitFor();
     await b.user.locator("main form input:not([inert] *)").first().fill("34");
@@ -204,12 +205,11 @@ test.describe("admin", () => {
     await expect(b.user.getByText(/top priorities right now/)).toBeVisible();
     await b.user.getByLabel("Answer in your own words").fill("energy; vegetarian");
     await b.user.getByRole("button", { name: "Send answer" }).click();
-    await expect(b.user.getByText(/Diet: Vegetarian/)).toBeVisible();
-    await expect(b.user.getByRole("heading", { name: "How do you usually eat?" })).toHaveCount(0);
+    await expect(b.user.getByRole("heading", { name: "How do you usually eat?" })).toBeVisible();
+    await expect(b.user.getByText(/Diet: Vegetarian/)).toHaveCount(0);
     await b.ctx.close();
 
-    // Restore the defaults.
-    await page.getByRole("radio", { name: /Hybrid/ }).check();
+    // Save again (logged in the activity feed).
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
     await page.goto("/admin/activity");

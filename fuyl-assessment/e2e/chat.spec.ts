@@ -69,13 +69,14 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await expect(page.getByRole("heading", { name: "Nice to meet you, Riya. Which best describes you?" })).toBeVisible();
   await expect(page.getByText("Noted: Riya")).toBeVisible();
 
-  // Sex and age share a card: tap an option, and the age can be typed in words.
+  // Sex, age and "Do you live in India?" share a card: tap the options, and the age can be typed in words.
   await page.getByRole("radio", { name: "Female", exact: true }).click();
+  await page.getByRole("radio", { name: "Yes", exact: true }).click();
   await typeAnswer(page, "I'm thirty one", AGE_Q);
 
-  // No location question: straight on to the pregnancy check.
+  // Just the yes/no location question (no state): on to the pregnancy check.
   await expect(page.getByRole("heading", { name: /pregnant/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Where do you live?" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Which state or union territory?" })).toHaveCount(0);
 
   await ownWords(page, "none of these");
   // Height and weight (for BMI) share a card; units are understood ("5 ft 3" → 160 cm).
@@ -85,9 +86,9 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await page.locator("main form input:not([inert] *)").nth(1).fill("58");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText(/top priorities/)).toBeVisible();
-  // No selection limit: pick five.
-  await ownWords(page, "energy, sleep, gut, stress and immunity");
-  await expect(page.getByText("Noted: Energy, Gut health, Immunity, Stress, Sleep")).toBeVisible();
+  // Up to 3 focus areas.
+  await ownWords(page, "energy, sleep and gut");
+  await expect(page.getByText("Noted: Energy, Gut health, Sleep")).toBeVisible();
   await expect(page.getByRole("heading", { name: "How do you usually eat?" })).toBeVisible();
   await expect.poll(() => { const v = tracker.get(); return v?.kind === "question" ? v.question.key : null; }).toBe("diet");
   expect(await aiCalls(page)).toBeGreaterThan(before);
@@ -101,12 +102,12 @@ test("own words + taps, understood by AI, through to the report and email", asyn
 
   // Report: summary of findings first, every priority shown, India vs global table.
   // Summary: headline, numbers at a glance, focus-area cards and "Where FUYL fits".
-  await expect(page.getByText(/^Riya, your top focus areas are/)).toBeVisible();
+  await expect(page.getByText(/^Riya, your chosen focus areas are/)).toBeVisible();
   await expect(page.getByRole("list", { name: "Your results at a glance" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Where FUYL fits" })).toBeVisible();
   await expect(page.getByText("FUYL is a dietary supplement, not a replacement for a varied diet.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Explore FUYL/ })).toHaveAttribute("href", /^\/go\//);
-  for (const area of ["Energy", "Sleep", "Gut Health", "Stress", "Immunity"]) {
+  for (const area of ["Energy", "Sleep", "Gut Health"]) {
     await expect(page.getByRole("heading", { name: area, exact: true }).first()).toBeVisible();
   }
   // The report opens on the summary; the charts are in the detailed view.
@@ -161,6 +162,7 @@ test("an unclear typed answer gets a gentle follow-up and the question stays", a
   await typeAnswer(page, "Meera", NAME_Q);
   // Sex + age share a tap card; the own-words box is on single questions such as pregnancy.
   await page.getByRole("radio", { name: "Female", exact: true }).click();
+  await page.getByRole("radio", { name: "Yes", exact: true }).click();
   await typeAnswer(page, "32", AGE_Q);
   await expect(page.getByRole("heading", { name: /pregnant/ })).toBeVisible();
   await ownWords(page, "blue");
@@ -179,6 +181,7 @@ test("if the AI is down, typed answers are still understood (built-in fallback)"
   await startAssisted(page, "assisted.fallback@example.com");
   await typeAnswer(page, "Asha", NAME_Q);
   await page.getByRole("radio", { name: "Female", exact: true }).click();
+  await page.getByRole("radio", { name: "Yes", exact: true }).click();
   await typeAnswer(page, "34", AGE_Q);
   await expect(page.getByRole("heading", { name: /pregnant/ })).toBeVisible();
   await ownWords(page, "__ai_down none of these");
@@ -190,6 +193,7 @@ test("under 19 stops, with the usual way back to correct the age", async ({ page
   await startAssisted(page, "assisted.teen@example.com");
   await typeAnswer(page, "Ananya", NAME_Q);
   await page.getByRole("radio", { name: "Female", exact: true }).click();
+  await page.getByRole("radio", { name: "Yes", exact: true }).click();
   await typeAnswer(page, "seventeen", AGE_Q);
   await expect(page.getByText("Made a mistake? Use the back arrow above to change your answer.")).toBeVisible();
 });
