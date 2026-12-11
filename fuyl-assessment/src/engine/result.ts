@@ -199,15 +199,21 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers, opts: BuildO
   const toResultConcern = (c: NonNullable<KnowledgeBase["concerns"]>[number], fromOther: boolean): ResultConcern | null => {
     const area = kb.areas.find((a) => a.key === c.area);
     if (!area) return null;
+    // The follow-up answer goes first: its foods, habits and preferred supplements.
+    const answer = c.detail?.options.find((o) => o.value === answers[`detail_${c.key}`]?.values?.[0]);
+    const first = new Set(answer?.supplements ?? []);
+    const supplements = [...c.supplements.filter((sp) => first.has(sp.name)), ...c.supplements.filter((sp) => !first.has(sp.name))];
+    const uniq = (xs: string[]) => [...new Set(xs)];
     return {
       key: c.key,
       area: area.key,
       areaName: area.name,
       title: c.title,
       label: c.label,
-      foods: foodsForDiet(c.foods, diet),
-      habits: c.habits,
-      supplements: c.supplements.map((sp) => (alreadyTaking(sp.name, taking) ? { ...sp, taking: true } : sp)),
+      ...(answer ? { detail: answer.summary } : {}),
+      foods: uniq([...foodsForDiet(answer?.foods ?? [], diet), ...foodsForDiet(c.foods, diet)]),
+      habits: uniq([...(answer?.habits ?? []), ...c.habits]),
+      supplements: supplements.map((sp) => (alreadyTaking(sp.name, taking) ? { ...sp, taking: true } : sp)),
       ...(fromOther ? { fromOther: true } : {}),
       ingredients: c.ingredients
         .map((k) => {

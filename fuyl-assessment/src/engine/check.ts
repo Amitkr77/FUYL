@@ -151,11 +151,47 @@ export function simulateReachable(input: KnowledgeBase): { seen: Set<string>; ma
     maxLength = Math.max(maxLength, Object.keys(answers).length);
   };
 
+  // Forcing each answer only matters for questions whose answer something can see
+  // (a condition on it, a flag, or — when any condition reads scores — its effects).
+  const seenBy = conditionInputs(kb);
+  const matters = (q: KnowledgeBase["questions"][number]) => {
+    if (q.type === "grid" || seenBy.keys.has(q.key)) return true;
+    const json = JSON.stringify([q.options ?? [], q.bands ?? []]);
+    return json.includes('"flags"') || (seenBy.scores && json.includes('"effects"'));
+  };
+  const forcedQuestions = kb.questions.filter(matters);
+
   for (const base of ["first", "last"] as const) {
     walk(base);
-    for (const q of kb.questions) for (const answer of samples.get(q.key) ?? []) walk(base, { key: q.key, answer });
+    for (const q of forcedQuestions) for (const answer of samples.get(q.key) ?? []) walk(base, { key: q.key, answer });
   }
   return { seen, maxLength };
+}
+
+/** Question keys any condition reads, and whether any condition reads focus-area scores or nutrient gaps. */
+function conditionInputs(kb: KnowledgeBase): { keys: Set<string>; scores: boolean } {
+  const keys = new Set<string>();
+  let scores = false;
+  const visit = (c: Condition | undefined) => {
+    if (!c) return;
+    if ("all" in c) c.all.forEach(visit);
+    else if ("any" in c) c.any.forEach(visit);
+    else if ("not" in c) visit(c.not);
+    else if ("answer" in c) keys.add(c.answer);
+    else if ("answered" in c) keys.add(c.answered);
+    else if ("number" in c) keys.add(c.number);
+    else if ("score" in c || "gap" in c) scores = true;
+  };
+  for (const q of kb.questions) {
+    visit(q.showIf);
+    q.rows?.forEach((r) => {
+      visit(r.showIf);
+      r.variants?.forEach((v) => visit(v.when));
+    });
+  }
+  kb.safetyRules.forEach((r) => visit(r.when));
+  for (const a of kb.areas) a.conditionalTips?.forEach((t) => visit(t.when));
+  return { keys, scores };
 }
 
 /** Option values each question's answers are tested against in any condition (they're the ones that change the path). */

@@ -54,7 +54,14 @@ describe("concern library", () => {
         expect(foods.length, `${c.key} (${diet})`).toBeGreaterThanOrEqual(2);
         // "plant milk" and "soy curd" are fine on a vegan diet.
         for (const f of foods) for (const r of rules) expect(f.replace(/plant[- ]milks?|soy curd/gi, ""), `${c.key} (${diet})`).not.toMatch(r);
+        // The follow-up answers' foods too.
+        for (const o of c.detail?.options ?? [])
+          for (const f of foodsForDiet(o.foods ?? [], diet)) for (const r of rules) expect(f.replace(/plant[- ]milks?|soy curd/gi, ""), `${c.key}/${o.value} (${diet})`).not.toMatch(r);
       }
+  });
+
+  it("every follow-up answer changes the report (adds a food, a habit or a supplement order)", () => {
+    for (const c of concerns) for (const o of c.detail?.options ?? []) expect((o.foods?.length ?? 0) + (o.habits?.length ?? 0) + (o.supplements?.length ?? 0), `${c.key}/${o.value}`).toBeGreaterThan(0);
   });
 
   it("non-vegetarians see the tips as written", () => {

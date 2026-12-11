@@ -1,4 +1,4 @@
-import { BMI_CUTS, formatBmi, type AssessmentResult } from "@/engine";
+import { BMI_CUTS, bmiAdvice, formatBmi, type AssessmentResult } from "@/engine";
 
 type Body = NonNullable<AssessmentResult["body"]>;
 
@@ -10,7 +10,8 @@ const ZONE = { under: "#e6c27a", healthy: "#7ab8a1", over: "#e6c27a", obese: "#d
  * and the healthy weight range for the person's height. Screening only — the
  * card says so.
  */
-export function BmiCard({ body }: { body: Body }) {
+/** `advice`: show the "What to do" box (the concern-based summary). */
+export function BmiCard({ body, advice = false }: { body: Body; advice?: boolean }) {
   const cut = BMI_CUTS[body.standard];
   const lo = 15;
   const hi = body.standard === "asian" ? 32 : 37;
@@ -84,7 +85,19 @@ export function BmiCard({ body }: { body: Body }) {
             </strong>
             {gap > 0 ? `; you're about ${gap} kg ${body.weightKg > maxKg ? "above" : "below"} that range.` : "."}
           </p>
-          <p className="mt-2 text-xs leading-relaxed text-muted">
+          {advice && (
+          <div className="mt-4 rounded-2xl bg-sage/50 p-4">
+            <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-deep">What to do</h4>
+            <ul className="mt-2 space-y-1.5">
+              {(body.advice ?? bmiAdvice(body.category)).map((t) => (
+                <li key={t} className="flex gap-2 text-sm leading-snug text-forest">
+                  <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-teal" aria-hidden /> {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+          )}
+          <p className="mt-3 text-xs leading-relaxed text-muted">
             {body.olderAdult && "Over 65, a BMI a little above this range is often fine — your doctor can say what's right for you. "}
             BMI is a quick screening number — it can&rsquo;t tell muscle from fat, so very muscular people can read high. Talk to a doctor before setting a weight goal.
           </p>

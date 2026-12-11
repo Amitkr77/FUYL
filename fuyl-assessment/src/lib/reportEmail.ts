@@ -1,5 +1,5 @@
-import type { AssessmentResult } from "@/engine";
-import { concernIngredients, concernTakeaway, isConcernReport, OTHER_UNMATCHED, TAKING_LABEL, EVIDENCE_LABEL, SECTION, shortName } from "@/engine/concernReport";
+import { bmiAdvice, type AssessmentResult } from "@/engine";
+import { concernGroups, concernIngredients, concernHeadline, isConcernReport, OTHER_UNMATCHED, TAKING_LABEL, EVIDENCE_LABEL, SECTION, shortName, splitTips, type ConcernGroup, type GroupTip } from "@/engine/concernReport";
 import { showsOverallScore } from "@/engine/findings";
 import { DISCLAIMER } from "@/kb/copy";
 
@@ -9,7 +9,7 @@ import { DISCLAIMER } from "@/kb/copy";
  * dynamic value is HTML-escaped.
  *
  * Reports with concerns follow the summary's four sections (health score →
- * what helps → supplements people use → COMPLETE+ for your concerns).
+ * foods & habits → common supplements → COMPLETE+ for your priorities).
  */
 
 const esc = (s: string) =>
@@ -134,6 +134,19 @@ function concernEmail(
   const { result, resultUrl, productUrl, productTitle } = input;
   const concerns = result.concerns ?? [];
   const items = concernIngredients(concerns);
+  const groups = concernGroups(concerns);
+  const forTag = (f?: string[]) => (f ? ` (for ${f.join(" & ").toLowerCase()})` : "");
+  // Shared tips first, then "For <concern>: …" for each concern's own.
+  const tipsHtml = (ts: GroupTip[]) => {
+    const { shared, byConcern } = splitTips(ts);
+    return [shared.map(esc).join(" · "), ...byConcern.map((g) => `<span style="color:#558476">For ${esc(g.label.toLowerCase())}:</span> ${g.tips.map(esc).join(" · ")}`)].filter(Boolean).join("<br>");
+  };
+  const tipsText = (ts: GroupTip[]) => {
+    const { shared, byConcern } = splitTips(ts);
+    return [shared.join(" · "), ...byConcern.map((g) => `For ${g.label.toLowerCase()}: ${g.tips.join(" · ")}`)].filter(Boolean).join(" | ");
+  };
+  const groupConcerns = (g: ConcernGroup) => g.concerns.map((c) => (c.detail ? `${c.title} (${c.detail})` : c.title)).join(" · ");
+  const advice = result.body ? (result.body.advice ?? bmiAdvice(result.body.category)) : [];
   const showProduct = result.showProduct && items.length > 0;
   const w = result.wellness;
 
@@ -143,21 +156,22 @@ function concernEmail(
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef4e4;border-radius:14px"><tr>
       <td style="padding:16px 18px;vertical-align:top;width:110px"><div style="font:700 34px/1 ${F};color:#12291f">${w.score}</div><div style="font:12px/1.4 ${F};color:#4a5a3a;margin-top:4px">out of 100 · ${esc(w.label)}</div></td>
       <td style="padding:16px 18px 16px 0;font:13px/1.7 ${F};color:#12291f">${w.pillars.map((p) => `${esc(p.name)} <strong>${p.score}</strong>`).join(" &nbsp;·&nbsp; ")}${
-        result.body ? `<div style="color:#4a5a3a;margin-top:6px">BMI ${result.body.bmi.toFixed(1)} · ${esc(result.body.label)} (healthy weight for your height: about ${result.body.healthyRange[0]}–${result.body.healthyRange[1]} kg)</div>` : ""
+        result.body ? `<div style="color:#4a5a3a;margin-top:6px">BMI ${result.body.bmi.toFixed(1)} · ${esc(result.body.label)} (healthy weight for your height: about ${result.body.healthyRange[0]}–${result.body.healthyRange[1]} kg)</div><div style="margin-top:6px"><strong>What to do:</strong> ${advice.map(esc).join(" ")}</div>` : ""
       }</td>
     </tr></table>
   </td></tr>`
     : "";
 
-  const helps = `${sectionHead(2, SECTION.helps.title)}${concerns
+  const helps = `${sectionHead(2, SECTION.helps.title)}${groups
     .map(
-      (c) => `
+      (g) => `
   <tr><td style="padding:14px 0 0">
-    <div style="font:500 10px/1 ${F};letter-spacing:.12em;text-transform:uppercase;color:#558476">${esc(c.fromOther ? `From what you told us · ${c.areaName}` : c.areaName)}</div>
-    <div style="font:600 16px/1.3 ${F};color:#12291f;margin-top:4px">${esc(c.title)}</div>
-    <div style="font:13px/1.6 ${F};color:#12291f;margin-top:6px"><strong>Foods:</strong> ${c.foods.map(esc).join(" · ")}</div>
-    <div style="font:13px/1.6 ${F};color:#12291f;margin-top:4px"><strong>Habits:</strong> ${c.habits.map(esc).join(" · ")}</div>
-    ${c.doctorNote ? `<div style="font:12px/1.5 ${F};color:#8a4a1a;margin-top:4px">${esc(c.doctorNote)}</div>` : ""}
+    <div style="font:500 10px/1 ${F};letter-spacing:.12em;text-transform:uppercase;color:#558476">${g.fromOther ? "From what you told us" : "Your priority"}</div>
+    <div style="font:600 16px/1.3 ${F};color:#12291f;margin-top:4px">${esc(g.areaName)}</div>
+    <div style="font:12px/1.5 ${F};color:#4a5a3a;margin-top:2px">${esc(groupConcerns(g))}</div>
+    <div style="font:13px/1.6 ${F};color:#12291f;margin-top:6px"><strong>Foods:</strong> ${tipsHtml(g.foods)}</div>
+    <div style="font:13px/1.6 ${F};color:#12291f;margin-top:4px"><strong>Habits:</strong> ${tipsHtml(g.habits)}</div>
+    ${g.doctorNotes.map((t) => `<div style="font:12px/1.5 ${F};color:#8a4a1a;margin-top:4px">${esc(t)}</div>`).join("")}
   </td></tr>`,
     )
     .join("")}${
@@ -171,18 +185,22 @@ function concernEmail(
       : ""
   }`;
 
-  const supplements = !concerns.length ? "" : `${sectionHead(3, SECTION.supplements.title, SECTION.supplements.intro)}${concerns
+  const supplements = !concerns.length ? "" : `${sectionHead(3, SECTION.supplements.title, SECTION.supplements.intro)}${groups
     .map(
-      (c) => `
+      (g) => `
   <tr><td style="padding:12px 0 0;font:13px/1.7 ${F};color:#12291f">
-    <strong>${esc(c.title)}:</strong> ${c.supplements.map((sp) => `${esc(sp.name)} <span style="color:#558476">(${esc(EVIDENCE_LABEL[sp.evidence].toLowerCase())}${sp.taking ? ` · ${esc(TAKING_LABEL.toLowerCase())}` : ""})</span>`).join(", ")}
+    <strong>${esc(g.areaName)}:</strong> ${g.supplements.map((sp) => `${esc(sp.name)} <span style="color:#558476">(${esc(EVIDENCE_LABEL[sp.evidence].toLowerCase())}${sp.for ? ` · for ${esc(sp.for.join(" & ").toLowerCase())}` : ""}${sp.taking ? ` · ${esc(TAKING_LABEL.toLowerCase())}` : ""})</span>`).join(", ")}
   </td></tr>`,
     )
     .join("")}`;
 
   const complete = showProduct
-    ? `${sectionHead(4, SECTION.complete.title, SECTION.complete.intro(items.length))}
-  <tr><td style="padding-top:10px;font:13px/1.7 ${F};color:#12291f">${items.map(({ ing }) => esc(shortName(ing.name) + (ing.dose ? ` (${ing.dose})` : ""))).join(", ")}</td></tr>
+    ? `${sectionHead(4, SECTION.complete.title, SECTION.complete.intro(items.length))}${groups
+        .map(
+          (g) => `
+  <tr><td style="padding-top:10px;font:13px/1.7 ${F};color:#12291f"><strong>${esc(g.areaName)}</strong>${g.concerns.map((c) => `<br>${esc(c.title)}: <span style="color:#3f6b5e">${c.ingredients.map((i) => esc(shortName(i.name))).join(", ")}</span>`).join("")}</td></tr>`,
+        )
+        .join("")}
   <tr><td style="font:13px/1.6 ${F};color:#4a5a3a;padding-top:8px">Curious about ${esc(productTitle)}? <a href="${esc(productUrl)}" style="color:#3f6b5e">Learn more on fuyl.in</a></td></tr>`
     : "";
 
@@ -198,7 +216,7 @@ function concernEmail(
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;padding:32px 28px">
         <tr><td style="font:500 11px/1 ${F};letter-spacing:.2em;text-transform:uppercase;color:#558476">FUYL · Wellness report</td></tr>
         <tr><td style="font:700 28px/1.2 ${F};letter-spacing:-0.5px;color:#12291f;padding-top:14px">Hi ${name}, your report is ready.</td></tr>
-        <tr><td style="font:16px/1.5 ${F};color:#12291f;padding-top:12px">${esc(concernTakeaway(result))}</td></tr>
+        <tr><td style="font:16px/1.5 ${F};color:#12291f;padding-top:12px">${esc(concernHeadline(result))}</td></tr>
         ${safety}
         ${score}
         ${helps}
@@ -213,21 +231,21 @@ function concernEmail(
   const text = [
     `Hi ${result.name ?? "there"}, your FUYL report is ready.`,
     "",
-    concernTakeaway(result),
+    concernHeadline(result),
     "",
     ...(result.safety.notes.length ? ["BEFORE YOU START", ...result.safety.notes.map((n) => `  • ${n.title} — ${n.message}`), ""] : []),
     ...(w
-      ? [`1. ${SECTION.score.title.toUpperCase()}: ${w.score}/100 (${w.label})`, `  ${w.pillars.map((p) => `${p.name} ${p.score}`).join(" · ")}`, ...(result.body ? [`  BMI ${result.body.bmi.toFixed(1)} · ${result.body.label}`] : []), ""]
+      ? [`1. ${SECTION.score.title.toUpperCase()}: ${w.score}/100 (${w.label})`, `  ${w.pillars.map((p) => `${p.name} ${p.score}`).join(" · ")}`, ...(result.body ? [`  BMI ${result.body.bmi.toFixed(1)} · ${result.body.label}`, ...advice.map((t) => `  • ${t}`)] : []), ""]
       : []),
     `2. ${SECTION.helps.title.toUpperCase()}`,
     ...(result.otherGoal && !result.otherGoal.matched ? [`  You also mentioned: “${result.otherGoal.text}”`, `    ${OTHER_UNMATCHED}`] : []),
-    ...concerns.flatMap((c) => [`  ${c.title}`, `    Foods: ${c.foods.join(" · ")}`, `    Habits: ${c.habits.join(" · ")}`, ...(c.doctorNote ? [`    ${c.doctorNote}`] : [])]),
+    ...groups.flatMap((g) => [`  ${g.areaName} — ${groupConcerns(g)}`, `    Foods: ${tipsText(g.foods)}`, `    Habits: ${tipsText(g.habits)}`, ...g.doctorNotes.map((t) => `    ${t}`)]),
     "",
     ...(concerns.length ? [`3. ${SECTION.supplements.title.toUpperCase()}`, `  ${SECTION.supplements.intro}`] : []),
-    ...concerns.map((c) => `  ${c.title}: ${c.supplements.map((sp) => `${sp.name} (${EVIDENCE_LABEL[sp.evidence].toLowerCase()}${sp.taking ? ` · ${TAKING_LABEL.toLowerCase()}` : ""})`).join(", ")}`),
+    ...groups.map((g) => `  ${g.areaName}: ${g.supplements.map((sp) => `${sp.name} (${EVIDENCE_LABEL[sp.evidence].toLowerCase()}${sp.for ? ` · for ${sp.for.join(" & ").toLowerCase()}` : ""}${sp.taking ? ` · ${TAKING_LABEL.toLowerCase()}` : ""})`).join(", ")}`),
     "",
     ...(showProduct
-      ? [`4. ${SECTION.complete.title.toUpperCase()}`, `  ${items.map(({ ing }) => shortName(ing.name) + (ing.dose ? ` (${ing.dose})` : "")).join(", ")}`, `  Curious about ${productTitle}? ${productUrl}`, ""]
+      ? [`4. ${SECTION.complete.title.toUpperCase()}`, ...groups.flatMap((g) => [`  ${g.areaName}`, ...g.concerns.map((c) => `    ${c.title}: ${c.ingredients.map((i) => shortName(i.name)).join(", ")}`)]), `  Curious about ${productTitle}? ${productUrl}`, ""]
       : []),
     `Full report: ${resultUrl}`,
     "",

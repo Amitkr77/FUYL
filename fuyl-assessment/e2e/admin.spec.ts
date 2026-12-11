@@ -205,7 +205,8 @@ test.describe("admin", () => {
     await expect(b.user.getByText(/what would you like to improve\?/)).toBeVisible();
     await b.user.getByLabel("Answer in your own words").fill("energy; vegetarian");
     await b.user.getByRole("button", { name: "Send answer" }).click();
-    await expect(b.user.getByRole("heading", { name: "Dev, what's your energy like?" })).toBeVisible();
+    // The health score comes next, and the diet mentioned in passing wasn't taken as its answer.
+    await expect(b.user.getByRole("heading", { name: "How do you usually eat?" })).toBeVisible();
     await expect(b.user.getByText(/Diet: Vegetarian/)).toHaveCount(0);
     await b.ctx.close();
 

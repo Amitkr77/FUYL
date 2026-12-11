@@ -18,7 +18,7 @@ import { MarkSeen } from "@/components/result/MarkSeen";
 import { GapReport } from "@/components/result/GapReport";
 import { ProductBlock } from "@/components/result/ProductBlock";
 import { CompleteForConcerns, SupplementsPeopleUse, WhatHelps } from "@/components/result/ConcernReport";
-import { concernTakeaway, isConcernReport } from "@/engine/concernReport";
+import { concernHeadline, isConcernReport } from "@/engine/concernReport";
 import { cookies } from "next/headers";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
@@ -113,7 +113,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
     const seenCookie = `fuyl_rv_${token.slice(0, 16).replace(/[^A-Za-z0-9_-]/g, "")}`;
     const firstView = !(await cookies()).get(seenCookie);
     const concerns = result.concerns ?? [];
-    const takeaway = concernTakeaway(result);
+    const takeaway = concernHeadline(result);
     return (
       <>
         <SmoothScroll />
@@ -169,7 +169,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
                 )}
                 {result.body && (
                   <Reveal>
-                    <BmiCard body={result.body} />
+                    <BmiCard body={result.body} advice />
                   </Reveal>
                 )}
               </section>
@@ -199,7 +199,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
               </section>
             )}
 
-            {/* 4 · COMPLETE+ for your concerns */}
+            {/* 4 · COMPLETE+ for your priorities */}
             <Reveal>
               {!result.showProduct ? (
                 productOrDoctor

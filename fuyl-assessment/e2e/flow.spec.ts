@@ -69,8 +69,9 @@ test("editing an answer from the summary opens the new branch and updates the su
   tracker.reset();
   await browserFetch(page, "/api/session");
   const { asked } = await runAssessment(page, tracker, {});
-  // Sleep's concern question and sleep length are the new branch; the health-score copy of sleep length isn't asked twice.
-  expect(asked).toEqual(expect.arrayContaining(["concern_sleep", "sleep_hours"]));
+  // Sleep's concern question and its follow-up are the new branch; the health score (asked first) isn't asked again.
+  expect(asked).toEqual(expect.arrayContaining(["concern_sleep", "detail_sleep_onset"]));
+  expect(asked).not.toContain("sleep_hours");
   expect(asked).not.toContain("concern_energy");
 
   await page.waitForURL("**/summary");

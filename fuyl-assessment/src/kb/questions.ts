@@ -1,4 +1,4 @@
-import type { Condition, Option, Question } from "@/engine";
+import type { Concern, Condition, Option, Question } from "@/engine";
 import { concernsFor } from "./concerns";
 
 /**
@@ -7,16 +7,16 @@ import { concernsFor } from "./concerns";
  *
  *   A · about      — fixed basics: name, sex/age, pregnancy, height & weight
  *                    (BMI) and the priorities (any number)
+ *   B · lifestyle  — "Health score": the pillar facts (nutrition incl. protein,
+ *                    sleep, stress, activity, digestion, immunity) and
+ *                    smoking/alcohol (→ report section 1). Asked first, for everyone.
  *   C · feel       — "Your priorities": for each chosen area, what exactly the
- *                    concern is (→ report sections 2, 3 and 4), plus the one
- *                    detail the health score needs from that area
- *   B · lifestyle  — "Health score": only the pillar facts no priority already
- *                    covered (nutrition, sleep, stress, activity, digestion,
- *                    immunity) and smoking/alcohol (→ report section 1)
+ *                    concern is, then a short follow-up per concern that makes
+ *                    the advice specific (→ report sections 2, 3 and 4)
  *   D · safety     — fixed: conditions, medicines, allergies
  *
- * A fact is asked once: when its area is a priority it's asked with that
- * priority (key `x`), otherwise in the health score (key `x_g`).
+ * Sleep quality and digestion are skipped when sleep / gut is a priority: the
+ * priority questions cover them in more detail.
  */
 
 const chosen = (areas: string[]): Condition => ({ answer: "priorities", in: areas });
@@ -266,21 +266,30 @@ function concernQuestion(area: string, order: number): Question {
   };
 }
 
-/**
- * A health-score fact, asked once: with its priority when one of `areas` was
- * chosen (key), otherwise in the health score (key + "_g").
- */
-function fact(def: Omit<Question, "block" | "order" | "tier" | "tag" | "showIf">, pillar: string, areas: string[], healthOrder: number): Question[] {
-  const first = AREA_ORDER.filter((a) => areas.includes(a)).map((a) => AREA_ORDER.indexOf(a))[0] ?? 0;
-  return [
-    { ...def, block: "feel", order: first * 10 + 2, tier: "core", tag: `Your priority · ${AREA_LABEL[areas.find((a) => AREA_LABEL[a])!]}`, showIf: chosen(areas) },
-    { ...def, key: `${def.key}_g`, block: "lifestyle", order: healthOrder, tier: "core", tag: `Health score · ${pillar}`, showIf: notChosen(areas) },
-  ];
+/** The follow-up for one picked concern ("When does the bloating happen?") — makes sections 2–3 specific. */
+function detailQuestion(c: Concern, order: number): Question {
+  const d = c.detail!;
+  return {
+    key: `detail_${c.key}`,
+    block: "feel",
+    order,
+    type: "single",
+    tier: "core",
+    tag: `Your priority · ${c.title}`,
+    showIf: { answer: `concern_${c.area}`, in: [c.key] },
+    prompt: d.prompt,
+    why: "So the foods, habits and supplements in your report fit how this affects you.",
+    summaryTemplate: `${c.title}: {answer}.`,
+    options: d.options.map((o) => ({ value: o.value, label: o.label, summary: o.summary })),
+  };
 }
 
-const sleepHours = fact(
-  {
+const sleepHours: Question = {
     key: "sleep_hours",
+    block: "lifestyle",
+    order: 5,
+    tier: "core",
+    tag: "Health score · Sleep",
     type: "single",
     prompt: "How many hours do you usually sleep at night?",
     why: "Sleep length is one of the two things your sleep score is based on.",
@@ -292,15 +301,14 @@ const sleepHours = fact(
       { value: "7_8", label: "7–8 hours", summary: "7–8 hours" },
       { value: "8p", label: "More than 8 hours", summary: "more than 8 hours" },
     ],
-  },
-  "Sleep",
-  ["sleep"],
-  4,
-);
+};
 
-const stressLevel = fact(
-  {
+const stressLevel: Question = {
     key: "stress_level",
+    block: "lifestyle",
+    order: 7,
+    tier: "core",
+    tag: "Health score · Stress",
     type: "single",
     prompt: "How would you rate your stress lately?",
     why: "This sets your stress score.",
@@ -311,15 +319,14 @@ const stressLevel = fact(
       { value: "high", label: "High — often stressed", summary: "high" },
       { value: "very", label: "Very high — hard to switch off", summary: "very high" },
     ],
-  },
-  "Stress",
-  ["stress"],
-  6,
-);
+};
 
-const exercise = fact(
-  {
+const exercise: Question = {
     key: "exercise",
+    block: "lifestyle",
+    order: 8,
+    tier: "core",
+    tag: "Health score · Activity",
     type: "single",
     prompt: "On how many days a week do you exercise for 30 minutes or more?",
     helper: "Brisk walking, yoga, sport or gym all count.",
@@ -331,15 +338,14 @@ const exercise = fact(
       { value: "3_4", label: "3–4 days", summary: "3–4 days a week" },
       { value: "5p", label: "5 or more days", summary: "5 or more days a week" },
     ],
-  },
-  "Activity",
-  ["fitness", "weight"],
-  7,
-);
+};
 
-const colds = fact(
-  {
+const colds: Question = {
     key: "colds",
+    block: "lifestyle",
+    order: 10,
+    tier: "core",
+    tag: "Health score · Immunity",
     type: "single",
     prompt: "How many colds or infections do you usually get in a year?",
     why: "This sets your immunity score.",
@@ -349,11 +355,7 @@ const colds = fact(
       { value: "2_3", label: "2–3", summary: "2–3" },
       { value: "4p", label: "4 or more", summary: "4 or more" },
     ],
-  },
-  "Immunity",
-  ["immunity"],
-  9,
-);
+};
 
 const priorityQuestions: Question[] = [
   ...AREA_ORDER.map((a, i) => concernQuestion(a, i * 10 + 1)),
@@ -361,7 +363,7 @@ const priorityQuestions: Question[] = [
   {
     key: "gut_freq",
     block: "feel",
-    order: AREA_ORDER.indexOf("gut") * 10 + 2,
+    order: AREA_ORDER.indexOf("gut") * 10 + 8,
     type: "single",
     tier: "core",
     tag: "Your priority · Gut health",
@@ -375,10 +377,7 @@ const priorityQuestions: Question[] = [
       { value: "occasional", label: "Now and then", summary: "now and then" },
     ],
   },
-  sleepHours[0],
-  stressLevel[0],
-  exercise[0],
-  colds[0],
+  ...AREA_ORDER.flatMap((a, i) => concernsFor(a).filter((c) => c.detail).map((c, j) => detailQuestion(c, i * 10 + 2 + j))),
 ];
 
 // ─── B · Health score ───────────────────────────────────────────────────────
@@ -403,9 +402,27 @@ const healthScore: Question[] = [
     ],
   },
   {
-    key: "fruit_veg",
+    key: "protein_meals",
     block: "lifestyle",
     order: 2,
+    type: "single",
+    tier: "core",
+    tag: "Health score · Nutrition",
+    prompt: "How many of your meals include a good protein source?",
+    helper: "Dal, rajma, chana, sprouts, paneer, curd, soy, eggs, chicken or fish all count.",
+    why: "Protein is part of your nutrition score, and it shapes the food and BMI advice in your report.",
+    summaryTemplate: "{answer}.",
+    options: [
+      { value: "every", label: "Every meal", summary: "You get protein at every meal" },
+      { value: "most", label: "Most meals (2 a day)", summary: "You get protein at most meals" },
+      { value: "one", label: "About one meal a day", summary: "You get protein at about one meal a day", reason: "Only about one of your meals has protein", effects: [{ area: "nutrients", weight: 2 }, { area: "fitness", weight: 1 }] },
+      { value: "rarely", label: "Rarely", summary: "You rarely get protein in your meals", reason: "Your meals rarely include protein", effects: [{ area: "nutrients", weight: 3 }, { area: "fitness", weight: 2 }, { area: "energy", weight: 1 }] },
+    ],
+  },
+  {
+    key: "fruit_veg",
+    block: "lifestyle",
+    order: 3,
     type: "single",
     tier: "core",
     tag: "Health score · Nutrition",
@@ -422,7 +439,7 @@ const healthScore: Question[] = [
   {
     key: "water",
     block: "lifestyle",
-    order: 3,
+    order: 4,
     type: "single",
     tier: "core",
     tag: "Health score · Nutrition",
@@ -437,11 +454,11 @@ const healthScore: Question[] = [
       { value: "3p", label: "More than 3 litres", summary: "more than 3 litres" },
     ],
   },
-  sleepHours[1],
+  sleepHours,
   {
     key: "sleep_quality",
     block: "lifestyle",
-    order: 5,
+    order: 6,
     type: "single",
     tier: "core",
     tag: "Health score · Sleep",
@@ -456,12 +473,12 @@ const healthScore: Question[] = [
       { value: "tired", label: "I wake up tired", summary: "You wake up tired" },
     ],
   },
-  stressLevel[1],
-  exercise[1],
+  stressLevel,
+  exercise,
   {
     key: "digestion",
     block: "lifestyle",
-    order: 8,
+    order: 9,
     type: "single",
     tier: "core",
     tag: "Health score · Digestion",
@@ -475,7 +492,7 @@ const healthScore: Question[] = [
       { value: "often", label: "Often bloated, acidic or irregular", summary: "often bloated, acidic or irregular" },
     ],
   },
-  colds[1],
+  colds,
   {
     key: "smoke",
     screen: "habits",

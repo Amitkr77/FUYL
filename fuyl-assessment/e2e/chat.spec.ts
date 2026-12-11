@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { E2E } from "./constants";
 import { browserFetch, readMail, runAssessment, trackView } from "./helpers";
 
+/** Concern titles in section 2 (one block per priority area, its concerns as chips). */
+const CONCERN_TITLES = '#what-helps ul[aria-label^="Your concerns"] > li > span:first-child';
+
 /**
  * Assisted assessment: the same one-question-per-screen cards as the standard
  * assessment, plus answering in your own words. The e2e environment points the
@@ -88,9 +91,9 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await expect(page.getByText(/what would you like to improve\?/)).toBeVisible();
   await ownWords(page, "energy, sleep and gut");
   await expect(page.getByText("Noted: Energy, Gut health, Sleep")).toBeVisible();
-  // Each chosen priority gets its concern question, starting with energy.
-  await expect(page.getByRole("heading", { name: "Riya, what's your energy like?" })).toBeVisible();
-  await expect.poll(() => { const v = tracker.get(); return v?.kind === "question" ? v.question.key : null; }).toBe("concern_energy");
+  // The health score comes next (before the priorities' concern questions), starting with diet.
+  await expect(page.getByRole("heading", { name: "How do you usually eat?" })).toBeVisible();
+  await expect.poll(() => { const v = tracker.get(); return v?.kind === "question" ? v.question.key : null; }).toBe("diet");
   expect(await aiCalls(page)).toBeGreaterThan(before);
 
   await runAssessment(page, tracker, { diet: "Vegetarian" });
@@ -100,13 +103,13 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await page.getByRole("button", { name: "See my report" }).click();
   await page.waitForURL("**/result/**", { timeout: 30_000 });
 
-  // Summary: takeaway, then the four sections — health score, what helps, supplements, COMPLETE+.
-  await expect(page.getByText(/^Riya, your report focuses on .*overall health score of \d+\/100/)).toBeVisible();
+  // Summary: a short headline from the score, then the four sections — health score, foods & habits, supplements, COMPLETE+.
+  await expect(page.getByText(/^Riya, (a few smart swaps could take you from \d+ to \d+\+|you're in great shape|your body's asking)/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your overall health score" })).toBeVisible();
   await expect(page.getByText("COMPLETE+ is a dietary supplement, not a replacement for a varied diet.")).toBeVisible();
   await expect(page.getByRole("link", { name: /View COMPLETE\+ on fuyl\.in/ })).toHaveAttribute("href", /^\/go\//);
-  // One card per concern picked (the first option of each priority here).
-  expect([...(await page.locator("#what-helps li h3").allInnerTexts())].sort()).toEqual(["All-day tiredness", "Falling asleep", "Regular digestion"]);
+  // One block per priority, listing the concern picked (the first option of each priority here).
+  expect([...(await page.locator(CONCERN_TITLES).allInnerTexts())].sort()).toEqual(["All-day tiredness", "Falling asleep", "Regular digestion"]);
   // The report opens on the summary; the charts are in the detailed view.
   await expect(page.getByRole("heading", { name: "What next, Riya?" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How one serve compares with your daily needs" })).toHaveCount(0);
@@ -146,9 +149,10 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await expect(page.getByRole("link", { name: /View COMPLETE\+ on fuyl\.in/ })).toHaveCount(1);
 
   await expect.poll(async () => (await readMail(page, email)).length, { timeout: 15_000 }).toBeGreaterThan(0);
-  const mail = (await readMail(page, email))[0].raw;
+  // Undo quoted-printable soft line breaks ("=" at a line end) so wrapped words match.
+  const mail = (await readMail(page, email))[0].raw.replace(/=\r?\n/g, "");
   // The email follows the summary's four sections (checked in the plain-text part).
-  for (const section of ["YOUR OVERALL HEALTH SCORE", "WHAT HELPS YOUR CONCERNS", "SUPPLEMENTS PEOPLE USE", "COMPLETE+ FOR YOUR CONCERNS"]) expect(mail).toContain(section);
+  for (const section of ["YOUR OVERALL HEALTH SCORE", "FOODS & HABITS THAT HELP", "COMMON SUPPLEMENTS", "COMPLETE+ FOR YOUR PRIORITIES"]) expect(mail).toContain(section);
 });
 
 test("an unclear typed answer gets a gentle follow-up and the question stays", async ({ page }) => {

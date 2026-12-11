@@ -1,3 +1,4 @@
+import { showsOverallScore } from "./findings";
 import type { AssessmentResult, DietFood, Evidence, ResultConcern } from "./types";
 
 /**
@@ -10,13 +11,19 @@ export function isConcernReport(result: AssessmentResult): boolean {
   return Boolean(result.concerns?.length || result.otherGoal);
 }
 
-/** "Riya, your report focuses on X, Y and Z, with an overall health score of 62/100." */
-export function concernTakeaway(result: AssessmentResult): string {
-  const titles = (result.concerns ?? []).map((c) => c.title.toLowerCase());
-  if (!titles.length && result.otherGoal) titles.push(`“${result.otherGoal.text}”`);
-  const focus = titles.length <= 1 ? titles.join("") : `${titles.slice(0, -1).join(", ")} and ${titles.at(-1)}`;
-  const name = result.name;
-  return `${name ? `${name}, your` : "Your"} report focuses on ${focus}${result.wellness ? `, with an overall health score of ${result.wellness.score}/100` : ""}.`;
+/**
+ * The line under the report heading: short and encouraging, built from the
+ * health score (not a list of the concerns picked).
+ */
+export function concernHeadline(result: AssessmentResult): string {
+  const n = result.name ? `${result.name}, ` : "";
+  const s = showsOverallScore(result.wellness) ? result.wellness!.score : undefined;
+  let line: string;
+  if (s === undefined) line = `${n}your plan is ready — small daily swaps, real results.`;
+  else if (s >= 85) line = `${n}you're in great shape — here's how to stay there.`;
+  else if (s >= 60) line = `${n}a few smart swaps could take you from ${s} to ${Math.min(95, Math.ceil((s + 8) / 5) * 5)}+.`;
+  else line = `${n}your body's asking for a little care — let's start with the easy wins.`;
+  return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
 type Variant = "noMeat" | "noEgg" | "noDairy" | "noRoots";
@@ -70,6 +77,90 @@ export function concernIngredients(concerns: ResultConcern[]): { ing: ConcernIng
   return [...byKey.values()].sort((a, b) => b.for.length - a.for.length);
 }
 
+/** Food and habit tips per concern (the follow-up's come first): 3 when it's alone in its block, 2 when it shares it — so blocks stay short. */
+const tipsPerConcern = (concernsInBlock: number) => (concernsInBlock > 1 ? 2 : 3);
+
+/** Supplements shown per concern: the first two, plus a third only if it has strong evidence. */
+export function topSupplements<T extends { evidence: Evidence }>(list: T[]): T[] {
+  return list.filter((sp, i) => i < 2 || (i === 2 && sp.evidence === "strong"));
+}
+
+/** A tip in a priority block; `for` names the concerns it's for when it isn't for all of them. */
+export interface GroupTip {
+  text: string;
+  for?: string[];
+}
+export type GroupSupplement = ResultConcern["supplements"][number] & { for?: string[] };
+
+/** One priority area in sections 2–4: its concerns, with their tips merged (shared ones once, first). */
+export interface ConcernGroup {
+  area: string;
+  areaName: string;
+  /** Every concern in it was matched from "Something else". */
+  fromOther: boolean;
+  concerns: ResultConcern[];
+  foods: GroupTip[];
+  habits: GroupTip[];
+  supplements: GroupSupplement[];
+  doctorNotes: string[];
+}
+
+const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+function mergeTips(concerns: ResultConcern[], pick: (c: ResultConcern) => string[]): GroupTip[] {
+  const byText = new Map<string, { text: string; for: string[] }>();
+  for (const c of concerns)
+    for (const t of pick(c)) {
+      const k = norm(t);
+      const cur = byText.get(k);
+      if (cur) {
+        if (!cur.for.includes(c.title)) cur.for.push(c.title);
+      } else byText.set(k, { text: t, for: [c.title] });
+    }
+  const all = [...byText.values()];
+  if (concerns.length < 2) return all.map((t) => ({ text: t.text }));
+  // Shared by every concern → no label, listed first; the rest say which concern they're for.
+  const shared = all.filter((t) => t.for.length === concerns.length).map((t) => ({ text: t.text }));
+  return [...shared, ...all.filter((t) => t.for.length < concerns.length)];
+}
+
+/** A block's tips for display: the shared ones, then each concern's own (label = its concern titles). */
+export function splitTips(items: GroupTip[]): { shared: string[]; byConcern: { label: string; tips: string[] }[] } {
+  const byConcern = new Map<string, string[]>();
+  for (const t of items) if (t.for) byConcern.set(t.for.join(" & "), [...(byConcern.get(t.for.join(" & ")) ?? []), t.text]);
+  return { shared: items.filter((t) => !t.for).map((t) => t.text), byConcern: [...byConcern].map(([label, tips]) => ({ label, tips })) };
+}
+
+/** Sections 2–4 grouped by priority area (one block per area), in report order. */
+export function concernGroups(concerns: ResultConcern[]): ConcernGroup[] {
+  const order: string[] = [];
+  const byArea = new Map<string, ResultConcern[]>();
+  for (const c of concerns) {
+    if (!byArea.has(c.area)) (order.push(c.area), byArea.set(c.area, []));
+    byArea.get(c.area)!.push(c);
+  }
+  return order.map((area) => {
+    const cs = byArea.get(area)!;
+    const sups = new Map<string, GroupSupplement & { for: string[] }>();
+    for (const c of cs)
+      for (const sp of topSupplements(c.supplements)) {
+        const cur = sups.get(sp.name);
+        if (cur) cur.for.push(c.title);
+        else sups.set(sp.name, { ...sp, for: [c.title] });
+      }
+    return {
+      area,
+      areaName: cs[0].areaName,
+      fromOther: cs.every((c) => c.fromOther),
+      concerns: cs,
+      foods: mergeTips(cs, (c) => c.foods.slice(0, tipsPerConcern(cs.length))),
+      habits: mergeTips(cs, (c) => c.habits.slice(0, tipsPerConcern(cs.length))),
+      supplements: [...sups.values()].map((sp) => (cs.length < 2 || sp.for.length === cs.length ? (({ for: _f, ...rest }) => rest)(sp) : sp)),
+      doctorNotes: [...new Set(cs.map((c) => c.doctorNote).filter((t): t is string => Boolean(t)))],
+    };
+  });
+}
+
 /** Ingredient name without a trailing "(…)" note. */
 export const shortName = (n: string) => n.replace(/\s*\(.*\)$/, "");
 
@@ -95,11 +186,11 @@ export const OTHER_UNMATCHED =
 
 export const SECTION = {
   score: { title: "Your overall health score", intro: "Built from your answers on nutrition, sleep, stress, activity, digestion and immunity. Higher is better — it’s a guide, not a medical test." },
-  helps: { title: "What helps your concerns", intro: "Everyday foods and simple habits for exactly what you told us — the place to start." },
+  helps: { title: "Foods & habits that help", intro: "Everyday foods and simple habits for each of your priorities — the place to start." },
   supplements: {
-    title: "Supplements people use",
+    title: "Common supplements",
     intro:
-      "What's commonly taken for these concerns, and how strong the research is. General information, not a recommendation — check with your doctor before starting any supplement, especially if you take medicines.",
+      "The one or two most commonly taken for each concern, and how strong the research is. General information, not a recommendation — check with your doctor before starting any supplement, especially if you take medicines.",
   },
-  complete: { title: "COMPLETE+ for your concerns", intro: (n: number) => `${n} ingredients in one daily serve of COMPLETE+ match what you told us.` },
+  complete: { title: "COMPLETE+ for your priorities", intro: (n: number) => `${n} ingredients in one daily serve of COMPLETE+ match what you told us — here's which one does what.` },
 } as const;

@@ -20,6 +20,7 @@
  */
 
 import type { Concern, ConcernSupplement, DietFood, Evidence } from "@/engine";
+import { CONCERN_DETAILS } from "./concernDetails";
 
 const s = (name: string, evidence: Evidence, note: string): ConcernSupplement => ({ name, evidence, note });
 /** A food tip with diet versions (see DietFood): noMeat, noEgg, noDairy (vegan), noRoots (Jain); null drops it. */
@@ -843,6 +844,9 @@ export const concerns: Concern[] = [
     doctorNote: "If you take diabetes medicine, check with your doctor before any supplement — sugar can drop too low.",
   },
 ];
+
+// Each concern's follow-up question (drafted separately for review — see concernDetails.ts).
+for (const c of concerns) if (CONCERN_DETAILS[c.key]) c.detail = CONCERN_DETAILS[c.key];
 
 /** Concerns for one focus area, in library order. */
 export const concernsFor = (area: string) => concerns.filter((c) => c.area === area);

@@ -102,8 +102,8 @@ export interface Stage {
 
 const STAGES: { key: string; label: string }[] = [
   { key: "about", label: "About you" },
-  { key: "feel", label: "Your priorities" },
   { key: "lifestyle", label: "Health score" },
+  { key: "feel", label: "Your priorities" },
   { key: "safety", label: "Safety" },
 ];
 

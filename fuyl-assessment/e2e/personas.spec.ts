@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { readMail, runAssessment, startAssessment, trackView, unlock } from "./helpers";
 
+/** Concern titles in section 2 (one block per priority area, its concerns as chips). */
+const CONCERN_TITLES = '#what-helps ul[aria-label^="Your concerns"] > li > span:first-child';
+
 /**
  * Real people, start to finish, through the UI. Each checks the adaptive path
  * (what was and wasn't asked) and the result that comes out.
@@ -26,7 +29,7 @@ test("stressed desk worker on anxiety medicine → stress & sleep lead, consult 
   });
   expect(end).toBe("summary");
   expect(asked).toEqual(expect.arrayContaining(["pregnancy", "concern_stress", "stress_level", "concern_sleep", "sleep_hours", "supplements", "medications"]));
-  // Stress and sleep length were asked with her priorities, so the health score doesn't ask them again.
+  // Each health-score fact is asked once (in the health score); sleep quality is covered by her sleep priority.
   for (const k of ["stress_level_g", "sleep_hours_g", "sleep_quality"]) expect(asked).not.toContain(k);
   // Only the areas she picked get concern questions.
   expect(asked.filter((k) => k.startsWith("concern_")).sort()).toEqual(["concern_sleep", "concern_stress"]);
@@ -44,11 +47,11 @@ test("stressed desk worker on anxiety medicine → stress & sleep lead, consult 
   await expect(page.getByText("Sleep, anxiety or antidepressant medicine", { exact: true })).toBeVisible();
   // The four sections: health score, what helps, supplements people use, COMPLETE+.
   await expect(page.getByRole("heading", { name: "Your overall health score" })).toBeVisible();
-  const concerns = await page.locator("#what-helps li h3").allInnerTexts();
+  const concerns = await page.locator(CONCERN_TITLES).allInnerTexts();
   expect([...concerns].sort()).toEqual(["Falling asleep", "Feeling anxious or on edge"]);
-  await expect(page.getByRole("heading", { name: "Supplements people use" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Common supplements" })).toBeVisible();
   await expect(page.locator("#supplements").getByText(/Strong evidence|Moderate evidence|Weak evidence/).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "COMPLETE+ for your concerns" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "COMPLETE+ for your priorities" })).toBeVisible();
 
   const cta = page.getByRole("link", { name: /View COMPLETE\+ on fuyl\.in/ });
   const href = await cta.getAttribute("href");
@@ -83,7 +86,7 @@ test("vegan runner → fitness concerns only, activity asked once; no female-onl
   expect(asked).not.toContain("exercise_g");
 
   await unlock(page, "arjun.e2e@example.com");
-  const concerns = await page.locator("#what-helps li h3").allInnerTexts();
+  const concerns = await page.locator(CONCERN_TITLES).allInnerTexts();
   expect([...concerns].sort()).toEqual(["Endurance", "Muscle soreness"]);
   await expect(page.getByRole("heading", { name: "Before you start" })).toHaveCount(0);
 });
@@ -94,10 +97,12 @@ test("person with no issues → short path, clean result", async ({ page }) => {
   const { asked, end } = await runAssessment(page, tracker, { sex: "Male", priorities: ["Energy"], concern_energy: ["Tired most of the day"] });
   expect(end).toBe("summary");
   // One priority: its concern question, then only the health-score facts, then safety.
-  expect(asked.length).toBeLessThanOrEqual(23);
-  for (const k of ["concern_sleep", "concern_stress", "concern_gut", "gut_freq", "sleep_hours"]) expect(asked).not.toContain(k);
+  expect(asked.length).toBeLessThanOrEqual(24);
+  for (const k of ["concern_sleep", "concern_stress", "concern_gut", "gut_freq"]) expect(asked).not.toContain(k);
+  // The health score is asked for everyone, first.
+  expect(asked.indexOf("sleep_hours")).toBeLessThan(asked.indexOf("concern_energy"));
   await unlock(page, "sam.e2e@example.com");
-  await expect(page.locator("#what-helps li h3").first()).toHaveText("All-day tiredness");
+  await expect(page.locator(CONCERN_TITLES).first()).toHaveText("All-day tiredness");
   await expect(page.getByRole("heading", { name: "Before you start" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /View COMPLETE\+ on fuyl\.in/ })).toBeVisible();
 });
@@ -119,7 +124,7 @@ test("healthy ageing picked → its concern question and result", async ({ page 
   const { asked } = await runAssessment(page, tracker, { sex: "Male", age: "58", priorities: ["Healthy ageing"], concern_ageing: ["Staying strong and active"] });
   expect(asked).toContain("concern_ageing");
   await unlock(page, "ageing.e2e@example.com");
-  expect(await page.locator("#what-helps li h3").allInnerTexts()).toContain("Strength and mobility with age");
+  expect(await page.locator(CONCERN_TITLES).allInnerTexts()).toContain("Strength and mobility with age");
 });
 
 test("18-year-old → stop screen; fixing the age with Back continues", async ({ page }) => {

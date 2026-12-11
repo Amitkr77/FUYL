@@ -33,6 +33,31 @@ const ASIAN_COUNTRIES = new Set([
 /** BMI shown with one decimal everywhere (26.0, not 26). */
 export const formatBmi = (bmi: number) => bmi.toFixed(1);
 
+const BASE_ADVICE: Record<Body["category"], string> = {
+  underweight:
+    "Aim for a small calorie surplus: add an extra snack or a bigger portion with protein at each meal, and strength-train 2–3 times a week so you gain muscle, not just weight.",
+  healthy: "Eat at maintenance calories with protein at every meal, and keep moving — about 150 minutes of activity a week plus some strength work keeps you here.",
+  overweight:
+    "A modest calorie deficit (about 300–500 kcal a day) with protein-rich meals and regular exercise for a few months can bring you into the healthy range — about 0.5 kg a week is a good pace.",
+  obese:
+    "A steady calorie deficit, protein-rich meals and daily activity for a few months is the place to start. A doctor or dietitian can help you plan it safely and check things like blood sugar and BP.",
+};
+
+/**
+ * Short advice for where the BMI sits, adjusted for what the person told us
+ * about protein and exercise. Fixed wording (reviewed once), not AI-written,
+ * so the web report, PDF and email always say the same thing.
+ */
+export function bmiAdvice(category: Body["category"], opts: { protein?: string; exercise?: string } = {}): string[] {
+  const out = [BASE_ADVICE[category]];
+  const lowProtein = opts.protein === "one" || opts.protein === "rarely";
+  const lowActivity = opts.exercise === "0" || opts.exercise === "1_2";
+  if (lowProtein) out.push("You told us few of your meals have protein — adding dal, paneer, curd, eggs or soy to each meal is your first step.");
+  if (lowActivity)
+    out.push(category === "underweight" ? "Start strength work with bodyweight moves — squats, push-ups, lunges — 2–3 times a week." : "Start with a brisk 30-minute walk on most days, then add strength work twice a week.");
+  return out;
+}
+
 /** BMI from the height (cm) and weight (kg) answers, with its category and the healthy weight range for that height. */
 export function buildBody(answers: Answers): AssessmentResult["body"] {
   const heightCm = answers.height?.number;
@@ -48,6 +73,9 @@ export function buildBody(answers: Answers): AssessmentResult["body"] {
   const category: Body["category"] = bmi < cut.under ? "underweight" : bmi < cut.over ? "healthy" : bmi < cut.obese ? "overweight" : "obese";
   const healthyRange: [number, number] = [Math.ceil(cut.under * m2), Math.floor((cut.over - 0.1) * m2)];
   const age = answers.age?.number;
+  const olderAdult = Boolean(age && age >= 65);
+  const pick = (k: string) => (answers[k] ?? answers[`${k}_g`])?.values?.[0];
+  const advice = bmiAdvice(category, { protein: pick("protein_meals"), exercise: pick("exercise") });
   return {
     heightCm,
     weightKg,
@@ -56,7 +84,8 @@ export function buildBody(answers: Answers): AssessmentResult["body"] {
     label: BMI_LABEL[category],
     standard,
     ...(population ? { population } : {}),
-    ...(age && age >= 65 ? { olderAdult: true } : {}),
+    ...(olderAdult ? { olderAdult: true } : {}),
     healthyRange,
+    advice,
   };
 }

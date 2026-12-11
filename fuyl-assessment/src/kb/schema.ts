@@ -241,6 +241,34 @@ export const FoodSourceSchema = z
   })
   .strict();
 
+const DietFoodSchema = z.union([
+  Req(200),
+  z
+    .object({ text: Req(200), noMeat: Req(200).nullable().optional(), noEgg: Req(200).nullable().optional(), noDairy: Req(200).nullable().optional(), noRoots: Req(200).nullable().optional() })
+    .strict(),
+]);
+
+const ConcernDetailSchema = z
+  .object({
+    prompt: Req(200),
+    options: z
+      .array(
+        z
+          .object({
+            value: Key,
+            label: Req(80),
+            summary: Req(120),
+            foods: z.array(DietFoodSchema).max(3).optional(),
+            habits: z.array(Req(200)).max(3).optional(),
+            supplements: z.array(Req(80)).max(3).optional(),
+          })
+          .strict(),
+      )
+      .min(2)
+      .max(6),
+  })
+  .strict();
+
 const ConcernSchema = z
   .object({
     key: Key,
@@ -249,12 +277,7 @@ const ConcernSchema = z
     title: Req(80),
     foods: z
       .array(
-        z.union([
-          Req(200),
-          z
-            .object({ text: Req(200), noMeat: Req(200).nullable().optional(), noEgg: Req(200).nullable().optional(), noDairy: Req(200).nullable().optional(), noRoots: Req(200).nullable().optional() })
-            .strict(),
-        ]),
+        DietFoodSchema,
       )
       .min(1)
       .max(8),
@@ -262,6 +285,7 @@ const ConcernSchema = z
     supplements: z.array(z.object({ name: Req(80), evidence: z.enum(["strong", "moderate", "weak"]), note: Req(300) }).strict()).min(1).max(6),
     ingredients: z.array(Key).min(1).max(8),
     doctorNote: Text(300).optional(),
+    detail: ConcernDetailSchema.optional(),
   })
   .strict();
 

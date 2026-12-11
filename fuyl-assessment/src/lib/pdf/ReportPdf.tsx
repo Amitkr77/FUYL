@@ -1,7 +1,7 @@
 import path from "node:path";
 import { Document, Font, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import type { AssessmentResult, CoverStatus, GapReport, NutrientGap, NutrientRow } from "@/engine";
-import { concernIngredients, concernTakeaway, isConcernReport, OTHER_UNMATCHED, TAKING_LABEL, doseLine, EVIDENCE_LABEL, EVIDENCE_LEGEND, SECTION, shortName } from "@/engine/concernReport";
+import { bmiAdvice, type AssessmentResult, type CoverStatus, type GapReport, type NutrientGap, type NutrientRow } from "@/engine";
+import { concernGroups, concernIngredients, concernHeadline, isConcernReport, OTHER_UNMATCHED, TAKING_LABEL, EVIDENCE_LABEL, EVIDENCE_LEGEND, SECTION, shortName, splitTips, type ConcernGroup, type GroupTip } from "@/engine/concernReport";
 import { showsOverallScore } from "@/engine/findings";
 
 /**
@@ -191,7 +191,7 @@ function Tile({ n, label, color, last }: { n: string; label: string; color?: str
 }
 
 /** Wellness score + pillars, and the BMI card. */
-function WellbeingPdf({ result, showScore }: { result: AssessmentResult; showScore: boolean }) {
+function WellbeingPdf({ result, showScore, advice = false }: { result: AssessmentResult; showScore: boolean; advice?: boolean }) {
   return (
     <>
       {result.wellness && (
@@ -243,6 +243,16 @@ function WellbeingPdf({ result, showScore }: { result: AssessmentResult; showSco
               {result.body.standard === "asian" ? `Cut-offs for ${result.body.population ?? "Asian adults"} (WHO Asia-Pacific): healthy 18.5–22.9.` : "WHO cut-offs: healthy 18.5–24.9."}
               {result.body.olderAdult ? " Over 65, a slightly higher BMI is often fine." : ""} BMI is a screening number and can&apos;t tell muscle from fat.
             </Text>
+            {advice && (
+              <View style={{ marginTop: 5 }}>
+                <Text style={{ fontSize: 7.5, fontWeight: 600, letterSpacing: 0.8, color: C.teal, marginBottom: 2 }}>WHAT TO DO</Text>
+                {(result.body.advice ?? bmiAdvice(result.body.category)).map((t) => (
+                  <Text key={t} style={{ fontSize: 8.5 }}>
+                    • {t}
+                  </Text>
+                ))}
+              </View>
+            )}
           </View>
         </View>
       )}
@@ -335,6 +345,38 @@ function Label({ children, color = C.teal }: { children: string; color?: string 
   return <Text style={{ fontSize: 7.5, fontWeight: 600, letterSpacing: 0.8, color, marginTop: 6, marginBottom: 2 }}>{children}</Text>;
 }
 
+/** Priority block heading: area, then each concern (with the follow-up answer). */
+function GroupHeadPdf({ g }: { g: ConcernGroup }) {
+  return (
+    <>
+      <Text style={{ ...s.eyebrow, fontSize: 7 }}>{g.fromOther ? "From what you told us" : "Your priority"}</Text>
+      <Text style={{ ...s.h3, marginTop: 2 }}>{g.areaName}</Text>
+      <Text style={{ fontSize: 8, color: C.muted, marginTop: 1 }}>{g.concerns.map((c) => (c.detail ? `${c.title} (${c.detail})` : c.title)).join(" · ")}</Text>
+    </>
+  );
+}
+
+/** Shared tips first, then each concern's own under a small label (same as the web report). */
+function TipsPdf({ items }: { items: GroupTip[] }) {
+  const { shared, byConcern } = splitTips(items);
+  const bullet = (t: string) => (
+    <Text key={t} style={{ fontSize: 8.5 }}>
+      • {t}
+    </Text>
+  );
+  return (
+    <>
+      {shared.map(bullet)}
+      {byConcern.map((g) => (
+        <View key={g.label} style={{ marginTop: 3 }}>
+          <Text style={{ fontSize: 7, fontWeight: 600, color: C.teal, letterSpacing: 0.5 }}>FOR {g.label.toUpperCase()}</Text>
+          {g.tips.map(bullet)}
+        </View>
+      ))}
+    </>
+  );
+}
+
 const EVIDENCE_COLOR = { strong: "#1f6b4f", moderate: "#8a5a12", weak: "#5b6658" } as const;
 
 /** The concern-based report: the summary's four sections, then safety & next steps. */
@@ -357,6 +399,9 @@ function ConcernReportPdf({
   const concerns = result.concerns ?? [];
   const checks = result.safety.notes.filter((n) => n.level === "consult" || n.level === "caution");
   const items = concernIngredients(concerns);
+  const groups = concernGroups(concerns);
+  // Section 4 shares the supplements page only when that page is short; otherwise it starts a page of its own.
+  const breakBeforeComplete = groups.length > 2 || groups.reduce((n, g) => n + g.supplements.length, 0) > 4;
   const showProduct = result.showProduct && items.length > 0;
   const n = { score: 1, helps: 2, supplements: 3, complete: 4, next: !concerns.length ? 3 : showProduct ? 5 : 4 };
   const focusCount = new Set(concerns.map((c) => c.area)).size;
@@ -371,7 +416,7 @@ function ConcernReportPdf({
       <Page size="A4" style={s.page}>
         <Text style={s.eyebrow}>Your FUYL wellness report · {date}</Text>
         <Text style={s.h1}>{name ? `Made for ${name}` : "Your wellness report"}</Text>
-        <Text style={{ fontSize: 13, fontWeight: 600, marginTop: 10, lineHeight: 1.35 }}>{concernTakeaway(result)}</Text>
+        <Text style={{ fontSize: 13, fontWeight: 600, marginTop: 10, lineHeight: 1.35 }}>{concernHeadline(result)}</Text>
         {checks.length > 0 && (
           <View style={{ ...s.card, backgroundColor: C.warnBg, marginTop: 12, marginBottom: 0 }}>
             <Text style={{ fontSize: 9 }}>
@@ -391,39 +436,34 @@ function ConcernReportPdf({
           <View style={{ marginTop: 16 }}>
             <Chapter n={n.score} title={SECTION.score.title} />
             <Text style={{ ...s.p, fontSize: 8.5, marginBottom: 4 }}>{SECTION.score.intro}</Text>
-            <WellbeingPdf result={result} showScore={showsOverallScore(result.wellness)} />
+            <WellbeingPdf result={result} showScore={showsOverallScore(result.wellness)} advice />
           </View>
         )}
 
         <View style={{ marginTop: 14 }} break={Boolean(result.wellness || result.body)}>
           <Chapter n={n.helps} title={SECTION.helps.title} />
           <Text style={{ ...s.p, fontSize: 8.5, marginBottom: 6 }}>{SECTION.helps.intro}</Text>
-          {concerns.map((c) => (
-            <View key={c.key} style={s.card} wrap={false}>
-              <Text style={{ ...s.eyebrow, fontSize: 7 }}>{c.fromOther ? `From what you told us · ${c.areaName}` : c.areaName}</Text>
-              <Text style={{ ...s.h3, marginTop: 2 }}>{c.title}</Text>
+          {groups.map((g) => (
+            <View key={g.area} style={s.card} wrap={false}>
+              <GroupHeadPdf g={g} />
               <View style={{ ...s.row, marginTop: 2 }}>
                 <View style={{ flex: 1, marginRight: 10 }}>
                   <Label>FOODS THAT HELP</Label>
-                  {c.foods.map((f) => (
-                    <Text key={f} style={{ fontSize: 8.5 }}>
-                      • {f}
-                    </Text>
-                  ))}
+                  <TipsPdf items={g.foods} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Label>HABITS THAT HELP</Label>
-                  {c.habits.map((h) => (
-                    <Text key={h} style={{ fontSize: 8.5 }}>
-                      • {h}
-                    </Text>
-                  ))}
+                  <TipsPdf items={g.habits} />
                 </View>
               </View>
-              {c.doctorNote && (
+              {g.doctorNotes.length > 0 && (
                 <>
                   <Label color={C.ember}>WHEN TO SEE A DOCTOR</Label>
-                  <Text style={{ fontSize: 8, color: C.ember }}>{c.doctorNote}</Text>
+                  {g.doctorNotes.map((t) => (
+                    <Text key={t} style={{ fontSize: 8, color: C.ember }}>
+                      {t}
+                    </Text>
+                  ))}
                 </>
               )}
             </View>
@@ -444,40 +484,48 @@ function ConcernReportPdf({
         <Chapter n={n.supplements} title={SECTION.supplements.title} />
         <Text style={{ ...s.p, fontSize: 8.5, marginBottom: 3 }}>{SECTION.supplements.intro}</Text>
         <Text style={{ fontSize: 7.5, color: C.muted, marginBottom: 8 }}>{EVIDENCE_LEGEND.map((e) => `${e.level}: ${e.text}`).join(" · ")}.</Text>
-        {concerns.map((c) => (
-          <View key={c.key} style={s.card} wrap={false}>
-            <Text style={{ ...s.eyebrow, fontSize: 7 }}>{c.fromOther ? `From what you told us · ${c.areaName}` : c.areaName}</Text>
-            <Text style={{ ...s.h3, marginTop: 2, marginBottom: 4 }}>{c.title}</Text>
-            {c.supplements.map((sp) => (
-              <View key={sp.name} style={{ ...s.row, paddingVertical: 3, borderTopWidth: 0.5, borderTopColor: C.line }}>
-                <View style={{ width: 150, marginRight: 10 }}>
-                  <Text style={{ fontSize: 9, fontWeight: 600 }}>{sp.name}</Text>
-                  <Text style={{ fontSize: 7.5, fontWeight: 600, color: EVIDENCE_COLOR[sp.evidence], marginTop: 1 }}>{EVIDENCE_LABEL[sp.evidence]}</Text>
-                  {sp.taking && <Text style={{ fontSize: 7.5, fontWeight: 600, color: C.forest, marginTop: 1 }}>{TAKING_LABEL}</Text>}
+        {groups.map((g) => (
+          <View key={g.area} style={s.card} wrap={false}>
+            <GroupHeadPdf g={g} />
+            <View style={{ marginTop: 4 }}>
+              {g.supplements.map((sp) => (
+                <View key={sp.name} style={{ ...s.row, paddingVertical: 3, borderTopWidth: 0.5, borderTopColor: C.line }}>
+                  <View style={{ width: 150, marginRight: 10 }}>
+                    <Text style={{ fontSize: 9, fontWeight: 600 }}>{sp.name}</Text>
+                    <Text style={{ fontSize: 7.5, fontWeight: 600, color: EVIDENCE_COLOR[sp.evidence], marginTop: 1 }}>{EVIDENCE_LABEL[sp.evidence]}</Text>
+                    {sp.for && <Text style={{ fontSize: 7.5, color: C.teal, marginTop: 1 }}>For {sp.for.join(" & ").toLowerCase()}</Text>}
+                    {sp.taking && <Text style={{ fontSize: 7.5, fontWeight: 600, color: C.forest, marginTop: 1 }}>{TAKING_LABEL}</Text>}
+                  </View>
+                  <Text style={{ flex: 1, fontSize: 8.5, color: C.muted }}>{sp.note}</Text>
                 </View>
-                <Text style={{ flex: 1, fontSize: 8.5, color: C.muted }}>{sp.note}</Text>
-              </View>
-            ))}
+              ))}
+            </View>
           </View>
         ))}
 
         {showProduct && (
-          <View style={{ marginTop: 16 }} break={concerns.length > 2}>
+          <View style={{ marginTop: 16 }} break={breakBeforeComplete}>
             <Chapter n={n.complete} title={SECTION.complete.title} />
             <Text style={{ ...s.p, fontSize: 8.5, marginBottom: 6 }}>{SECTION.complete.intro(items.length)}</Text>
-            {items.map(({ ing, for: forList }) => (
-              <View key={ing.key} style={{ paddingVertical: 4, borderBottomWidth: 0.5, borderBottomColor: C.line }} wrap={false}>
-                <View style={{ ...s.row, justifyContent: "space-between" }}>
-                  <Text style={{ fontSize: 9.5, fontWeight: 600 }}>{shortName(ing.name)}</Text>
-                  {doseLine(ing) && <Text style={{ fontSize: 8, color: C.teal }}>{doseLine(ing)}</Text>}
+            {groups.map((g, gi) => (
+              <View key={g.area} wrap={false}>
+                <View style={{ ...s.card, paddingVertical: 6 }}>
+                  <Text style={{ ...s.h3 }}>{g.areaName}</Text>
+                  {g.concerns.map((c) => (
+                    <View key={c.key} style={{ ...s.row, marginTop: 3 }}>
+                      <Text style={{ width: 150, marginRight: 10, fontSize: 8.5, fontWeight: 600 }}>{c.title}</Text>
+                      <Text style={{ flex: 1, fontSize: 8.5, color: C.teal }}>{c.ingredients.map((i) => shortName(i.name)).join(" · ")}</Text>
+                    </View>
+                  ))}
                 </View>
-                <Text style={{ fontSize: 8.5, color: C.muted }}>{ing.why}</Text>
-                <Text style={{ fontSize: 7.5, marginTop: 1 }}>For: {forList.join(", ")}</Text>
+                {/* The product line stays with the last block, so it never ends up alone on a page. */}
+                {gi === groups.length - 1 && (
+                  <Text style={{ fontSize: 8.5, marginTop: 4 }}>
+                    {productTitle} — learn more at {productUrl.replace(/^https?:\/\//, "").split("?")[0]}.
+                  </Text>
+                )}
               </View>
             ))}
-            <Text style={{ fontSize: 8.5, marginTop: 8 }}>
-              {productTitle} — learn more at {productUrl.replace(/^https?:\/\//, "").split("?")[0]}.
-            </Text>
           </View>
         )}
         <Footer name={name} />

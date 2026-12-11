@@ -8,9 +8,9 @@ import { concernsFor } from "@/kb/concerns";
 import { legacyKnowledgeBase } from "../fixtures/legacyKb";
 
 /**
- * The concern-based assessment: fixed base → a concern question per chosen
- * priority (+ only the facts that priority needs) → the health score asks only
- * what is still missing → safety. Every question feeds the report.
+ * The concern-based assessment: fixed base → the health score → a concern
+ * question per chosen priority, each picked concern with a follow-up → safety.
+ * Every question feeds the report.
  */
 const kb = seedKnowledgeBase();
 const NEUTRAL = ["no", "none", "never", "good", "well", "low", "4p", "2_3", "7_8", "3_4", "0_1", "occasional"];
@@ -44,26 +44,28 @@ describe("concern-based assessment flow", () => {
     expect(checkKnowledgeBase(kb)).toEqual([]);
   });
 
-  it("asks the priority's concern question first, then the health score, then safety", () => {
+  it("asks the health score first, then each priority's concern and its follow-up, then safety", () => {
     const { asked, done } = walk({ ...base, priorities: ["gut", "sleep"] });
     expect(done).toBe(true);
     const at = (k: string) => asked.indexOf(k);
-    expect(at("concern_gut")).toBeGreaterThan(at("priorities"));
+    // Health score straight after the basics, protein included …
+    expect(at("diet")).toBeGreaterThan(at("priorities"));
+    expect(at("protein_meals")).toBeGreaterThan(at("diet"));
+    for (const k of ["sleep_hours", "stress_level", "exercise", "colds", "alcohol"]) expect(at(k), k).toBeLessThan(at("concern_gut"));
+    // … then the priorities, each concern followed by its follow-up …
+    const gutPick = concernsFor("gut")[0].key;
+    expect(at(`detail_${gutPick}`)).toBeGreaterThan(at("concern_gut"));
     expect(at("gut_freq")).toBeGreaterThan(at("concern_gut"));
-    expect(at("concern_sleep")).toBeGreaterThan(-1);
-    expect(at("sleep_hours")).toBeGreaterThan(-1);
-    // Health score comes after every priority question …
-    expect(at("fruit_veg")).toBeGreaterThan(at("sleep_hours"));
+    expect(at("concern_sleep")).toBeGreaterThan(at("concern_gut"));
     // … and safety is last.
-    expect(at("health_gate")).toBeGreaterThan(at("alcohol"));
-    // Already covered by the priorities, so not asked again in the health score.
-    expect(asked).not.toContain("sleep_hours_g");
+    expect(at("health_gate")).toBeGreaterThan(at("concern_sleep"));
+    // Covered in more detail by the priorities, so not asked in the health score.
     expect(asked).not.toContain("sleep_quality");
     expect(asked).not.toContain("digestion");
-    // Not chosen → asked once in the health score.
-    expect(asked).toEqual(expect.arrayContaining(["stress_level_g", "exercise_g", "colds_g"]));
+    expect(asked.filter((k) => k.endsWith("_g"))).toEqual([]);
     // Nothing from areas that weren't picked.
     expect(asked.filter((k) => k.startsWith("concern_")).sort()).toEqual(["concern_gut", "concern_sleep"]);
+    expect(asked.filter((k) => k.startsWith("detail_")).length).toBe(2);
   });
 
   it("every health-score fact is asked exactly once, whatever is picked", () => {
@@ -80,12 +82,12 @@ describe("concern-based assessment flow", () => {
     }
   });
 
-  it("stays short: two priorities in under 26 questions, one in under 24", () => {
-    expect(walk({ ...base, priorities: ["energy"] }).asked.length).toBeLessThan(24);
-    expect(walk({ ...base, priorities: ["gut", "sleep"] }).asked.length).toBeLessThan(26);
+  it("stays reasonable: one priority in under 26 questions, two in under 29", () => {
+    expect(walk({ ...base, priorities: ["energy"] }).asked.length).toBeLessThan(26);
+    expect(walk({ ...base, priorities: ["gut", "sleep"] }).asked.length).toBeLessThan(29);
   });
 
-  it("allows more than 3 priorities, warns that it gets longer, and adds only a concern question per extra area", () => {
+  it("allows more than 3 priorities, warns that it gets longer, and adds only a concern question (+ its follow-up) per extra area", () => {
     const pri = kb.questions.find((q) => q.key === "priorities")!;
     expect(pri.maxSelect).toBeUndefined();
     expect(pri.manyNote?.over).toBe(3);
@@ -114,7 +116,7 @@ describe("concern-based assessment flow", () => {
 });
 
 describe("health score", () => {
-  const SCORED = ["fruit_veg", "water", "sleep_hours", "sleep_quality", "stress_level", "exercise", "digestion", "gut_freq", "colds"];
+  const SCORED = ["protein_meals", "fruit_veg", "water", "sleep_hours", "sleep_quality", "stress_level", "exercise", "digestion", "gut_freq", "colds"];
 
   it("has a score for every option of every scored question", () => {
     for (const key of SCORED) {
@@ -155,9 +157,35 @@ describe("health score", () => {
     expect(poor.score).toBeLessThan(70);
   });
 
+  it("counts protein in the nutrition pillar", () => {
+    const n = (v: string) => buildHealthScore({ fruit_veg: { values: ["4p"] }, protein_meals: { values: [v] } })!.pillars.find((p) => p.key === "nutrition")!.score;
+    expect(n("every")).toBeGreaterThan(n("rarely"));
+  });
+
   it("people who chose sleep get a sleep-quality score from their concerns", () => {
     const w = buildHealthScore({ sleep_hours: { values: ["7_8"] }, concern_sleep: { values: ["a", "b"] } })!;
     expect(w.pillars.find((p) => p.key === "sleep")!.score).toBe(65);
+  });
+});
+
+describe("concern follow-ups (Q3)", () => {
+  it("every concern has a follow-up, and its supplements are in the concern's own list", () => {
+    for (const c of kb.concerns!) {
+      expect(c.detail, c.key).toBeDefined();
+      const names = new Set(c.supplements.map((sp) => sp.name));
+      for (const o of c.detail!.options) for (const n of o.supplements ?? []) expect(names.has(n), `${c.key}/${o.value}: ${n}`).toBe(true);
+      expect(kb.questions.find((q) => q.key === `detail_${c.key}`), c.key).toBeDefined();
+    }
+  });
+
+  it("the answer puts its own tips and supplements first in the report", () => {
+    const c = kb.concerns!.find((x) => x.key === "gut_bloat")!;
+    const opt = c.detail!.options.find((o) => o.value === "evening")!;
+    const { answers } = walk({ ...base, priorities: ["gut"], concern_gut: ["gut_bloat"], detail_gut_bloat: "evening" });
+    const r = buildResult(kb, answers).concerns!.find((x) => x.key === "gut_bloat")!;
+    expect(r.detail).toBe(opt.summary);
+    expect(r.foods[0]).toBe(opt.foods![0]);
+    expect(r.supplements[0].name).toBe(opt.supplements![0]);
   });
 });
 

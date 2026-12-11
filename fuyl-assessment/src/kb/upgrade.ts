@@ -23,6 +23,8 @@ export const RETIRED_QUESTIONS = [
   "checkin", "activity", "training", "sun", "screen", "caffeine", "work", "diet_week", "meals", "tea_meals", "nuts_seeds",
   "energy", "energy_signs", "sleep", "stress", "stress_impact", "gut", "gut_issues", "recovery", "focus", "focus_type", "skin", "ageing_signs",
   "heart_check", "men_check", "women_check", "weight_check", "sugar_check", "periods",
+  // Health score first (Dec 2026): each pillar fact is asked once, in the health score, under its own key
+  "sleep_hours_g", "stress_level_g", "exercise_g", "colds_g",
 ];
 
 /** Stable comparison (key order doesn't matter). */

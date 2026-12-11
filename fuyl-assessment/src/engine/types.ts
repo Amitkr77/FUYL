@@ -9,8 +9,8 @@
 
 export type BlockKey = "about" | "lifestyle" | "feel" | "safety";
 
-/** Stages in order: about you → your priorities (feel) → health score (lifestyle) → safety. */
-export const BLOCK_ORDER: BlockKey[] = ["about", "feel", "lifestyle", "safety"];
+/** Concern-based assessment: basics, then the health-score pillars, then the priorities, then safety. */
+export const BLOCK_ORDER: BlockKey[] = ["about", "lifestyle", "feel", "safety"];
 
 /** Order used by knowledge bases from before the concern library (lifestyle came before the deep dives). */
 export const LEGACY_BLOCK_ORDER: BlockKey[] = ["about", "lifestyle", "feel", "safety"];
@@ -347,8 +347,27 @@ export interface Concern {
   ingredients: string[];
   /** When to see a doctor instead of (or as well as) self-care. */
   doctorNote?: string;
+  /** A follow-up question ("When does it happen?") whose answer makes the advice more specific. */
+  detail?: ConcernDetail;
 }
 
+/** Follow-up for one concern: each answer adds its own foods/habits and can move supplements to the top. */
+export interface ConcernDetail {
+  prompt: string;
+  options: ConcernDetailOption[];
+}
+export interface ConcernDetailOption {
+  value: string;
+  label: string;
+  /** How the report says it ("mostly after meals"). */
+  summary: string;
+  /** Shown before the concern's own foods. */
+  foods?: DietFood[];
+  /** Shown before the concern's own habits. */
+  habits?: string[];
+  /** Names from the concern's supplement list to show first. */
+  supplements?: string[];
+}
 
 /** A concern the person picked, with everything the summary report shows for it. */
 export interface ResultConcern {
@@ -363,6 +382,8 @@ export interface ResultConcern {
   supplements: (ConcernSupplement & { taking?: boolean })[];
   /** Matched by AI from what the person typed under "Something else" (not from a concern question). */
   fromOther?: boolean;
+  /** The follow-up answer, as the report says it ("mostly after meals"). */
+  detail?: string;
   /** COMPLETE+ ingredients for this concern, with the area's claim-safe "why". */
   ingredients: { key: string; name: string; dose?: string; blend?: string; blendDose?: string; image?: string; why: string }[];
   doctorNote?: string;
@@ -593,6 +614,8 @@ export interface AssessmentResult {
     olderAdult?: boolean;
     /** Healthy weight range for this height, kg. */
     healthyRange: [number, number];
+    /** Short advice for where the BMI sits, adjusted for the protein and exercise answers. */
+    advice?: string[];
   };
   /** Overall wellness score (higher = doing better) and its pillars. */
   /**
