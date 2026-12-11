@@ -6,12 +6,14 @@ import { evaluate } from "./conditions";
 import { evaluateSafety } from "./safety";
 import { bandFor, buildContext, keywordMatches, maxScores } from "./scoring";
 import { buildSummary } from "./summary";
+import { alreadyTaking, foodsForDiet } from "./concernReport";
 import { firstName } from "./text";
 import type {
   AreaLevel,
   Answers,
   AssessmentResult,
   CommonIngredient,
+  ResultConcern,
   FocusArea,
   KnowledgeBase,
   NotedArea,
@@ -98,7 +100,15 @@ function levelFor(fraction: number, bands: { high: number; moderate: number }): 
  * Build the full result from answers. Deterministic: same KB + answers ⇒ same
  * result. Hidden answers are pruned first so stale branches can't leak in.
  */
-export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentResult {
+export interface BuildOptions {
+  /**
+   * Concern keys matched (by AI, on the server) from what the person typed
+   * under "Something else". Only keys in the concern library are used.
+   */
+  otherConcerns?: string[];
+}
+
+export function buildResult(kb: KnowledgeBase, rawAnswers: Answers, opts: BuildOptions = {}): AssessmentResult {
   const answers = prune(kb, rawAnswers);
   const ctx = buildContext(kb, answers);
   const max = maxScores(kb);
@@ -182,6 +192,48 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
     fresh.forEach((r) => usedReasons.add(r));
     alsoNoted.push({ key: area.key, name: area.name, reasons: fresh, evidence: ev.evidence });
   }
+  // Report sections 2–4: the concerns picked for each priority, in report order.
+  // Sections 2–4: the concerns picked for each priority, then any matched (by AI) from "Something else".
+  const diet = answers.diet?.values?.[0];
+  const taking = answers.supplements?.values ?? [];
+  const toResultConcern = (c: NonNullable<KnowledgeBase["concerns"]>[number], fromOther: boolean): ResultConcern | null => {
+    const area = kb.areas.find((a) => a.key === c.area);
+    if (!area) return null;
+    return {
+      key: c.key,
+      area: area.key,
+      areaName: area.name,
+      title: c.title,
+      label: c.label,
+      foods: foodsForDiet(c.foods, diet),
+      habits: c.habits,
+      supplements: c.supplements.map((sp) => (alreadyTaking(sp.name, taking) ? { ...sp, taking: true } : sp)),
+      ...(fromOther ? { fromOther: true } : {}),
+      ingredients: c.ingredients
+        .map((k) => {
+          const ing = ingByKey.get(k);
+          const link = area.ingredients.find((ai) => ai.key === k);
+          if (!ing || !link) return null;
+          return { key: k, name: ing.name, why: link.why, ...(ing.dose ? { dose: ing.dose } : {}), ...(ing.blend ? { blend: ing.blend } : {}), ...(ing.blendDose ? { blendDose: ing.blendDose } : {}), ...(ing.image ? { image: ing.image } : {}) };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null),
+      ...(c.doctorNote ? { doctorNote: c.doctorNote } : {}),
+    };
+  };
+  const picked = ranked.flatMap(({ area }) =>
+    (answers[`concern_${area.key}`]?.values ?? []).map((v) => kb.concerns?.find((c) => c.key === v && c.area === area.key)).filter((c): c is NonNullable<typeof c> => Boolean(c)),
+  );
+  const otherText = answers.priorities_other?.text?.trim();
+  const fromOther = otherText
+    ? (opts.otherConcerns ?? [])
+        .map((k) => kb.concerns?.find((c) => c.key === k))
+        .filter((c): c is NonNullable<typeof c> => Boolean(c) && !picked.some((p) => p.key === c!.key))
+        .slice(0, 2)
+    : [];
+  const resultConcerns = [...picked.map((c) => toResultConcern(c, false)), ...fromOther.map((c) => toResultConcern(c, true))].filter((c): c is ResultConcern => c !== null);
+  const otherGoal = otherText && kb.concerns?.length ? { text: otherText, matched: fromOther.length > 0 || (opts.otherConcerns ?? []).some((k) => picked.some((p) => p.key === k)) } : undefined;
+
+
   // Ingredients that serve several focus areas at once: linked in the KB to two or
   // more of the chosen areas (whichever area the cards list them under).
   const commonIngredients: CommonIngredient[] =
@@ -214,6 +266,8 @@ export function buildResult(kb: KnowledgeBase, rawAnswers: Answers): AssessmentR
     wellness,
     alsoNoted,
     ...(commonIngredients.length ? { commonIngredients } : {}),
+    ...(resultConcerns.length ? { concerns: resultConcerns } : {}),
+    ...(otherGoal ? { otherGoal } : {}),
     ...(body ? { body } : {}),
     nutrients,
     ...(gaps ? { gaps } : {}),

@@ -3,11 +3,11 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, m, useIsPresent, useReducedMotion } from "motion/react";
-import { ArrowLeft, Check, CheckCircle2, HeartPulse, Lightbulb, Printer, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, Circle, HeartPulse, Lightbulb, Printer, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
 import clsx from "clsx";
 import { AREA_ICON } from "@/components/icons";
 import type { AnswerInput } from "@/engine";
-import type { FlowState, Stage, View } from "@/flow/state";
+import type { FlowState, ReportSoFar, Stage, View } from "@/flow/state";
 import { api, ApiError, type StateResponse } from "@/lib/client";
 import { Button } from "@/components/ui/Button";
 import { QuestionCard } from "./QuestionCard";
@@ -245,6 +245,11 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
     return () => clearTimeout(t);
   }, [stageIdx, stageView]);
 
+  // Live picks on the current multi-choice card (priorities → live time estimate).
+  const [draft, setDraft] = useState<{ key: string; values: string[] } | null>(null);
+  const draftKey = stageView?.kind === "question" ? stageView.question.key : null;
+  const onDraft = useCallback((values: string[]) => draftKey && setDraft({ key: draftKey, values }), [draftKey]);
+
   if (fatal) {
     return (
       <Shell>
@@ -266,7 +271,7 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
 
 
   return (
-    <Shell aside={<ProfilePanel view={view ?? null} />}>
+    <Shell aside={view?.kind === "question" && view.report ? <ReportPanel report={view.report} /> : <ProfilePanel view={view ?? null} />}>
       <div className="mb-4 flex items-start gap-4">
         <button
           type="button"
@@ -279,7 +284,7 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
         </button>
         <div className="min-w-0 flex-1" role="progressbar" aria-label="Assessment progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
           {view?.kind === "question" && view.stages ? (
-            <StageProgress stages={view.stages} timeLeft={timeLeft(view)} />
+            <StageProgress stages={view.stages} timeLeft={timeLeft(view, draft?.key === view.question.key ? draft.values : [])} />
           ) : (
             <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/50">
               <m.div className="h-full rounded-full bg-gradient-to-r from-teal to-forest" initial={false} animate={{ width: `${Math.max(4, progress * 100)}%` }} />
@@ -305,7 +310,23 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
         )}
       </AnimatePresence>
 
-      {/* Phones: the forming profile as a row of chips. */}
+      {/* Phones: the report so far, as one compact line. */}
+      {view?.kind === "question" && view.report && (view.report.priorities.length > 0 || view.report.score.done > 0) && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-muted lg:hidden" aria-label="Your report so far">
+          <span className="font-medium text-forest">Your report:</span>
+          {view.report.priorities.map((p) => (
+            <span key={p.key} className={clsx("inline-flex items-center gap-1 rounded-full px-2.5 py-1", p.done ? "bg-sage/70 text-forest" : "bg-white/70 text-muted")}>
+              {p.done ? <Check className="h-3 w-3 text-teal-deep" aria-hidden /> : <Circle className="h-2.5 w-2.5" aria-hidden />} {p.name}
+              <span className="sr-only">{p.done ? " (done)" : " (to come)"}</span>
+            </span>
+          ))}
+          <span className="inline-flex items-center rounded-full bg-white/70 px-2.5 py-1 text-forest">
+            Health score {view.report.score.done}/{view.report.score.total}
+          </span>
+        </div>
+      )}
+
+      {/* Phones: the forming profile as a row of chips (older knowledge bases). */}
       {view?.kind === "question" && view.profile && view.profile.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-muted lg:hidden" aria-label="Your profile so far">
           <TrendingUp className="h-3.5 w-3.5 text-teal-deep" aria-hidden /> Forming:
@@ -381,6 +402,7 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
                   error={error}
                   onSubmit={submit}
                   onSubmitMany={(items) => submit(items[0].input, items)}
+                  onDraft={view.question.adds ? onDraft : undefined}
                   assist={
                     assisted
                       ? {
@@ -419,11 +441,17 @@ export function Player({ initialState, assisted }: { initialState?: FlowState; a
 }
 
 
-/** "About 2 min left" from the estimated questions still to come (~7 s each), with a halfway cheer. */
-function timeLeft(view: Extract<View, { kind: "question" }>): string {
+/**
+ * "About 2 min left" from the estimated questions still to come (~9 s each),
+ * with a halfway cheer. On the priorities card it updates as options are
+ * ticked (each adds its own follow-up questions).
+ */
+function timeLeft(view: Extract<View, { kind: "question" }>, picks: string[] = []): string {
   if (typeof view.remaining !== "number") return "Changing an earlier answer";
-  if (view.remaining === 0) return "Last question";
-  const secs = (view.remaining + 1) * 7;
+  const extra = picks.reduce((n, v) => n + (view.question.adds?.[v] ?? 0), 0);
+  const remaining = view.remaining + extra;
+  if (remaining === 0) return "Last question";
+  const secs = (remaining + 1) * 9;
   const time = secs < 50 ? "under a minute left" : `about ${Math.round(secs / 60)} min left`;
   return view.progress >= 0.45 && view.progress < 0.6 ? `Halfway there · ${time}` : time.charAt(0).toUpperCase() + time.slice(1);
 }
@@ -481,6 +509,64 @@ function StageProgress({ stages, timeLeft }: { stages: Stage[]; timeLeft: string
         })()}
         {timeLeft}
       </p>
+    </div>
+  );
+}
+
+/** One line of the report panel: done (tick) or still to come (circle). */
+function Row({ done, children }: { done: boolean; children: React.ReactNode }) {
+  return (
+    <li className="flex items-start gap-2 text-sm">
+      {done ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-deep" aria-hidden /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted/50" aria-hidden />}
+      <span className={done ? "text-forest" : "text-muted"}>
+        {children}
+        <span className="sr-only">{done ? " (done)" : " (to come)"}</span>
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Desktop side panel (concern-based assessment): the report filling in as the
+ * person answers, so it's clear where each answer goes.
+ */
+function ReportPanel({ report }: { report: ReportSoFar }) {
+  const { score } = report;
+  return (
+    <div className="glass sticky top-6 rounded-[var(--radius-glass)] p-5">
+      <p className="text-xs font-medium uppercase tracking-[0.18em] text-teal-deep">Your report so far</p>
+      <p className="mt-1 text-xs text-muted">Each answer fills in a part of it.</p>
+
+      <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-forest">1 · Health score</p>
+      <div className="mt-2 flex items-center gap-2">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/70" aria-hidden>
+          <m.div className="h-full rounded-full bg-teal" initial={false} animate={{ width: `${(score.done / score.total) * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 22 }} />
+        </div>
+        <span className="text-xs tabular-nums text-muted">
+          {score.done} of {score.total} parts
+        </span>
+      </div>
+      <ul className="mt-2 space-y-1.5">
+        <Row done={report.bmi}>BMI</Row>
+      </ul>
+
+      <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-forest">2–4 · Your priorities</p>
+      {report.priorities.length ? (
+        <ul className="mt-2 space-y-1.5">
+          {report.priorities.map((p) => (
+            <Row key={p.key} done={p.done}>
+              {p.name}
+            </Row>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-xs text-muted">Foods, habits, supplements and COMPLETE+ for what you pick.</p>
+      )}
+
+      <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-forest">Safety</p>
+      <ul className="mt-2 space-y-1.5">
+        <Row done={report.safety}>Safety check</Row>
+      </ul>
     </div>
   );
 }

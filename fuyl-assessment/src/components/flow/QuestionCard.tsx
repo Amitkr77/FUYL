@@ -35,6 +35,7 @@ export function QuestionCard({
   onSubmit,
   onSubmitMany,
   assist,
+  onDraft,
 }: {
   question: ClientQuestion;
   answer?: Answer;
@@ -44,6 +45,8 @@ export function QuestionCard({
   /** Save every answer on a shared card at once. */
   onSubmitMany?: (items: { key: string; input: AnswerInput }[]) => void;
   assist?: AssistProps;
+  /** Multi-choice: the current (unsent) picks, e.g. for a live time estimate. */
+  onDraft?: (values: string[]) => void;
 }) {
   // Shared cards use tap/type controls; the "own words only" assisted mode keeps one question at a time.
   const multiCard = Boolean(question.companions?.length && onSubmitMany && (!assist || assist.showOptions));
@@ -65,6 +68,13 @@ export function QuestionCard({
 
   return (
     <div>
+      {question.tag && (
+        <p className="mb-3 flex justify-center">
+          <span className="rounded-full bg-white/70 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-teal-deep shadow-[inset_0_0_0_1px_rgba(18,41,31,0.08)]">
+            {question.tag}
+          </span>
+        </p>
+      )}
       <h1
         id={headingId}
         ref={headingRef}
@@ -74,7 +84,12 @@ export function QuestionCard({
         {question.prompt}
       </h1>
       {question.helper && <p className="mt-3 text-center text-sm text-muted">{question.helper}</p>}
-      {question.why && <WhyWeAsk text={question.why} />}
+      {question.why && (
+        <p className="mx-auto mt-3 max-w-md text-center text-[13px] leading-relaxed text-muted">
+          <span className="font-medium text-forest">Why we ask: </span>
+          {question.why}
+        </p>
+      )}
 
       {multiCard ? (
         <div className="mt-6">
@@ -91,7 +106,7 @@ export function QuestionCard({
             <SingleChoice question={question} answer={answer} busy={busy} labelledBy={headingId} onSubmit={onSubmit} />
           )}
           {question.type === "multi" && (!assist || assist.showOptions) && (
-            <MultiChoice question={question} answer={answer} busy={busy} labelledBy={headingId} onSubmit={onSubmit} />
+            <MultiChoice question={question} answer={answer} busy={busy} labelledBy={headingId} onSubmit={onSubmit} onDraft={onDraft} />
           )}
         </div>
         {(question.type === "number" || question.type === "text") && (
@@ -118,39 +133,6 @@ export function QuestionCard({
       <p role="alert" aria-live="polite" className="mt-4 min-h-5 text-center text-sm text-ember-deep">
         {error}
       </p>
-    </div>
-  );
-}
-
-function WhyWeAsk({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <div className="mt-3 flex flex-col items-center">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-1 text-[13px] font-medium text-ember-deep hover:text-ember-deep"
-      >
-        Why we ask?
-        <ChevronDown className={clsx("h-3.5 w-3.5 transition-transform duration-300", open && "rotate-180")} aria-hidden />
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <m.p
-            id={id}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="max-w-md overflow-hidden text-center text-[13px] leading-relaxed text-muted"
-          >
-            <span className="block pt-2">{text}</span>
-          </m.p>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
@@ -341,15 +323,18 @@ function MultiChoice({
   busy,
   labelledBy,
   onSubmit,
+  onDraft,
 }: {
   question: ClientQuestion;
   answer?: Answer;
   busy: boolean;
   labelledBy: string;
   onSubmit: (input: AnswerInput) => void;
+  onDraft?: (values: string[]) => void;
 }) {
   const [picked, setPicked] = useState<string[]>(answer?.values ?? []);
   const [hint, setHint] = useState<string | null>(null);
+  useEffect(() => onDraft?.(picked), [picked, onDraft]);
   const options = question.options ?? [];
   const exclusive = new Set(options.filter((o) => o.exclusive).map((o) => o.value));
 
@@ -393,6 +378,11 @@ function MultiChoice({
       <p aria-live="polite" className="mt-3 min-h-5 text-center text-[13px] text-teal-deep">
         {hint ?? (question.maxSelect ? `${picked.length} of ${question.maxSelect} selected` : "")}
       </p>
+      {question.manyNote && picked.filter((v) => v !== "other").length > question.manyNote.over && (
+        <p role="status" className="mx-auto -mt-1 mb-2 max-w-md rounded-2xl bg-sage/60 px-4 py-2.5 text-center text-[13px] leading-relaxed text-forest">
+          {question.manyNote.text}
+        </p>
+      )}
       <StickyAction>
         <Button size="lg" disabled={picked.length === 0} loading={busy} onClick={() => onSubmit({ values: picked })}>
           Continue

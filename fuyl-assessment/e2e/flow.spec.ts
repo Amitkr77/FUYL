@@ -12,7 +12,7 @@ test("no consent checkbox: the consent wording sits under the Start button, and 
   // Progress is shown as four named stages and time left, not a question count.
   const progress = page.getByRole("progressbar", { name: "Assessment progress" });
   await expect(progress).toContainText("Stage 1 of 4: About you");
-  for (const stage of ["About you", "Lifestyle", "How you feel", "Safety"]) await expect(progress).toContainText(stage);
+  for (const stage of ["About you", "Your priorities", "Health score", "Safety"]) await expect(progress).toContainText(stage);
   await expect(page.getByText(/min left|under a minute left/i)).toBeVisible();
 });
 
@@ -65,18 +65,19 @@ test("editing an answer from the summary opens the new branch and updates the su
   await page.getByRole("button", { name: "Continue" }).click();
   // The edit opened a new branch: the summary sends us straight on to its first question
   // (rendered on the server, so re-read the session for the tracker).
-  await expect(page.getByRole("heading", { level: 1, name: /How well are you sleeping/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "What's the main problem with your sleep?" })).toBeVisible();
   tracker.reset();
   await browserFetch(page, "/api/session");
   const { asked } = await runAssessment(page, tracker, {});
-  expect(asked).toContain("sleep");
-  expect(asked).not.toContain("energy");
+  // Sleep's concern question and sleep length are the new branch; the health-score copy of sleep length isn't asked twice.
+  expect(asked).toEqual(expect.arrayContaining(["concern_sleep", "sleep_hours"]));
+  expect(asked).not.toContain("concern_energy");
 
   await page.waitForURL("**/summary");
   await openReview(page);
   await expect(page.getByText("Your priorities are better sleep.")).toBeVisible();
-  // The four food rows don't depend on diet, so the food answers are kept as they were.
-  await expect(page.getByText(/In a typical week you eat .*carbs \(rice, roti or millets\)/)).toBeVisible();
+  // Answers that don't depend on the priorities are kept as they were.
+  await expect(page.getByText(/^You follow a vegetarian/i)).toBeVisible();
 });
 
 test("email gate validates, and unlocking is idempotent", async ({ page }) => {

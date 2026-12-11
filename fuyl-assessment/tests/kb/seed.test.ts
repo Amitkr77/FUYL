@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildResult, checkKnowledgeBase, nextStep, simulateReachable, type Answer, type Answers, type Question } from "@/engine";
-import { seedKnowledgeBase } from "@/kb";
+import { legacyKnowledgeBase as seedKnowledgeBase } from "../fixtures/legacyKb";
 
 const kb = seedKnowledgeBase();
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seedKnowledgeBase } from "@/kb";
+import { legacyKnowledgeBase as seedKnowledgeBase } from "../fixtures/legacyKb";
 import { numbersIn, understand } from "@/chat/understand";
 
 const kb = seedKnowledgeBase();

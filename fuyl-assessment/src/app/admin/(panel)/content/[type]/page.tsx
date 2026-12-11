@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
-import { BLOCK_ORDER, type KnowledgeBase } from "@/engine";
+import { blockOrder, type KnowledgeBase } from "@/engine";
 import { Badge, Card, PageHeader, btn } from "@/components/admin/ui";
 import { requireAdminPage } from "@/lib/admin/auth";
 import { getDraft } from "@/lib/admin/kbStore";
@@ -17,7 +17,9 @@ const TITLES: Record<EntityType, { title: string; description: string }> = {
   safety: { title: "Safety rules", description: "Checked on every result. Stop = no product shown; consult = product shown with a doctor note." },
 };
 
-const BLOCK_LABEL = { about: "A · About you", lifestyle: "B · Lifestyle", feel: "C · How you feel", safety: "D · Safety" } as const;
+const BLOCK_LABEL = { about: "About you", lifestyle: "Lifestyle", feel: "How you feel", safety: "Safety" } as const;
+/** Labels once the knowledge base has the concern library (feel = per-priority questions, lifestyle = health score). */
+const CONCERN_BLOCK_LABEL = { about: "About you", feel: "Your priorities", lifestyle: "Health score", safety: "Safety" } as const;
 
 function ReviewBadge({ reviews, type, k }: { reviews: Reviews; type: EntityType; k: string }) {
   const r = reviews[reviewKey(type, k)];
@@ -54,10 +56,10 @@ export default async function ContentList({ params }: { params: Promise<{ type: 
 function QuestionList({ kb, reviews }: { kb: KnowledgeBase; reviews: Reviews }) {
   return (
     <div className="space-y-6">
-      {BLOCK_ORDER.map((block) => {
+      {blockOrder(kb).map((block, i) => {
         const qs = kb.questions.filter((q) => q.block === block).sort((a, b) => a.order - b.order);
         return (
-          <Card key={block} title={`${BLOCK_LABEL[block]} · ${qs.length}`}>
+          <Card key={block} title={`${"ABCD"[i]} · ${(kb.concerns?.length ? CONCERN_BLOCK_LABEL : BLOCK_LABEL)[block]} · ${qs.length}`}>
             <ul className="divide-y divide-line/50">
               {qs.map((q) => (
                 <li key={q.key}>

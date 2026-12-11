@@ -85,12 +85,12 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await page.locator("main form input:not([inert] *)").first().fill("5 ft 3");
   await page.locator("main form input:not([inert] *)").nth(1).fill("58");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText(/top priorities/)).toBeVisible();
-  // Up to 3 focus areas.
+  await expect(page.getByText(/what would you like to improve\?/)).toBeVisible();
   await ownWords(page, "energy, sleep and gut");
   await expect(page.getByText("Noted: Energy, Gut health, Sleep")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "How do you usually eat?" })).toBeVisible();
-  await expect.poll(() => { const v = tracker.get(); return v?.kind === "question" ? v.question.key : null; }).toBe("diet");
+  // Each chosen priority gets its concern question, starting with energy.
+  await expect(page.getByRole("heading", { name: "Riya, what's your energy like?" })).toBeVisible();
+  await expect.poll(() => { const v = tracker.get(); return v?.kind === "question" ? v.question.key : null; }).toBe("concern_energy");
   expect(await aiCalls(page)).toBeGreaterThan(before);
 
   await runAssessment(page, tracker, { diet: "Vegetarian" });
@@ -100,15 +100,13 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await page.getByRole("button", { name: "See my report" }).click();
   await page.waitForURL("**/result/**", { timeout: 30_000 });
 
-  // Report: summary of findings first, every priority shown, India vs global table.
-  // Summary: takeaway, numbers at a glance, focus-area cards, then COMPLETE+ (after safety).
-  await expect(page.getByText(/^Riya, your (meals|chosen)/)).toBeVisible();
-  await expect(page.getByRole("list", { name: "Your results at a glance" })).toBeVisible();
+  // Summary: takeaway, then the four sections — health score, what helps, supplements, COMPLETE+.
+  await expect(page.getByText(/^Riya, your report focuses on .*overall health score of \d+\/100/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your overall health score" })).toBeVisible();
   await expect(page.getByText("COMPLETE+ is a dietary supplement, not a replacement for a varied diet.")).toBeVisible();
   await expect(page.getByRole("link", { name: /View COMPLETE\+ on fuyl\.in/ })).toHaveAttribute("href", /^\/go\//);
-  for (const area of ["Energy", "Sleep", "Gut Health"]) {
-    await expect(page.getByRole("heading", { name: area, exact: true }).first()).toBeVisible();
-  }
+  // One card per concern picked (the first option of each priority here).
+  expect([...(await page.locator("#what-helps li h3").allInnerTexts())].sort()).toEqual(["All-day tiredness", "Falling asleep", "Regular digestion"]);
   // The report opens on the summary; the charts are in the detailed view.
   await expect(page.getByRole("heading", { name: "What next, Riya?" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How one serve compares with your daily needs" })).toHaveCount(0);
@@ -123,15 +121,12 @@ test("own words + taps, understood by AI, through to the report and email", asyn
   await page.getByRole("radio", { name: "Both" }).click();
   await expect(page.getByText("India vs global — where they differ")).toBeVisible();
   await expect(page.getByText(/India recommends more: .*Iron \(19 vs 8 mg\)/)).toBeVisible();
-  // The detailed summary leads with the gaps: how many, and how many one serve fills.
-  await expect(page.getByText("fully filled by one serve")).toBeVisible();
   // Overall wellness score (0–100) and the diet gap: meals + one serve vs the daily need.
   await expect(page.getByRole("img", { name: /^Wellness score \d+ out of 100/ })).toBeVisible();
   // BMI from 160 cm / 58 kg = 22.7, healthy for Indian adults.
   await expect(page.getByRole("img", { name: /^BMI 22\.7: Healthy range/ })).toBeVisible();
   await page.getByRole("switch", { name: "Compare with global guidelines" }).click(); // back to the simple view
-  await expect(page.locator("#nutrition").getByText("Your meals (estimated)")).toBeVisible();
-  await expect(page.getByRole("img", { name: /^Iron: your meals give about \d+%/ })).toBeVisible();
+  // (No food grid in the concern-based assessment, so no "your meals" estimate or gap count here.)
   // Over 100% is explained against safe upper limits, and each nutrient lists foods that match the diet (vegetarian: no meat or eggs).
   await expect(page.getByText("Going over 100% is safe at one serve a day")).toBeVisible();
   await expect(page.getByText(/Found in: amla, guava/)).toBeVisible();
@@ -152,7 +147,8 @@ test("own words + taps, understood by AI, through to the report and email", asyn
 
   await expect.poll(async () => (await readMail(page, email)).length, { timeout: 15_000 }).toBeGreaterThan(0);
   const mail = (await readMail(page, email))[0].raw;
-  expect(mail).toMatch(/SUMMARY OF YOUR FINDINGS|Summary of your findings/);
+  // The email follows the summary's four sections (checked in the plain-text part).
+  for (const section of ["YOUR OVERALL HEALTH SCORE", "WHAT HELPS YOUR CONCERNS", "SUPPLEMENTS PEOPLE USE", "COMPLETE+ FOR YOUR CONCERNS"]) expect(mail).toContain(section);
 });
 
 test("an unclear typed answer gets a gentle follow-up and the question stays", async ({ page }) => {

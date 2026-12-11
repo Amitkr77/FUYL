@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildResult, evaluate, nextStep, priorityAreas, prune, type Answer, type Answers, type Question } from "@/engine";
 import { buildContext } from "@/engine/scoring";
-import { seedKnowledgeBase } from "@/kb";
+import { legacyKnowledgeBase as seedKnowledgeBase } from "../fixtures/legacyKb";
 
 /**
  * Evidence guard: across many random people, the report must be built only

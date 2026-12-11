@@ -11,7 +11,19 @@ const short = (n: string) => n.replace(/\s*\(.*\)$/, "");
  * check: gaps found, how many one serve fills, focus areas, safety. Without
  * one: wellness (when enough was assessed), BMI, focus areas, safety.
  */
-export function KpiStrip({ result, showScore, reveal = false }: { result: AssessmentResult; showScore: boolean; /** First view: tiles arrive one by one. */ reveal?: boolean }) {
+export function KpiStrip({
+  result,
+  showScore,
+  reveal = false,
+  focus,
+}: {
+  result: AssessmentResult;
+  showScore: boolean;
+  /** First view: tiles arrive one by one. */
+  reveal?: boolean;
+  /** Override the focus-area tile (the concern-based summary counts the chosen priorities and links to "What helps"). */
+  focus?: { count: number; href: string };
+}) {
   const checks = result.safety.notes.filter((n) => n.level === "consult" || n.level === "caution").length;
   const gaps = result.showProduct ? result.gaps : undefined;
   const filled = gaps?.items.filter((g) => (g.status ?? (g.totalPct >= 100 ? "covered" : "partly")) === "covered").length ?? 0;
@@ -20,7 +32,10 @@ export function KpiStrip({ result, showScore, reveal = false }: { result: Assess
     gaps && gaps.items.length > 0 && { href: "#gaps", icon: Pill, value: `${filled}`, unit: `/${gaps.items.length}`, label: "Fully filled by one serve" },
     !gaps && showScore && result.wellness && { href: "#wellbeing", icon: Gauge, value: `${result.wellness.score}`, unit: "/100", label: `Wellness · ${result.wellness.label}` },
     !gaps && result.body && { href: "#wellbeing", icon: Scale, value: result.body.bmi.toFixed(1), unit: "", label: `BMI · ${result.body.label}` },
-    { href: "#areas", icon: Target, value: `${result.areas.length}`, unit: "", label: result.areas.length === 1 ? "Focus area" : "Focus areas" },
+    (() => {
+      const count = focus?.count ?? result.areas.length;
+      return { href: focus?.href ?? "#areas", icon: Target, value: `${count}`, unit: "", label: count === 1 ? "Focus area" : "Focus areas" };
+    })(),
     { href: "#safety", icon: checks ? ShieldAlert : ShieldCheck, value: checks ? `${checks}` : "Clear", unit: "", label: checks ? `To check with a doctor` : "Safety check", warn: checks > 0 },
   ]
     .filter(Boolean)

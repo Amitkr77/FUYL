@@ -25,6 +25,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { SMTPServer } from "smtp-server";
 import { understand } from "../src/chat/understand";
+import { wordMatch } from "../src/chat/otherMatch";
 import { E2E } from "./constants";
 
 type Mail = { to: string[]; raw: string; at: number };
@@ -90,6 +91,11 @@ function fakeGroq(raw: string): { status: number; body: unknown } {
   const req = JSON.parse(raw) as { messages: { role: string; content: string }[]; response_format?: { json_schema?: { name?: string } } };
   const lastUser = [...req.messages].reverse().find((m) => m.role === "user")?.content ?? "";
   if (lastUser.includes("__ai_down")) return { status: 503, body: { error: { message: "fake outage" } } };
+  // "Something else" → concerns: answer with the word match (as a well-behaved model would).
+  if (req.response_format?.json_schema?.name === "other_match") {
+    const { goal, concerns } = JSON.parse(lastUser) as { goal: string; concerns: Parameters<typeof wordMatch>[0] };
+    return { status: 200, body: { choices: [{ message: { content: JSON.stringify({ concerns: wordMatch(concerns, goal) }) } }], usage: { prompt_tokens: 900, completion_tokens: 10 } } };
+  }
   // One question on screen (+ "upcoming" in Full-AI mode). A reply like
   // "no; vegetarian" answers the screen question with the first part and
   // tries each further part against the upcoming questions.

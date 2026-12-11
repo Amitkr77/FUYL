@@ -103,6 +103,8 @@ export const QuestionSchema = z
     tier: z.enum(["core", "followup"]),
     prompt: Req(240),
     why: Text(400).optional(),
+    tag: Text(60).optional(),
+    manyNote: z.object({ over: z.number().int().min(1).max(20), text: Req(200) }).strict().optional(),
     helper: Text(160).optional(),
     placeholder: Text(60).optional(),
     options: z.array(OptionSchema).max(250).optional(),
@@ -239,6 +241,30 @@ export const FoodSourceSchema = z
   })
   .strict();
 
+const ConcernSchema = z
+  .object({
+    key: Key,
+    area: Key,
+    label: Req(80),
+    title: Req(80),
+    foods: z
+      .array(
+        z.union([
+          Req(200),
+          z
+            .object({ text: Req(200), noMeat: Req(200).nullable().optional(), noEgg: Req(200).nullable().optional(), noDairy: Req(200).nullable().optional(), noRoots: Req(200).nullable().optional() })
+            .strict(),
+        ]),
+      )
+      .min(1)
+      .max(8),
+    habits: z.array(Req(200)).min(1).max(8),
+    supplements: z.array(z.object({ name: Req(80), evidence: z.enum(["strong", "moderate", "weak"]), note: Req(300) }).strict()).min(1).max(6),
+    ingredients: z.array(Key).min(1).max(8),
+    doctorNote: Text(300).optional(),
+  })
+  .strict();
+
 export const KnowledgeBaseSchema = z
   .object({
     version: z.number().int().min(0),
@@ -248,6 +274,7 @@ export const KnowledgeBaseSchema = z
     ingredients: z.array(IngredientSchema),
     safetyRules: z.array(SafetyRuleSchema),
     foods: z.array(FoodSourceSchema).max(60).optional(),
+    concerns: z.array(ConcernSchema).max(200).optional(),
   })
   .strict();
 

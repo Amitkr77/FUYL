@@ -57,14 +57,14 @@ test.describe("reviewer", () => {
     await expect(page).toHaveURL(/\/admin\?denied=1$/);
     expect((await browserFetch(page, "/admin/export")).status).toBe(403);
 
-    await page.goto("/admin/content/question/sleep");
+    await page.goto("/admin/content/question/sleep_quality");
     const prompt = page.getByRole("textbox").first();
     await prompt.fill("");
     await page.getByRole("button", { name: "Save draft" }).click();
     await expect(page.getByText("Please fix the highlighted fields.")).toBeVisible();
     await expect(page.getByText("Required").first()).toBeVisible();
 
-    await prompt.fill("How well are you sleeping these days, {name}?");
+    await prompt.fill("How well do you sleep most nights, {name}?");
     await page.getByRole("button", { name: "Save & approve" }).click();
     await expect(page.getByText("Saved and approved.")).toBeVisible();
     await expect(page.getByText(/Approved by reviewer@e2e\.test/)).toBeVisible();
@@ -202,10 +202,10 @@ test.describe("admin", () => {
     await b.user.locator("main form input:not([inert] *)").first().fill("172");
     await b.user.locator("main form input:not([inert] *)").nth(1).fill("70");
     await b.user.getByRole("button", { name: "Continue" }).click();
-    await expect(b.user.getByText(/top priorities right now/)).toBeVisible();
+    await expect(b.user.getByText(/what would you like to improve\?/)).toBeVisible();
     await b.user.getByLabel("Answer in your own words").fill("energy; vegetarian");
     await b.user.getByRole("button", { name: "Send answer" }).click();
-    await expect(b.user.getByRole("heading", { name: "How do you usually eat?" })).toBeVisible();
+    await expect(b.user.getByRole("heading", { name: "Dev, what's your energy like?" })).toBeVisible();
     await expect(b.user.getByText(/Diet: Vegetarian/)).toHaveCount(0);
     await b.ctx.close();
 

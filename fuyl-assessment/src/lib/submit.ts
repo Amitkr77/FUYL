@@ -4,6 +4,7 @@ import { randomToken, sha256 } from "@/lib/crypto";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { getKnowledgeBase, getProduct, productLink } from "@/lib/kb";
+import { matchOtherConcerns } from "@/lib/otherMatch";
 import { buildReportEmail } from "@/lib/reportEmail";
 import { sessionAnswers } from "@/lib/session";
 import { AssessmentSession, SUBMISSION_TTL_DAYS, Submission, daysFromNow, type SessionDoc } from "@/models/assessment";
@@ -43,7 +44,9 @@ export async function submitSession(
     return current?.resultToken ? { ok: true, token: current.resultToken, created: false } : { ok: false, error: "Please try again.", status: 409 };
   }
 
-  const [result, product] = [buildResult(kb, answers), await getProduct()];
+  // "Something else" is matched to concerns once, here (AI with a word-match fallback).
+  const [otherConcerns, product] = await Promise.all([matchOtherConcerns(kb, answers), getProduct()]);
+  const result = buildResult(kb, answers, { otherConcerns });
   const resultUrl = `${env().APP_URL.replace(/\/$/, "")}/result/${token}`;
 
   const submission = await Submission.create({

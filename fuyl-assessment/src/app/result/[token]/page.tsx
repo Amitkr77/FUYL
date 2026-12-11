@@ -17,6 +17,8 @@ import { CommonIngredients, FocusAreaTiles, KpiStrip, LevelChip, MatchLegend } f
 import { MarkSeen } from "@/components/result/MarkSeen";
 import { GapReport } from "@/components/result/GapReport";
 import { ProductBlock } from "@/components/result/ProductBlock";
+import { CompleteForConcerns, SupplementsPeopleUse, WhatHelps } from "@/components/result/ConcernReport";
+import { concernTakeaway, isConcernReport } from "@/engine/concernReport";
 import { cookies } from "next/headers";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
@@ -104,6 +106,120 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
       <p className="mt-3 text-[15px] leading-relaxed text-muted">Based on your answers we can&rsquo;t recommend COMPLETE+ right now. Your doctor can advise on the right nutrition for you.</p>
     </div>
   );
+
+  // The current assessment: the 4-section summary (health score → what helps →
+  // supplements people use → COMPLETE+). Older reports keep the layout below.
+  if (!detailed && isConcernReport(result)) {
+    const seenCookie = `fuyl_rv_${token.slice(0, 16).replace(/[^A-Za-z0-9_-]/g, "")}`;
+    const firstView = !(await cookies()).get(seenCookie);
+    const concerns = result.concerns ?? [];
+    const takeaway = concernTakeaway(result);
+    return (
+      <>
+        <SmoothScroll />
+        {firstView && <MarkSeen cookie={seenCookie} />}
+        <SiteHeader>
+          <RetakeButton />
+        </SiteHeader>
+
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-4 sm:px-6 sm:pt-8">
+          <Reveal>
+            <p className="text-xs font-medium uppercase tracking-[0.22em] text-teal-deep">Your FUYL wellness report · {created}</p>
+          </Reveal>
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+            <WordReveal text={name ? `Made for ${name}` : "Made for you"} accent={name ?? "you"} className="text-balance font-display text-4xl leading-[1.05] text-forest sm:text-6xl" />
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto print:hidden">
+              <a href={pdfHref} download className="glass inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium text-forest hover:bg-white/80 sm:flex-none sm:px-5">
+                <Download className="h-4 w-4 text-teal-deep" aria-hidden /> Download PDF
+              </a>
+              <Link href={detailHref} className="inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-forest px-4 text-sm font-medium text-white hover:bg-forest-soft sm:flex-none sm:px-5">
+                View detailed report <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
+          </div>
+          <Reveal>
+            <p className="mt-4 max-w-3xl text-balance text-xl leading-snug text-forest sm:text-2xl">{takeaway}</p>
+          </Reveal>
+          {safetyBanner("#safety")}
+          <div className="mt-8">
+            <KpiStrip result={result} showScore={showScore} reveal={firstView} focus={{ count: new Set(concerns.map((c) => c.area)).size, href: "#what-helps" }} />
+          </div>
+
+          <div className="mt-12 space-y-16">
+            {/* 1 · Overall health score + BMI */}
+            {(result.wellness || result.body) && (
+              <section id="wellbeing" aria-labelledby="score-heading" className="scroll-mt-24 space-y-6">
+                <div>
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest text-sm font-semibold text-white" aria-hidden>
+                      1
+                    </span>
+                    <h2 id="score-heading" className="font-display text-2xl text-forest sm:text-3xl">
+                      Your overall health score
+                    </h2>
+                  </div>
+                  <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
+                    Built from your answers on nutrition, sleep, stress, activity, digestion and immunity. Higher is better — it&rsquo;s a guide, not a medical test.
+                  </p>
+                </div>
+                {result.wellness && (
+                  <Reveal>
+                    <WellnessScore wellness={result.wellness} reveal={firstView} showScore={showScore} />
+                  </Reveal>
+                )}
+                {result.body && (
+                  <Reveal>
+                    <BmiCard body={result.body} />
+                  </Reveal>
+                )}
+              </section>
+            )}
+
+            {/* 2 · What helps */}
+            <Reveal>
+              <WhatHelps concerns={concerns} otherGoal={result.otherGoal} />
+            </Reveal>
+
+            {/* 3 · Supplements people use */}
+            {concerns.length > 0 && (
+              <Reveal>
+                <SupplementsPeopleUse concerns={concerns} />
+              </Reveal>
+            )}
+
+            {/* Safety comes before the product */}
+            {result.safety.notes.length > 0 && (
+              <section id="safety" aria-labelledby="safety-heading" className="scroll-mt-24">
+                <h2 id="safety-heading" className="sr-only">
+                  Safety
+                </h2>
+                <Reveal>
+                  <SafetyCard level={result.safety.level} notes={result.safety.notes} />
+                </Reveal>
+              </section>
+            )}
+
+            {/* 4 · COMPLETE+ for your concerns */}
+            <Reveal>
+              {!result.showProduct ? (
+                productOrDoctor
+              ) : concerns.length > 0 ? (
+                <CompleteForConcerns concerns={concerns} product={product} goHref={goHref} safetyLevel={result.safety.level} />
+              ) : null}
+            </Reveal>
+
+            <Reveal>
+              <NextSteps name={name} pdfHref={pdfHref} detailHref={detailHref} emailNote={emailNote} />
+            </Reveal>
+          </div>
+
+          <Reveal className="mt-10 text-center">
+            <p className="mx-auto max-w-2xl text-xs leading-relaxed text-muted">{DISCLAIMER}</p>
+          </Reveal>
+        </main>
+      </>
+    );
+  }
 
   if (!detailed) {
     // The reveal plays on the first view of this report only (a small cookie remembers it).

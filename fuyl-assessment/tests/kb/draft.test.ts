@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkKnowledgeBase } from "@/engine";
-import { seedKnowledgeBase } from "@/kb";
+import { legacyKnowledgeBase as seedKnowledgeBase } from "../fixtures/legacyKb";
 import { deleteEntity, diffKnowledgeBases, findReferences, markDraft, reviewCounts, upsertEntity } from "@/kb/draft";
 import { KnowledgeBaseSchema, QuestionSchema } from "@/kb/schema";
 

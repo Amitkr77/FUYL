@@ -1,3 +1,4 @@
+import { concerns as CONCERNS } from "./concerns";
 import type { EngineSettings, KnowledgeBase } from "@/engine";
 import { AREAS } from "./areas";
 import { FOODS } from "./foods";
@@ -29,6 +30,7 @@ export function seedKnowledgeBase(): KnowledgeBase {
     ingredients: INGREDIENTS,
     safetyRules: SAFETY_RULES,
     foods: FOODS,
+    concerns: CONCERNS,
   };
 }
 

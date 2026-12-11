@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nextStep, type Answers } from "@/engine";
 import { applyAnswer, applyAnswers, frontierView, questionView } from "@/flow/state";
-import { seedKnowledgeBase } from "@/kb";
+import { legacyKnowledgeBase as seedKnowledgeBase } from "../fixtures/legacyKb";
 
 const kb = seedKnowledgeBase();
 

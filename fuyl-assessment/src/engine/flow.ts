@@ -3,7 +3,7 @@ import { buildContext } from "./scoring";
 import { likelyGaps } from "./findings";
 import { firstName, render } from "./text";
 import {
-  BLOCK_ORDER,
+  blockOrder,
   type Answers,
   type EvalContext,
   type KnowledgeBase,
@@ -14,8 +14,9 @@ import {
 
 /** Questions in the order they are asked: block order, then `order` within block. */
 export function orderedQuestions(kb: KnowledgeBase): Question[] {
+  const order = blockOrder(kb);
   return [...kb.questions].sort(
-    (a, b) => BLOCK_ORDER.indexOf(a.block) - BLOCK_ORDER.indexOf(b.block) || a.order - b.order || a.key.localeCompare(b.key),
+    (a, b) => order.indexOf(a.block) - order.indexOf(b.block) || a.order - b.order || a.key.localeCompare(b.key),
   );
 }
 

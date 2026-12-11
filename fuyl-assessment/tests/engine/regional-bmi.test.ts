@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildBody, buildResult, renderQuestionByKey, type Answers } from "@/engine";
 import { convertUnits } from "@/chat/understand";
-import { seedKnowledgeBase } from "@/kb";
+import { legacyKnowledgeBase as seedKnowledgeBase } from "../fixtures/legacyKb";
 
 const kb = seedKnowledgeBase();
 const base: Answers = { name: { text: "Asha" }, sex: { values: ["female"] }, age: { number: 30 }, diet: { values: ["veg"] } };

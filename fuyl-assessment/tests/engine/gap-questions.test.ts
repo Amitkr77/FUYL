@@ -3,7 +3,7 @@ import { buildResult, nextStep, prune, type Answers, type KnowledgeBase } from "
 import { likelyGaps } from "@/engine/findings";
 import { checkKnowledgeBase } from "@/engine";
 import { KnowledgeBaseSchema } from "@/kb/schema";
-import { seedKnowledgeBase } from "@/kb";
+import { legacyKnowledgeBase as seedKnowledgeBase } from "../fixtures/legacyKb";
 
 /**
  * Gap-driven questions: after the 4-row food check, questions with a `gap`

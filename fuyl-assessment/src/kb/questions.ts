@@ -1,28 +1,26 @@
 import type { Condition, Option, Question } from "@/engine";
+import { concernsFor } from "./concerns";
 
 /**
- * The adaptive question graph (draft — for nutritionist review).
+ * The assessment (draft — for nutritionist review). Every question feeds one
+ * part of the summary report, and each card says which:
  *
- *   A · about     — basics, up to 3 focus areas (priorities), diet, and an
- *                   optional "anything else?" check-in that is only noted in
- *                   the report — it never opens extra questions
- *   B · lifestyle — only the habits that matter for the chosen focus areas
- *   C · feel      — deep dives, shown only for the chosen focus areas
- *   D · safety    — one gate; detail only if the user has a condition/medication
+ *   A · about      — fixed basics: name, sex/age, pregnancy, height & weight
+ *                    (BMI) and the priorities (any number)
+ *   C · feel       — "Your priorities": for each chosen area, what exactly the
+ *                    concern is (→ report sections 2, 3 and 4), plus the one
+ *                    detail the health score needs from that area
+ *   B · lifestyle  — "Health score": only the pillar facts no priority already
+ *                    covered (nutrition, sleep, stress, activity, digestion,
+ *                    immunity) and smoking/alcohol (→ report section 1)
+ *   D · safety     — fixed: conditions, medicines, allergies
  *
- * So a person with no concerns answers ~12 questions, and someone with several
- * gets deeper, relevant questions — nobody gets asked about areas that don't
- * apply. `core` questions are never dropped by the question cap (but still obey
- * showIf). Prompts may use {name}. `insight` lines appear after an answer.
+ * A fact is asked once: when its area is a priority it's asked with that
+ * priority (key `x`), otherwise in the health score (key `x_g`).
  */
 
-/**
- * True when the person picked any of these focus areas. Every follow-up is
- * driven by the chosen focus areas only — the optional check-in never opens
- * extra questions.
- */
-const relevant = (priorities: string[]): Condition => ({ answer: "priorities", in: priorities });
-
+const chosen = (areas: string[]): Condition => ({ answer: "priorities", in: areas });
+const notChosen = (areas: string[]): Condition => ({ not: chosen(areas) });
 const none = (label = "None of these"): Option => ({ value: "none", label, exclusive: true, summary: null });
 
 // ─── A · About you ──────────────────────────────────────────────────────────
@@ -151,10 +149,10 @@ const about: Question[] = [
     tier: "core",
     scoreTop: 3,
     isPriorityQuestion: true,
-    maxSelect: 3,
-    prompt: "{name}, what are your top priorities right now?",
-    helper: "Pick up to 3 — we'll only ask about these.",
-    why: "Your report is built around these focus areas, and the questions that follow are only about them.",
+    prompt: "{name}, what would you like to improve?",
+    helper: "Pick as many as you like — we'll ask a few short questions about each one.",
+    manyNote: { over: 3, text: "Each extra area adds 2–3 short questions, so your assessment will be a little longer than usual." },
+    why: "Your report is built around these: what's behind each one, what helps, and how COMPLETE+ fits.",
     summaryTemplate: "Your priorities are {answer}.",
     options: [
       { value: "energy", label: "Energy", summary: "energy", effects: [{ area: "energy", weight: 6 }] },
@@ -188,7 +186,7 @@ const about: Question[] = [
     helper: "A few words is enough — for example \"more stamina for running\" or \"less hair fall\".",
     placeholder: "In your own words",
     maxLength: 120,
-    why: "We match your goal to the closest area in your report.",
+    why: "We match it to the closest topics we cover, so your report includes foods, habits and supplements for it.",
     summaryTemplate: "You'd also like help with: {answer}.",
     // Words → the closest focus area; nothing recognised → everyday nutrition.
     keywordEffects: [
@@ -211,10 +209,186 @@ const about: Question[] = [
       { words: [], effects: [{ area: "nutrients", weight: 6 }] },
     ],
   },
+];
+
+// ─── C · Your priorities ────────────────────────────────────────────────────
+
+/** Area names as on the priorities card. */
+const AREA_LABEL: Record<string, string> = Object.fromEntries(
+  (about.find((q) => q.key === "priorities")?.options ?? []).filter((o) => o.value !== "other").map((o) => [o.value, o.label]),
+);
+const AREA_ORDER = Object.keys(AREA_LABEL);
+
+const CONCERN_PROMPT: Record<string, string> = {
+  energy: "{name}, what's your energy like?",
+  gut: "What bothers you most about your gut?",
+  immunity: "What's your main immunity concern?",
+  stress: "How does stress show up for you?",
+  sleep: "What's the main problem with your sleep?",
+  focus: "What would you most like to improve about your focus?",
+  skin: "What would you like to improve about your skin, hair or nails?",
+  fitness: "What's your main fitness goal right now?",
+  ageing: "What matters most to you about ageing well?",
+  liver: "What best describes your liver-health concern?",
+  nutrients: "Which best describes your eating?",
+  heart: "What's your main heart-health concern?",
+  bones: "What's your main bone or joint concern?",
+  men: "What matters most for your wellness?",
+  women: "What would you like help with?",
+  weight: "What makes managing your weight hard?",
+  sugar: "What's your main blood-sugar concern?",
+};
+
+/** "What exactly?" — the concern(s) that sections 2–4 of the report are built from. */
+function concernQuestion(area: string, order: number): Question {
+  const label = AREA_LABEL[area];
+  return {
+    key: `concern_${area}`,
+    block: "feel",
+    order,
+    type: "multi",
+    tier: "core",
+    tag: `Your priority · ${label}`,
+    maxSelect: 2,
+    scoreTop: 2,
+    showIf: chosen([area]),
+    prompt: CONCERN_PROMPT[area] ?? `What would you most like to improve about your ${label.toLowerCase()}?`,
+    helper: "Pick up to 2 — the ones that matter most to you.",
+    why: "So your report gives foods, habits, supplements and COMPLETE+ ingredients for exactly this — not general tips.",
+    summaryTemplate: `For ${label.toLowerCase()}, you'd like help with {answer}.`,
+    options: concernsFor(area).map((c) => ({
+      value: c.key,
+      label: c.label,
+      summary: c.title.toLowerCase(),
+      reason: `You'd like help with ${c.title.toLowerCase()}`,
+      effects: [{ area, weight: 4 }],
+    })),
+  };
+}
+
+/**
+ * A health-score fact, asked once: with its priority when one of `areas` was
+ * chosen (key), otherwise in the health score (key + "_g").
+ */
+function fact(def: Omit<Question, "block" | "order" | "tier" | "tag" | "showIf">, pillar: string, areas: string[], healthOrder: number): Question[] {
+  const first = AREA_ORDER.filter((a) => areas.includes(a)).map((a) => AREA_ORDER.indexOf(a))[0] ?? 0;
+  return [
+    { ...def, block: "feel", order: first * 10 + 2, tier: "core", tag: `Your priority · ${AREA_LABEL[areas.find((a) => AREA_LABEL[a])!]}`, showIf: chosen(areas) },
+    { ...def, key: `${def.key}_g`, block: "lifestyle", order: healthOrder, tier: "core", tag: `Health score · ${pillar}`, showIf: notChosen(areas) },
+  ];
+}
+
+const sleepHours = fact(
+  {
+    key: "sleep_hours",
+    type: "single",
+    prompt: "How many hours do you usually sleep at night?",
+    why: "Sleep length is one of the two things your sleep score is based on.",
+    summaryTemplate: "You usually sleep {answer} a night.",
+    options: [
+      { value: "lt5", label: "Under 5 hours", summary: "under 5 hours" },
+      { value: "5_6", label: "5–6 hours", summary: "5–6 hours" },
+      { value: "6_7", label: "6–7 hours", summary: "6–7 hours" },
+      { value: "7_8", label: "7–8 hours", summary: "7–8 hours" },
+      { value: "8p", label: "More than 8 hours", summary: "more than 8 hours" },
+    ],
+  },
+  "Sleep",
+  ["sleep"],
+  4,
+);
+
+const stressLevel = fact(
+  {
+    key: "stress_level",
+    type: "single",
+    prompt: "How would you rate your stress lately?",
+    why: "This sets your stress score.",
+    summaryTemplate: "Your stress lately is {answer}.",
+    options: [
+      { value: "low", label: "Low — I feel calm most days", summary: "low" },
+      { value: "moderate", label: "Moderate — stressful at times", summary: "moderate" },
+      { value: "high", label: "High — often stressed", summary: "high" },
+      { value: "very", label: "Very high — hard to switch off", summary: "very high" },
+    ],
+  },
+  "Stress",
+  ["stress"],
+  6,
+);
+
+const exercise = fact(
+  {
+    key: "exercise",
+    type: "single",
+    prompt: "On how many days a week do you exercise for 30 minutes or more?",
+    helper: "Brisk walking, yoga, sport or gym all count.",
+    why: "This sets your activity score.",
+    summaryTemplate: "You exercise {answer}.",
+    options: [
+      { value: "0", label: "Rarely or never", summary: "rarely" },
+      { value: "1_2", label: "1–2 days", summary: "1–2 days a week" },
+      { value: "3_4", label: "3–4 days", summary: "3–4 days a week" },
+      { value: "5p", label: "5 or more days", summary: "5 or more days a week" },
+    ],
+  },
+  "Activity",
+  ["fitness", "weight"],
+  7,
+);
+
+const colds = fact(
+  {
+    key: "colds",
+    type: "single",
+    prompt: "How many colds or infections do you usually get in a year?",
+    why: "This sets your immunity score.",
+    summaryTemplate: "You get {answer} colds or infections a year.",
+    options: [
+      { value: "0_1", label: "0–1", summary: "0–1" },
+      { value: "2_3", label: "2–3", summary: "2–3" },
+      { value: "4p", label: "4 or more", summary: "4 or more" },
+    ],
+  },
+  "Immunity",
+  ["immunity"],
+  9,
+);
+
+const priorityQuestions: Question[] = [
+  ...AREA_ORDER.map((a, i) => concernQuestion(a, i * 10 + 1)),
+  // Gut: how often — sets the digestion score for people who chose gut health.
+  {
+    key: "gut_freq",
+    block: "feel",
+    order: AREA_ORDER.indexOf("gut") * 10 + 2,
+    type: "single",
+    tier: "core",
+    tag: "Your priority · Gut health",
+    showIf: chosen(["gut"]),
+    prompt: "How often does this bother you?",
+    why: "This sets your digestion score, and tells us how much to focus your gut advice.",
+    summaryTemplate: "Your gut troubles happen {answer}.",
+    options: [
+      { value: "daily", label: "Most days", summary: "most days" },
+      { value: "weekly", label: "A few times a week", summary: "a few times a week" },
+      { value: "occasional", label: "Now and then", summary: "now and then" },
+    ],
+  },
+  sleepHours[0],
+  stressLevel[0],
+  exercise[0],
+  colds[0],
+];
+
+// ─── B · Health score ───────────────────────────────────────────────────────
+
+const healthScore: Question[] = [
   {
     key: "diet",
-    block: "about",
-    order: 10,
+    block: "lifestyle",
+    order: 1,
+    tag: "Health score · Nutrition",
     type: "single",
     tier: "core",
     prompt: "How do you usually eat?",
@@ -229,684 +403,111 @@ const about: Question[] = [
     ],
   },
   {
-    key: "checkin",
-    block: "about",
-    order: 11,
-    type: "multi",
-    tier: "core",
-    prompt: "Anything else you've noticed lately, {name}?",
-    helper: "Optional — tick any that apply. We'll mention them in your report but won't ask more about them.",
-    why: "So your report can mention things outside your focus areas, without adding more questions.",
-    summaryTemplate: "Lately you've noticed {answer}.",
-    options: [
-      { value: "tired", label: "Low energy or tiredness", summary: "low energy", reason: "You've been feeling low on energy", effects: [{ area: "energy", weight: 3 }] },
-      { value: "sleep", label: "Trouble sleeping", summary: "trouble sleeping", reason: "You've been having trouble sleeping", effects: [{ area: "sleep", weight: 3 }] },
-      { value: "stress", label: "Feeling stressed or anxious", summary: "stress", reason: "You've been feeling stressed", effects: [{ area: "stress", weight: 3 }] },
-      { value: "gut", label: "Bloating or digestive discomfort", summary: "digestive discomfort", reason: "You've had digestive discomfort", effects: [{ area: "gut", weight: 3 }] },
-      { value: "colds", label: "Falling ill often", summary: "falling ill often", reason: "You've been falling ill often", effects: [{ area: "immunity", weight: 3 }] },
-      { value: "focus", label: "Brain fog or poor focus", summary: "brain fog", reason: "You've had trouble focusing", effects: [{ area: "focus", weight: 3 }] },
-      { value: "skin", label: "Skin, hair or nail concerns", summary: "skin, hair or nail concerns", reason: "You'd like healthier skin, hair or nails", effects: [{ area: "skin", weight: 2 }] },
-      { value: "joints", label: "Stiff joints or aches", summary: "stiff joints", reason: "You've noticed stiff joints or aches", effects: [{ area: "ageing", weight: 2 }, { area: "bones", weight: 2 }] },
-      { value: "none", label: "Nothing else", exclusive: true, summary: null },
-    ],
-  },
-];
-
-// ─── B · Lifestyle ──────────────────────────────────────────────────────────
-
-const lifestyle: Question[] = [
-  {
-    key: "activity",
-    screen: "move",
+    key: "fruit_veg",
     block: "lifestyle",
     order: 2,
     type: "single",
     tier: "core",
-    prompt: "How active are you on most days?",
-    why: "Activity changes what your body needs — from energy to muscle recovery.",
-    summaryTemplate: "You're {answer}.",
+    tag: "Health score · Nutrition",
+    prompt: "How many servings of fruit and vegetables do you eat on a typical day?",
+    helper: "One serving = a katori of sabzi, a bowl of salad or one whole fruit.",
+    why: "This is part of your nutrition score.",
+    summaryTemplate: "You eat {answer} of fruit and vegetables a day.",
     options: [
-      { value: "sitting", label: "Mostly sitting", info: "Desk job, little exercise.", summary: "mostly sitting through the day", reason: "You spend most of the day sitting", effects: [{ area: "energy", weight: 1 }, { area: "ageing", weight: 1 }] },
-      { value: "light", label: "Lightly active", info: "Walking, light exercise now and then.", summary: "lightly active" },
-      { value: "regular", label: "Regular workouts", info: "Exercise 3–4 times a week.", summary: "working out regularly", reason: "You work out regularly", effects: [{ area: "fitness", weight: 3 }] },
-      { value: "intense", label: "Intense training", info: "Hard training 5+ times a week.", summary: "training intensely", reason: "You train hard most days", effects: [{ area: "fitness", weight: 5 }, { area: "sleep", weight: 1 }, { area: "energy", weight: 1 }] },
+      { value: "0_1", label: "0–1 servings", summary: "0–1 servings" },
+      { value: "2_3", label: "2–3 servings", summary: "2–3 servings" },
+      { value: "4p", label: "4 or more", summary: "4 or more servings" },
     ],
   },
   {
-    key: "training",
-    screen: "move",
+    key: "water",
     block: "lifestyle",
     order: 3,
-    type: "multi",
-    tier: "followup",
-    scoreTop: 3,
-    prompt: "What kind of training do you do?",
-    helper: "Pick all that apply.",
-    why: "Different training puts different demands on recovery.",
-    showIf: { answer: "activity", in: ["regular", "intense"] },
-    summaryTemplate: "Your training includes {answer}.",
-    options: [
-      { value: "strength", label: "Strength / gym", summary: "strength work", effects: [{ area: "fitness", weight: 2 }] },
-      { value: "cardio", label: "Running / cycling / cardio", summary: "cardio", reason: "You do endurance training", effects: [{ area: "fitness", weight: 2 }, { area: "energy", weight: 1 }] },
-      { value: "sports", label: "Team sports", summary: "sport", effects: [{ area: "fitness", weight: 2 }] },
-      { value: "yoga", label: "Yoga / pilates", summary: "yoga", effects: [{ area: "fitness", weight: 1 }, { area: "stress", weight: 1 }] },
-    ],
-  },
-  {
-    key: "sun",
-    screen: "move",
-    block: "lifestyle",
-    order: 4,
     type: "single",
     tier: "core",
-    // Vitamin D: bones, immunity, energy, plant-based diets and over-50s — or when the food check shows a vitamin D gap.
-    showIf: { any: [relevant(["energy", "immunity", "ageing", "nutrients", "bones"]), { gap: ["vitamin-d3"] }] },
-    prompt: "How much time do you spend in direct sunlight?",
-    why: "Sunlight is the main way your body makes vitamin D — and many people in India don't get enough.",
-    summaryTemplate: "You get {answer}.",
+    tag: "Health score · Nutrition",
+    prompt: "How much water do you drink in a day?",
+    helper: "Roughly — one glass is about 250 ml.",
+    why: "Hydration is part of your nutrition score.",
+    summaryTemplate: "You drink {answer} of water a day.",
     options: [
-      { value: "rarely", label: "Hardly any", info: "Mostly indoors, commute by car or metro.", summary: "very little sunlight", reason: "You rarely get sunlight — a common cause of low vitamin D", effects: [{ area: "nutrients", weight: 3 }, { area: "immunity", weight: 1 }, { area: "ageing", weight: 1 }], insight: "Did you know? Despite the sunshine, low vitamin D is very common in India. One serve has 600 IU — 100% of the daily requirement." },
-      { value: "some", label: "15–30 minutes a day", summary: "some sunlight most days", effects: [{ area: "nutrients", weight: 1 }] },
-      { value: "lots", label: "More than 30 minutes a day", summary: "plenty of sunlight" },
+      { value: "lt1", label: "Under 1 litre (under 4 glasses)", summary: "under 1 litre" },
+      { value: "1_2", label: "1–2 litres (4–8 glasses)", summary: "1–2 litres" },
+      { value: "2_3", label: "2–3 litres (8–12 glasses)", summary: "2–3 litres" },
+      { value: "3p", label: "More than 3 litres", summary: "more than 3 litres" },
     ],
   },
+  sleepHours[1],
   {
-    key: "screen",
-    screen: "habits",
+    key: "sleep_quality",
     block: "lifestyle",
     order: 5,
     type: "single",
     tier: "core",
-    showIf: relevant(["sleep", "focus", "skin", "energy"]),
-    prompt: "How many hours a day do you spend looking at screens?",
-    why: "Long screen days affect focus, sleep and even skin.",
-    summaryTemplate: "You spend {answer} on screens.",
+    tag: "Health score · Sleep",
+    showIf: notChosen(["sleep"]),
+    prompt: "And how well do you sleep?",
+    why: "Sleep quality is the other half of your sleep score.",
+    summaryTemplate: "{answer}.",
     options: [
-      { value: "<4", label: "Under 4 hours", summary: "under 4 hours a day" },
-      { value: "4-8", label: "4–8 hours", summary: "4–8 hours a day", effects: [{ area: "focus", weight: 1 }] },
-      { value: "8+", label: "More than 8 hours", summary: "more than 8 hours a day", reason: "You spend 8+ hours a day on screens", effects: [{ area: "focus", weight: 2 }, { area: "sleep", weight: 1 }, { area: "skin", weight: 1 }] },
+      { value: "well", label: "I sleep well most nights", summary: "You sleep well most nights" },
+      { value: "falling", label: "I take long to fall asleep", summary: "You take long to fall asleep" },
+      { value: "waking", label: "I wake up during the night", summary: "You wake up during the night" },
+      { value: "tired", label: "I wake up tired", summary: "You wake up tired" },
     ],
   },
+  stressLevel[1],
+  exercise[1],
   {
-    key: "caffeine",
-    screen: "habits",
-    block: "lifestyle",
-    order: 6,
-    type: "single",
-    tier: "core",
-    showIf: relevant(["sleep", "stress", "energy"]),
-    prompt: "How many cups of tea or coffee do you have a day?",
-    why: "Caffeine affects sleep and energy swings.",
-    summaryTemplate: "You drink {answer}.",
-    options: [
-      { value: "0-1", label: "0–1", summary: "0–1 cups of tea or coffee a day" },
-      { value: "2-3", label: "2–3", summary: "2–3 cups of tea or coffee a day" },
-      { value: "4+", label: "4 or more", summary: "4 or more cups of tea or coffee a day", reason: "You have 4+ cups of tea or coffee a day", effects: [{ area: "sleep", weight: 2 }, { area: "energy", weight: 1 }, { area: "stress", weight: 1 }], insight: "Tip: tea and coffee with meals can reduce iron absorption — try keeping them an hour apart from food." },
-    ],
-  },
-  {
-    key: "alcohol",
-    screen: "habits",
-    block: "lifestyle",
-    order: 7,
-    type: "single",
-    tier: "core",
-    showIf: relevant(["liver", "ageing", "sleep", "energy", "heart", "weight", "sugar"]),
-    prompt: "How often do you drink alcohol?",
-    why: "Your liver processes alcohol, so it helps us understand your liver-support needs.",
-    summaryTemplate: "You drink alcohol {answer}.",
-    options: [
-      { value: "never", label: "Never", summary: null },
-      { value: "occasionally", label: "Occasionally", summary: "occasionally" },
-      { value: "weekly", label: "Every week", summary: "every week", reason: "You drink alcohol every week", effects: [{ area: "liver", weight: 3 }] },
-      { value: "most", label: "Most days", summary: "most days", reason: "You drink alcohol most days", effects: [{ area: "liver", weight: 5 }, { area: "nutrients", weight: 1 }] },
-    ],
-  },
-  {
-    key: "smoke",
-    screen: "habits",
+    key: "digestion",
     block: "lifestyle",
     order: 8,
     type: "single",
     tier: "core",
-    showIf: relevant(["ageing", "immunity", "skin", "heart"]),
+    tag: "Health score · Digestion",
+    showIf: notChosen(["gut"]),
+    prompt: "How's your digestion most days?",
+    why: "This sets your digestion score.",
+    summaryTemplate: "Your digestion is {answer}.",
+    options: [
+      { value: "good", label: "Comfortable and regular", summary: "comfortable and regular" },
+      { value: "sometimes", label: "Sometimes off", summary: "sometimes off" },
+      { value: "often", label: "Often bloated, acidic or irregular", summary: "often bloated, acidic or irregular" },
+    ],
+  },
+  colds[1],
+  {
+    key: "smoke",
+    screen: "habits",
+    block: "lifestyle",
+    order: 20,
+    tag: "Health score · Habits",
+    type: "single",
+    tier: "core",
     prompt: "Do you smoke or use tobacco?",
-    why: "Smoking increases oxidative stress and your need for antioxidants like vitamin C.",
+    why: "Smoking affects your overall health score and raises your need for antioxidants like vitamin C.",
     summaryTemplate: "{answer}.",
     options: [
       { value: "yes", label: "Yes", summary: "You smoke or use tobacco", reason: "You smoke or use tobacco, which raises your need for antioxidants", effects: [{ area: "ageing", weight: 3 }, { area: "immunity", weight: 1 }] },
       { value: "no", label: "No", summary: null },
     ],
   },
-];
-
-const FREQUENCY: Option[] = [
-  { value: "never", label: "Rarely", perDay: 0, summary: null },
-  { value: "w1", label: "1–2× a week", perDay: 0.2, summary: "once or twice a week" },
-  { value: "w3", label: "3–6× a week", perDay: 0.65, summary: "a few times a week" },
-  { value: "d1", label: "Daily", perDay: 1, summary: "daily" },
-  { value: "d2", label: "2+ a day", perDay: 2.2, summary: "more than once a day" },
-];
-const low = (effects: Option["effects"]) => ({ never: effects ?? [], w1: effects ?? [] });
-
-
-// ─── B2 · Work & food habits ─────────────────────────────────────────────────
-
-const habits: Question[] = [
   {
-    key: "work",
-    screen: "day",
+    key: "alcohol",
+    screen: "habits",
     block: "lifestyle",
-    order: 10,
-    type: "single",
-    tier: "core",
-    showIf: relevant(["energy", "focus", "sleep", "gut", "immunity", "nutrients", "weight", "sugar"]),
-    prompt: "What's your work pattern like?",
-    why: "Shift work and long indoor days change sleep, energy and how much sunlight (vitamin D) you get.",
-    summaryTemplate: "Your work is {answer}.",
-    options: [
-      { value: "desk", label: "Mostly at a desk", summary: "mostly desk-based", effects: [{ area: "focus", weight: 1 }] },
-      { value: "field", label: "On my feet / outdoors", summary: "active or outdoors" },
-      { value: "mixed", label: "A mix of both", summary: "a mix of desk and on-the-go" },
-      {
-        value: "shifts",
-        label: "Night or rotating shifts",
-        summary: "night or rotating shifts",
-        reason: "You work night or rotating shifts",
-        effects: [{ area: "sleep", weight: 4 }, { area: "energy", weight: 2 }, { area: "nutrients", weight: 2 }, { area: "immunity", weight: 1 }],
-        insight: "Did you know? Night shifts disturb sleep hormones and limit daylight, so vitamin D often runs low. One serve gives 100% of the daily vitamin D requirement.",
-      },
-      { value: "home", label: "At home / not working", summary: "at home" },
-    ],
-  },
-  {
-    key: "diet_week",
-    block: "lifestyle",
-    order: 13,
-    type: "grid",
-    tier: "core",
-    prompt: "In a typical week, how often do you eat these?",
-    helper: "Just 4 quick rows — a rough idea is perfect. We use it to estimate how much of each nutrient your meals already give you.",
-    why: "Your food is your main source of nutrients. Knowing roughly what you eat lets us show what your diet covers — and the gap, if any.",
-    summaryTemplate: "In a typical week you eat {answer}.",
-    options: FREQUENCY,
-    rows: [
-      {
-        key: "grains",
-        section: "Macros — carbs & protein",
-        sectionHelper: "Your main sources of energy and protein",
-        label: "Carbs — rice, roti or millets",
-        helper: "Includes idli, dosa, poha, paratha, ragi, bajra and bread",
-        summary: "carbs (rice, roti or millets)",
-      },
-      {
-        key: "protein",
-        label: "Protein — dal, paneer, curd or milk",
-        helper: "Includes rajma, chole, sprouts, lassi and soy",
-        summary: "protein foods",
-        effects: low([{ area: "nutrients", weight: 2 }, { area: "fitness", weight: 1 }, { area: "energy", weight: 1 }, { area: "weight", weight: 1 }, { area: "bones", weight: 1 }]),
-        reasons: { never: "You rarely eat protein-rich foods", w1: "You eat protein-rich foods only once or twice a week" },
-        // The examples follow how the person eats.
-        variants: [
-          { when: { answer: "diet", in: ["vegan"] }, label: "Protein — dal, chana, soy or tofu", helper: "Includes rajma, chole, sprouts, peanuts and soy milk" },
-          { when: { answer: "diet", in: ["eggetarian"] }, label: "Protein — dal, paneer, curd or eggs", helper: "Includes rajma, chole, sprouts, milk and lassi" },
-          { when: { answer: "diet", in: ["nonveg"] }, label: "Protein — dal, paneer, eggs, chicken or fish", helper: "Includes rajma, chole, curd, milk and mutton" },
-        ],
-      },
-      {
-        key: "veg",
-        section: "Micros — vitamins & fibre",
-        sectionHelper: "Your main sources of vitamins, minerals and fibre",
-        label: "Vegetables and leafy greens",
-        helper: "Includes palak, methi, saag, bhindi, gobhi, beans and gourds",
-        summary: "vegetables and greens",
-        effects: low([{ area: "nutrients", weight: 2 }, { area: "energy", weight: 1 }, { area: "gut", weight: 1 }, { area: "ageing", weight: 1 }, { area: "heart", weight: 1 }]),
-        reasons: { never: "You rarely eat vegetables or leafy greens", w1: "You eat vegetables or greens only once or twice a week" },
-      },
-      {
-        key: "fruits",
-        label: "Fruit",
-        helper: "Includes orange, guava, amla, banana, papaya and apple",
-        summary: "fruit",
-        effects: low([{ area: "nutrients", weight: 2 }, { area: "immunity", weight: 1 }, { area: "ageing", weight: 1 }]),
-        reasons: { never: "You rarely eat fruit", w1: "You eat fruit only once or twice a week" },
-      },
-    ],
-  },
-  {
-    key: "meals",
-    screen: "day",
-    block: "lifestyle",
-    order: 11,
-    type: "single",
-    tier: "core",
-    showIf: relevant(["energy", "focus", "sleep", "gut", "immunity", "nutrients", "weight", "sugar"]),
-    prompt: "How regular are your meals?",
-    why: "Skipped or late meals affect energy, focus and digestion through the day.",
-    summaryTemplate: "Your meals are {answer}.",
-    options: [
-      { value: "regular", label: "Three regular meals", summary: "regular" },
-      {
-        value: "skip-breakfast",
-        label: "I often skip breakfast",
-        summary: "often missing breakfast",
-        reason: "You often skip breakfast",
-        effects: [{ area: "energy", weight: 2 }, { area: "focus", weight: 1 }],
-        insight: "Tip: a protein-rich breakfast within an hour of waking helps keep energy steady through the morning.",
-      },
-      { value: "irregular", label: "Irregular or late meals", summary: "irregular or late", reason: "Your meals are irregular or late", effects: [{ area: "energy", weight: 1 }, { area: "gut", weight: 2 }, { area: "sleep", weight: 1 }] },
-    ],
-  },
-  {
-    key: "water",
-    screen: "day",
-    block: "lifestyle",
-    order: 12,
-    type: "single",
-    tier: "core",
-    prompt: "How much water do you drink in a day?",
-    why: "Even mild dehydration affects energy, digestion and skin.",
-    showIf: relevant(["gut", "skin", "energy", "fitness", "weight"]),
-    summaryTemplate: "You drink {answer} of water a day.",
-    options: [
-      {
-        value: "<1",
-        label: "Less than 1 litre",
-        summary: "less than 1 litre",
-        reason: "You drink less than a litre of water a day",
-        effects: [{ area: "gut", weight: 2 }, { area: "energy", weight: 1 }, { area: "skin", weight: 1 }],
-        insight: "Tip: keep a bottle in sight — most adults need around 2–3 litres of fluids a day, more in hot weather.",
-      },
-      { value: "1-2", label: "1–2 litres", summary: "1–2 litres", effects: [{ area: "gut", weight: 1 }] },
-      { value: "2+", label: "More than 2 litres", summary: "more than 2 litres" },
-    ],
-  },
-];
-
-// ─── C · How you feel (gates + deep dives) ──────────────────────────────────
-
-const feel: Question[] = [
-  // Energy
-  {
-    key: "energy",
-    screen: "energy",
-    block: "feel",
-    order: 1,
-    type: "single",
-    tier: "core",
-    showIf: relevant(["energy"]),
-    prompt: "How are your energy levels on a typical day?",
-    why: "Energy dips are one of the most common signs that your body needs better nutritional support.",
-    summaryTemplate: "Your energy is {answer}.",
-    options: [
-      { value: "good", label: "I feel energised", summary: "steady" },
-      { value: "slump", label: "I hit a slump some days", summary: "dipping at times", reason: "You hit an energy slump some days", effects: [{ area: "energy", weight: 3 }] },
-      { value: "tired", label: "I often feel exhausted", summary: "often low", reason: "You often feel exhausted", effects: [{ area: "energy", weight: 5 }] },
-    ],
-  },
-  {
-    key: "energy_signs",
-    screen: "energy",
-    block: "feel",
-    order: 3,
-    type: "multi",
-    tier: "followup",
-    prompt: "Do you notice any of these along with the tiredness?",
-    helper: "Pick all that apply.",
-    why: "These can sometimes go with low iron or B12. This isn't a diagnosis — if they persist, it's worth a check-up.",
-    showIf: { answer: "energy", in: ["slump", "tired"] },
-    summaryTemplate: "You also notice {answer}.",
-    options: [
-      { value: "hairfall", label: "Hair fall", summary: "hair fall", reason: "You notice hair fall along with tiredness", effects: [{ area: "nutrients", weight: 2 }, { area: "skin", weight: 1 }] },
-      { value: "cold", label: "Often feeling cold", summary: "often feeling cold", reason: "You often feel cold", effects: [{ area: "nutrients", weight: 2 }] },
-      { value: "breathless", label: "Getting breathless easily", summary: "getting breathless easily", reason: "You get breathless easily", effects: [{ area: "nutrients", weight: 2 }, { area: "energy", weight: 1 }] },
-      { value: "nails", label: "Brittle nails", summary: "brittle nails", reason: "You have brittle nails", effects: [{ area: "nutrients", weight: 1 }, { area: "skin", weight: 2 }] },
-      none(),
-    ],
-  },
-
-  // Sleep
-  {
-    key: "sleep",
-    screen: "sleep",
-    block: "feel",
-    order: 4,
-    type: "single",
-    tier: "core",
-    showIf: relevant(["sleep"]),
-    prompt: "How well are you sleeping, {name}?",
-    why: "Sleep affects energy, mood, focus and immunity.",
-    summaryTemplate: "You {answer}.",
-    options: [
-      { value: "well", label: "I sleep well most nights", summary: "sleep well" },
-      { value: "falling", label: "I have trouble falling asleep", summary: "have trouble falling asleep", reason: "You have trouble falling asleep", effects: [{ area: "sleep", weight: 4 }, { area: "stress", weight: 1 }] },
-      { value: "waking", label: "I wake up during the night", summary: "wake up during the night", reason: "You wake up during the night", effects: [{ area: "sleep", weight: 4 }] },
-      { value: "unrested", label: "I wake up feeling tired", summary: "wake up feeling tired", reason: "You wake up feeling unrested", effects: [{ area: "sleep", weight: 3 }, { area: "energy", weight: 1 }] },
-    ],
-  },
-  {
-    key: "sleep_hours",
-    screen: "sleep",
-    block: "feel",
-    order: 5,
-    type: "single",
-    tier: "followup",
-    prompt: "How many hours do you usually sleep?",
-    why: "Most adults need 7–9 hours.",
-    showIf: { answer: "sleep", in: ["falling", "waking", "unrested"] },
-    summaryTemplate: "You sleep {answer} a night.",
-    options: [
-      { value: "<5", label: "Less than 5", summary: "less than 5 hours", reason: "You sleep less than 5 hours a night", effects: [{ area: "sleep", weight: 3 }, { area: "energy", weight: 1 }], insight: "Did you know? Regularly sleeping under 5 hours affects energy, focus and immunity. Your report includes simple habits that help." },
-      { value: "5-6", label: "5–6 hours", summary: "5–6 hours", reason: "You sleep only 5–6 hours a night", effects: [{ area: "sleep", weight: 2 }] },
-      { value: "7-8", label: "7–8 hours", summary: "7–8 hours" },
-      { value: "8+", label: "More than 8", summary: "more than 8 hours" },
-    ],
-  },
-
-  // Stress
-  {
-    key: "stress",
-    screen: "stress",
-    block: "feel",
-    order: 7,
-    type: "single",
-    tier: "core",
-    showIf: relevant(["stress"]),
-    prompt: "How would you rate your stress lately?",
-    why: "Ongoing stress affects sleep, digestion, focus and energy.",
-    summaryTemplate: "Your stress has been {answer}.",
-    options: [
-      { value: "low", label: "Low — I feel balanced", summary: "low" },
-      { value: "moderate", label: "Moderate — some busy weeks", summary: "moderate", reason: "You've had moderate stress lately", effects: [{ area: "stress", weight: 3 }] },
-      { value: "high", label: "High — I feel stretched thin", summary: "high", reason: "You've been under high stress", effects: [{ area: "stress", weight: 5 }] },
-    ],
-  },
-  {
-    key: "stress_impact",
-    screen: "stress",
-    block: "feel",
-    order: 8,
-    type: "multi",
-    tier: "followup",
-    scoreTop: 2,
-    prompt: "What does stress affect most for you?",
-    helper: "Pick all that apply.",
-    why: "Stress shows up differently for everyone — this helps us focus your report.",
-    showIf: { answer: "stress", in: ["moderate", "high"] },
-    summaryTemplate: "Stress mostly affects your {answer}.",
-    options: [
-      { value: "sleep", label: "Sleep", summary: "sleep", reason: "Stress affects your sleep", effects: [{ area: "sleep", weight: 2 }, { area: "stress", weight: 1 }] },
-      { value: "focus", label: "Focus", summary: "focus", reason: "Stress affects your focus", effects: [{ area: "focus", weight: 2 }, { area: "stress", weight: 1 }] },
-      { value: "digestion", label: "Digestion", summary: "digestion", reason: "Stress affects your digestion", effects: [{ area: "gut", weight: 2 }, { area: "stress", weight: 1 }] },
-      { value: "mood", label: "Mood and energy", summary: "mood and energy", reason: "Stress drains your mood and energy", effects: [{ area: "energy", weight: 1 }, { area: "stress", weight: 2 }] },
-    ],
-  },
-
-  // Gut
-  {
-    key: "gut",
-    screen: "gut",
-    block: "feel",
-    order: 9,
-    type: "single",
-    tier: "core",
-    showIf: relevant(["gut"]),
-    prompt: "How's your digestion?",
-    why: "Your gut affects energy, immunity and even mood.",
-    summaryTemplate: "Your digestion is {answer}.",
-    options: [
-      { value: "good", label: "Comfortable and regular", summary: "comfortable" },
-      { value: "issues", label: "I have some issues", summary: "sometimes uncomfortable", effects: [{ area: "gut", weight: 2 }] },
-    ],
-  },
-  {
-    key: "gut_issues",
-    screen: "gut",
-    block: "feel",
-    order: 10,
-    type: "multi",
-    tier: "followup",
-    prompt: "What do you notice?",
-    helper: "Pick all that apply.",
-    why: "Different symptoms point to different kinds of gut support.",
-    showIf: { answer: "gut", in: ["issues"] },
-    summaryTemplate: "You notice {answer}.",
-    options: [
-      { value: "bloating", label: "Bloating", summary: "bloating", reason: "You get bloated", effects: [{ area: "gut", weight: 3 }] },
-      { value: "constipation", label: "Constipation", summary: "constipation", reason: "You deal with constipation", effects: [{ area: "gut", weight: 3 }] },
-      { value: "irregular", label: "Irregular bowel movements", summary: "irregularity", reason: "Your bowel movements are irregular", effects: [{ area: "gut", weight: 2 }] },
-      { value: "acidity", label: "Acidity", summary: "acidity", reason: "You get acidity", effects: [{ area: "gut", weight: 2 }] },
-      { value: "heavy", label: "Feeling heavy after meals", summary: "heaviness after meals", reason: "You feel heavy after meals", effects: [{ area: "gut", weight: 2 }] },
-    ],
-  },
-
-  // Immunity
-  {
-    key: "colds",
-    screen: "colds",
-    block: "feel",
-    order: 13,
-    type: "single",
-    tier: "core",
-    showIf: relevant(["immunity"]),
-    prompt: "How often do you catch a cold or fall ill?",
-    why: "How often you fall ill is a simple signal of how your immune system is coping.",
-    summaryTemplate: "You fall ill {answer}.",
-    options: [
-      { value: "rarely", label: "Rarely", summary: "rarely" },
-      { value: "sometimes", label: "2–3 times a year", summary: "2–3 times a year", reason: "You fall ill 2–3 times a year", effects: [{ area: "immunity", weight: 2 }] },
-      { value: "often", label: "4 or more times a year", summary: "4 or more times a year", reason: "You fall ill 4 or more times a year", effects: [{ area: "immunity", weight: 5 }] },
-    ],
-  },
-  {
-    key: "recovery",
-    screen: "colds",
-    block: "feel",
-    order: 14,
-    type: "single",
-    tier: "followup",
-    prompt: "When you fall ill, how long does it take to bounce back?",
-    showIf: { answer: "colds", in: ["sometimes", "often"] },
-    summaryTemplate: "You recover {answer}.",
-    options: [
-      { value: "quick", label: "A few days", summary: "in a few days" },
-      { value: "slow", label: "A week or more", summary: "slowly", reason: "It takes you a week or more to recover", effects: [{ area: "immunity", weight: 2 }] },
-    ],
-  },
-
-  // Focus
-  {
-    key: "focus",
-    screen: "focus",
-    block: "feel",
-    order: 15,
-    type: "single",
-    tier: "core",
-    showIf: relevant(["focus"]),
-    prompt: "Have you been dealing with brain fog lately?",
-    why: "Focus and memory depend on nutrients like B vitamins and iodine.",
-    summaryTemplate: "Your focus is {answer}.",
-    options: [
-      { value: "sharp", label: "No, I feel sharp", summary: "sharp" },
-      { value: "sometimes", label: "I sometimes lose focus", summary: "sometimes scattered", reason: "You sometimes lose focus", effects: [{ area: "focus", weight: 3 }] },
-      { value: "foggy", label: "I've felt foggy or forgetful", summary: "foggy lately", reason: "You've felt foggy or forgetful", effects: [{ area: "focus", weight: 5 }] },
-    ],
-  },
-  {
-    key: "focus_type",
-    screen: "focus",
-    block: "feel",
-    order: 16,
-    type: "multi",
-    tier: "followup",
-    scoreTop: 2,
-    prompt: "What's affected most?",
-    helper: "Pick all that apply.",
-    showIf: { answer: "focus", in: ["sometimes", "foggy"] },
-    summaryTemplate: "It mostly affects your {answer}.",
-    options: [
-      { value: "concentration", label: "Concentration", summary: "concentration", effects: [{ area: "focus", weight: 1 }] },
-      { value: "memory", label: "Memory", summary: "memory", reason: "Your memory isn't as sharp as you'd like", effects: [{ area: "focus", weight: 2 }] },
-      { value: "motivation", label: "Motivation", summary: "motivation", effects: [{ area: "focus", weight: 1 }, { area: "energy", weight: 1 }] },
-    ],
-  },
-
-  // Skin, hair & nails
-  {
-    key: "skin",
-    block: "feel",
-    order: 17,
-    type: "multi",
-    tier: "core",
-    showIf: relevant(["skin"]),
-    prompt: "Anything you'd like to improve about your skin, hair or nails?",
-    helper: "Pick all that apply.",
-    why: "Skin, hair and nails reflect your nutrition — biotin, zinc and vitamin C matter here.",
-    summaryTemplate: "You'd like to improve {answer}.",
-    options: [
-      { value: "dull", label: "Dull skin", summary: "dull skin", reason: "You'd like brighter skin", effects: [{ area: "skin", weight: 3 }] },
-      { value: "hair", label: "Hair fall or thinning", summary: "hair fall", reason: "You're noticing hair fall", effects: [{ area: "skin", weight: 3 }] },
-      { value: "nails", label: "Weak nails", summary: "weak nails", reason: "Your nails are weak", effects: [{ area: "skin", weight: 2 }] },
-      { value: "ageing", label: "Early signs of ageing", summary: "early signs of ageing", reason: "You're noticing early signs of ageing", effects: [{ area: "skin", weight: 2 }, { area: "ageing", weight: 2 }] },
-      none("All good"),
-    ],
-  },
-
-  // Healthy ageing / bones (only when picked as a focus area)
-  {
-    key: "ageing_signs",
-    block: "feel",
-    order: 18,
-    type: "multi",
-    tier: "followup",
-    prompt: "Do any of these apply to you?",
-    helper: "Pick all that apply.",
-    why: "Bones, joints and heart health become more important with every decade.",
-    showIf: relevant(["ageing", "bones"]),
-    summaryTemplate: "You mentioned {answer}.",
-    options: [
-      { value: "joints", label: "Stiff joints", summary: "stiff joints", reason: "You have stiff joints", effects: [{ area: "ageing", weight: 3 }, { area: "bones", weight: 3 }, { area: "fitness", weight: 1 }] },
-      { value: "bones", label: "Concern about bone health", summary: "bone health", reason: "You want to look after your bones", effects: [{ area: "ageing", weight: 3 }, { area: "bones", weight: 3 }] },
-      { value: "heart-family", label: "Family history of heart issues", summary: "a family history of heart issues", reason: "Heart issues run in your family", effects: [{ area: "ageing", weight: 3 }, { area: "heart", weight: 3 }] },
-      none(),
-    ],
-  },
-
-  // New areas: one short card each, only when picked as a priority.
-  {
-    key: "heart_check",
-    block: "feel",
-    order: 19,
-    type: "multi",
-    tier: "followup",
-    showIf: { answer: "priorities", in: ["heart"] },
-    prompt: "For your heart health — do any of these apply?",
-    helper: "Pick all that apply.",
-    why: "Family history and daily habits shape heart health more than anything else.",
-    summaryTemplate: "For heart health, you mentioned {answer}.",
-    options: [
-      { value: "family", label: "Heart issues run in my family", summary: "a family history of heart issues", reason: "Heart issues run in your family", effects: [{ area: "heart", weight: 3 }] },
-      { value: "told", label: "A doctor said my BP or cholesterol is a bit high", summary: "BP or cholesterol on the high side", reason: "Your BP or cholesterol has been on the high side", effects: [{ area: "heart", weight: 3 }] },
-      { value: "sitting", label: "I sit for most of the day", summary: "sitting most of the day", reason: "You sit for most of the day", effects: [{ area: "heart", weight: 2 }, { area: "weight", weight: 1 }] },
-      { value: "fibre", label: "I eat little fibre, nuts or seeds", summary: "little fibre, nuts or seeds", reason: "You eat little fibre, nuts or seeds", effects: [{ area: "heart", weight: 2 }] },
-      none(),
-    ],
-  },
-  {
-    key: "men_check",
-    block: "feel",
     order: 21,
-    type: "multi",
-    tier: "followup",
-    showIf: { answer: "priorities", in: ["men"] },
-    prompt: "For men's wellness — what matters most to you?",
-    helper: "Pick all that apply.",
-    why: "So your report focuses on what you care about.",
-    summaryTemplate: "For men's wellness, you care about {answer}.",
+    tag: "Health score · Habits",
+    type: "single",
+    tier: "core",
+    prompt: "How often do you drink alcohol?",
+    why: "Alcohol affects sleep, energy and your liver, so it counts toward your overall health score.",
+    summaryTemplate: "You drink alcohol {answer}.",
     options: [
-      { value: "stamina", label: "Energy and stamina", summary: "energy and stamina", reason: "You'd like more energy and stamina", effects: [{ area: "men", weight: 3 }, { area: "energy", weight: 1 }] },
-      { value: "strength", label: "Strength and workout recovery", summary: "strength and recovery", reason: "You want strength and better recovery", effects: [{ area: "men", weight: 3 }, { area: "fitness", weight: 1 }] },
-      { value: "stress", label: "Stress and sleep", summary: "stress and sleep", reason: "Stress and sleep matter to you", effects: [{ area: "men", weight: 2 }, { area: "stress", weight: 1 }] },
-      { value: "hair", label: "Hair thinning", summary: "hair thinning", reason: "You're noticing hair thinning", effects: [{ area: "men", weight: 1 }, { area: "skin", weight: 2 }] },
-      none("Just general health"),
-    ],
-  },
-  {
-    key: "women_check",
-    block: "feel",
-    order: 22,
-    type: "multi",
-    tier: "followup",
-    showIf: { answer: "priorities", in: ["women"] },
-    prompt: "For women's wellness — do any of these apply?",
-    helper: "Pick all that apply.",
-    why: "Women's nutrient needs change with periods, pregnancy plans and menopause.",
-    summaryTemplate: "For women's wellness, you mentioned {answer}.",
-    options: [
-      { value: "tired", label: "Tiredness or low iron", summary: "tiredness or low iron", reason: "You've had tiredness or low iron", effects: [{ area: "women", weight: 3 }, { area: "energy", weight: 1 }] },
-      { value: "pms", label: "PMS or mood swings", summary: "PMS or mood swings", reason: "You get PMS or mood swings", effects: [{ area: "women", weight: 3 }, { area: "stress", weight: 1 }] },
-      { value: "hair", label: "Hair fall", summary: "hair fall", reason: "You're noticing hair fall", effects: [{ area: "women", weight: 2 }, { area: "skin", weight: 1 }] },
-      { value: "menopause", label: "Changes around menopause", summary: "changes around menopause", reason: "You're going through changes around menopause", effects: [{ area: "women", weight: 3 }, { area: "bones", weight: 1 }] },
-      none("Just general health"),
-    ],
-  },
-  {
-    key: "weight_check",
-    block: "feel",
-    order: 23,
-    type: "multi",
-    tier: "followup",
-    showIf: { answer: "priorities", in: ["weight"] },
-    prompt: "What makes managing your weight hard?",
-    helper: "Pick all that apply.",
-    why: "Your habits tell us which tips will help most.",
-    summaryTemplate: "Managing weight is hard because of {answer}.",
-    options: [
-      { value: "cravings", label: "Cravings or snacking", summary: "cravings or snacking", reason: "Cravings and snacking get in the way", effects: [{ area: "weight", weight: 3 }, { area: "sugar", weight: 1 }] },
-      { value: "meals", label: "Irregular meals", summary: "irregular meals", reason: "Your meals are irregular", effects: [{ area: "weight", weight: 2 }, { area: "energy", weight: 1 }] },
-      { value: "move", label: "Little time to move", summary: "little time to move", reason: "You have little time to move", effects: [{ area: "weight", weight: 3 }, { area: "fitness", weight: 1 }] },
-      { value: "stress", label: "Stress or late-night eating", summary: "stress or late-night eating", reason: "Stress or late-night eating gets in the way", effects: [{ area: "weight", weight: 2 }, { area: "stress", weight: 1 }] },
-      none(),
-    ],
-  },
-  {
-    key: "sugar_check",
-    block: "feel",
-    order: 24,
-    type: "multi",
-    tier: "followup",
-    showIf: { answer: "priorities", in: ["sugar"] },
-    prompt: "For blood sugar — do any of these apply?",
-    helper: "Pick all that apply. If you have diabetes, you can tell us in the health step.",
-    why: "Family history and eating patterns shape blood sugar more than anything else.",
-    summaryTemplate: "For blood sugar, you mentioned {answer}.",
-    options: [
-      { value: "dips", label: "Energy dips or cravings after meals", summary: "energy dips after meals", reason: "You get energy dips or cravings after meals", effects: [{ area: "sugar", weight: 3 }, { area: "energy", weight: 1 }] },
-      { value: "family", label: "Diabetes runs in my family", summary: "a family history of diabetes", reason: "Diabetes runs in your family", effects: [{ area: "sugar", weight: 3 }] },
-      { value: "borderline", label: "A test said my sugar is borderline", summary: "borderline sugar", reason: "A test showed borderline blood sugar", effects: [{ area: "sugar", weight: 3 }] },
-      { value: "refined", label: "I eat a lot of white rice, maida or sweets", summary: "lots of refined carbs", reason: "You eat a lot of refined carbs or sweets", effects: [{ area: "sugar", weight: 2 }, { area: "weight", weight: 1 }] },
-      none(),
-    ],
-  },
-
-  // Periods (women 19–55 who picked women's wellness, energy or nutrient gaps)
-  {
-    key: "periods",
-    block: "feel",
-    order: 20,
-    type: "multi",
-    tier: "followup",
-    prompt: "Do any of these apply to your periods?",
-    helper: "Pick all that apply.",
-    why: "Heavy periods increase iron needs, and PMS can affect energy and mood.",
-    // Also when the food check shows an iron gap (heavy periods raise iron needs).
-    showIf: { all: [{ answer: "sex", in: ["female"] }, { number: "age", gte: 19, lte: 55 }, { any: [{ answer: "priorities", in: ["women", "energy", "nutrients"] }, { gap: ["iron"] }] }] },
-    summaryTemplate: "You experience {answer}.",
-    options: [
-      { value: "heavy", label: "Heavy periods", summary: "heavy periods", reason: "Heavy periods raise your iron needs", effects: [{ area: "nutrients", weight: 3 }, { area: "energy", weight: 2 }] },
-      { value: "pms", label: "PMS", summary: "PMS", reason: "PMS affects your energy and mood", effects: [{ area: "stress", weight: 1 }, { area: "energy", weight: 1 }] },
-      { value: "irregular", label: "Irregular cycles", summary: "irregular cycles", effects: [{ area: "stress", weight: 1 }] },
-      none("None of these / doesn't apply"),
+      { value: "never", label: "Never", summary: null },
+      { value: "occasionally", label: "Occasionally", summary: "occasionally" },
+      { value: "weekly", label: "Every week", summary: "every week", reason: "You drink alcohol every week", effects: [{ area: "liver", weight: 3 }] },
+      { value: "most", label: "Most days", summary: "most days", reason: "You drink alcohol most days", effects: [{ area: "liver", weight: 5 }, { area: "nutrients", weight: 1 }] },
     ],
   },
 ];
@@ -1027,52 +628,4 @@ const safety: Question[] = [
   },
 ];
 
-// ─── Gap-driven · asked right after the food check when it shows that gap ──
-// (only when "Gap-driven questions" is on in settings)
-
-const gapQuestions: Question[] = [
-  {
-    key: "tea_meals",
-    block: "lifestyle",
-    order: 14,
-    type: "single",
-    tier: "followup",
-    showIf: { gap: ["iron"] },
-    prompt: "Do you usually drink tea or coffee with your meals?",
-    helper: "With a meal or within an hour after it.",
-    why: "Your food check suggests your meals are low in iron — and tea or coffee with meals reduces how much iron your body takes in.",
-    summaryTemplate: "You drink tea or coffee with meals {answer}.",
-    options: [
-      {
-        value: "usually",
-        label: "Usually",
-        summary: "usually",
-        reason: "You usually have tea or coffee with meals, which cuts how much iron you absorb",
-        effects: [{ area: "nutrients", weight: 1 }],
-        insight: "Tip: keep tea and coffee an hour away from meals, and add lemon or amla to the meal — vitamin C helps you absorb iron.",
-      },
-      { value: "sometimes", label: "Sometimes", summary: "sometimes" },
-      { value: "rarely", label: "Rarely or never", summary: "rarely" },
-    ],
-  },
-  {
-    key: "nuts_seeds",
-    block: "lifestyle",
-    order: 15,
-    type: "single",
-    tier: "followup",
-    showIf: { gap: ["vitamin-e", "magnesium"] },
-    prompt: "How often do you eat a handful of nuts or seeds?",
-    helper: "Almonds, peanuts, walnuts, flax, til, pumpkin or sunflower seeds.",
-    why: "Your food check suggests your meals are low in vitamin E or magnesium — nuts and seeds are one of the best sources of both.",
-    summaryTemplate: "You eat nuts or seeds {answer}.",
-    options: [
-      { value: "never", label: "Rarely", perDay: 0, summary: "rarely", reason: "You rarely eat nuts or seeds", effects: [{ area: "nutrients", weight: 1 }] },
-      { value: "w1", label: "1–2× a week", perDay: 0.2, summary: "once or twice a week", reason: "You eat nuts or seeds only once or twice a week" },
-      { value: "w3", label: "3–6× a week", perDay: 0.65, summary: "a few times a week" },
-      { value: "d1", label: "Daily", perDay: 1, summary: "daily" },
-    ],
-  },
-];
-
-export const QUESTIONS: Question[] = [...about, ...lifestyle, ...habits, ...gapQuestions, ...feel, ...safety];
+export const QUESTIONS: Question[] = [...about, ...priorityQuestions, ...healthScore, ...safety];

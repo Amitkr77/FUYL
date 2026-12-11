@@ -1,3 +1,4 @@
+import { buildHealthScore, hasHealthFacts } from "./healthScore";
 import { evaluate } from "./conditions";
 import { ageGroupOf, refForAge } from "./ages";
 import { buildContext, maxScores } from "./scoring";
@@ -298,6 +299,8 @@ const isEmpty = (a: NonNullable<Answers[string]>) =>
  * assessed.
  */
 export function buildWellness(kb: KnowledgeBase, answers: Answers): AssessmentResult["wellness"] {
+  // The current assessment asks a fact per pillar; older question sets use the area-score method below.
+  if (hasHealthFacts(answers)) return buildHealthScore(answers, kb.settings.wellness?.weights ?? {});
   const priorityQ = kb.questions.find((q) => q.isPriorityQuestion)?.key;
   const without = Object.fromEntries(Object.entries(answers).filter(([k]) => k !== priorityQ));
   const ctx = buildContext(kb, without);

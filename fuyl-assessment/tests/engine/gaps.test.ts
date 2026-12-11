@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildResult, type Answers } from "@/engine";
 import { withoutGaps } from "@/engine/findings";
-import { seedKnowledgeBase } from "@/kb";
+import { legacyKnowledgeBase as seedKnowledgeBase } from "../fixtures/legacyKb";
 
 const kb = seedKnowledgeBase();
 

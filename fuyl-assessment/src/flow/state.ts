@@ -17,6 +17,7 @@ import {
   type Question,
   type RenderedQuestion,
 } from "@/engine";
+import { buildHealthScore, hasHealthFacts } from "@/engine/healthScore";
 
 /**
  * Pure session-flow logic shared by the API routes: applying an answer,
@@ -41,6 +42,12 @@ export interface ClientQuestion {
   display?: "tiles" | "select";
   prompt: string;
   why?: string;
+  /** Where the question belongs ("Your priority · Gut health"). */
+  tag?: string;
+  /** multi: shown once more than `over` options are picked. */
+  manyNote?: { over: number; text: string };
+  /** Frontier only, for the priorities question: how many more questions picking each option adds (live time estimate). */
+  adds?: Record<string, number>;
   helper?: string;
   placeholder?: string;
   options?: ClientOption[];
@@ -75,6 +82,8 @@ export type View =
       stages?: Stage[];
       /** Frontier only, after a few answers: the top emerging focus areas with their relative strength (0–1, top = 1). */
       profile?: { key: string; name: string; strength: number }[];
+      /** Concern-based assessment: which parts of the report the answers so far have filled in (replaces `profile`). */
+      report?: ReportSoFar;
       /** 0–1 overall progress estimate. */
       progress: number;
       /** Key to show when the user presses Back (undefined on the first question). */
@@ -93,6 +102,14 @@ export interface Stage {
 
 const STAGES: { key: string; label: string }[] = [
   { key: "about", label: "About you" },
+  { key: "feel", label: "Your priorities" },
+  { key: "lifestyle", label: "Health score" },
+  { key: "safety", label: "Safety" },
+];
+
+/** Stages for knowledge bases from before the concern library. */
+const LEGACY_STAGES: { key: string; label: string }[] = [
+  { key: "about", label: "About you" },
   { key: "lifestyle", label: "Lifestyle" },
   { key: "feel", label: "How you feel" },
   { key: "safety", label: "Safety" },
@@ -102,14 +119,50 @@ const STAGES: { key: string; label: string }[] = [
 export function stagesFor(kb: KnowledgeBase, kept: Answers, currentBlock: string | undefined): Stage[] {
   const remaining = remainingQuestions(kb, kept);
   const blockOf = new Map(kb.questions.map((q) => [q.key, q.block]));
-  const cur = STAGES.findIndex((s) => s.key === currentBlock);
-  return STAGES.map((s, i) => {
+  const stages = kb.concerns?.length ? STAGES : LEGACY_STAGES;
+  const cur = stages.findIndex((s) => s.key === currentBlock);
+  return stages.map((s, i) => {
     const done = Object.keys(kept).filter((k) => blockOf.get(k) === s.key).length;
     const left = remaining.filter((q) => q.block === s.key).length;
     const state: Stage["state"] = cur < 0 ? "done" : i < cur ? "done" : i === cur ? "current" : "todo";
     const fraction = state === "done" ? 1 : state === "todo" ? 0 : done + left ? done / (done + left) : 0;
     return { key: s.key, label: s.label, state, fraction: Math.round(fraction * 100) / 100 };
   });
+}
+
+/** The report taking shape: what each part of it has from the answers so far. */
+export interface ReportSoFar {
+  /** Health-score parts (pillars) with an answer behind them, of 6. */
+  score: { done: number; total: number };
+  bmi: boolean;
+  /** Each chosen priority, done once its concern question is answered. */
+  priorities: { key: string; name: string; done: boolean }[];
+  /** The safety questions are all answered. */
+  safety: boolean;
+}
+
+export function reportSoFar(kb: KnowledgeBase, kept: Answers): ReportSoFar | undefined {
+  if (!kb.concerns?.length) return undefined;
+  const chosen = kept.priorities?.values ?? [];
+  const safetyKeys = kb.questions.filter((q) => q.block === "safety").map((q) => q.key);
+  const safetyLeft = remainingQuestions(kb, kept).some((q) => q.block === "safety");
+  return {
+    score: { done: hasHealthFacts(kept) ? (buildHealthScore(kept)?.pillars.length ?? 0) : 0, total: 6 },
+    bmi: has(kept, "height") && has(kept, "weight"),
+    priorities: chosen.map((k) =>
+      k === "other"
+        ? { key: k, name: "Your own goal", done: has(kept, "priorities_other") }
+        : { key: k, name: kb.areas.find((a) => a.key === k)?.name ?? k, done: has(kept, `concern_${k}`) },
+    ),
+    safety: !safetyLeft && safetyKeys.some((k) => has(kept, k)),
+  };
+}
+
+/** For a question with a "longer assessment" note: extra questions each option would add if picked. */
+function addsPerOption(kb: KnowledgeBase, kept: Answers, q: Question): Record<string, number> | undefined {
+  if (!q.manyNote || !q.options) return undefined;
+  const base = remainingQuestions(kb, kept).length - 1; // without this question
+  return Object.fromEntries(q.options.map((o) => [o.value, Math.max(0, remainingQuestions(kb, { ...kept, [q.key]: { values: [o.value] } }).length - base)]));
 }
 
 /** Answers before the profile panel shows anything (enough to be meaningful). */
@@ -140,6 +193,8 @@ export function toClientQuestion(q: RenderedQuestion): ClientQuestion {
     type: q.type,
     prompt: q.prompt,
     why: q.why,
+    ...(q.tag ? { tag: q.tag } : {}),
+    ...(q.manyNote ? { manyNote: q.manyNote } : {}),
     helper: q.helper,
     placeholder: q.placeholder,
     options: q.options?.map((o) => ({ value: o.value, label: o.label, info: o.info, exclusive: o.exclusive || undefined })),
@@ -240,16 +295,18 @@ export function frontierView(kb: KnowledgeBase, answers: Answers, path: string[]
   if (step.kind === "stopped") return { kind: "stopped", title: step.rule.title, message: step.rule.message, backKey };
   const kept = prune(kb, answers);
   const lead = kb.questions.find((q) => q.key === step.question.key)!;
+  const adds = addsPerOption(kb, kept, lead);
+  const report = reportSoFar(kb, kept);
   return {
     kind: "question",
-    question: withCompanions(kb, kept, lead, toClientQuestion(step.question)),
+    question: withCompanions(kb, kept, lead, { ...toClientQuestion(step.question), ...(adds ? { adds } : {}) }),
     progress: step.progress,
     backKey,
     answered: step.answeredCount,
     remaining: step.remaining,
     preview: step.answeredCount >= PREVIEW_AFTER ? emergingAreas(kb, kept) : undefined,
     stages: stagesFor(kb, kept, step.question.block),
-    profile: step.answeredCount >= PROFILE_AFTER ? emergingProfile(kb, kept) : undefined,
+    ...(report ? { report } : { profile: step.answeredCount >= PROFILE_AFTER ? emergingProfile(kb, kept) : undefined }),
   };
 }
 

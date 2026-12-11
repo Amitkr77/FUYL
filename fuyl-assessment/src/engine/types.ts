@@ -9,7 +9,16 @@
 
 export type BlockKey = "about" | "lifestyle" | "feel" | "safety";
 
-export const BLOCK_ORDER: BlockKey[] = ["about", "lifestyle", "feel", "safety"];
+/** Stages in order: about you → your priorities (feel) → health score (lifestyle) → safety. */
+export const BLOCK_ORDER: BlockKey[] = ["about", "feel", "lifestyle", "safety"];
+
+/** Order used by knowledge bases from before the concern library (lifestyle came before the deep dives). */
+export const LEGACY_BLOCK_ORDER: BlockKey[] = ["about", "lifestyle", "feel", "safety"];
+
+/** Block order for this knowledge base: older versions (no concern library) keep their original order. */
+export function blockOrder(kb: { concerns?: unknown[] }): BlockKey[] {
+  return kb.concerns?.length ? BLOCK_ORDER : LEGACY_BLOCK_ORDER;
+}
 
 // ─── Conditions (admin-editable, JSON-serialisable) ─────────────────────────
 
@@ -114,8 +123,12 @@ export interface Question {
   type: QuestionType;
   /** Supports {name} templating. */
   prompt: string;
-  /** "Why we ask?" copy. */
+  /** "Why we ask" copy — shown on every card, so say what the answer is used for in the report. */
   why?: string;
+  /** Where the question belongs, shown above it (e.g. "Your priority · Gut health", "Health score · Sleep"). */
+  tag?: string;
+  /** multi only: a note shown once more than `over` options are picked (e.g. "this makes the assessment longer"). */
+  manyNote?: { over: number; text: string };
   helper?: string;
   placeholder?: string;
   options?: Option[];
@@ -286,6 +299,75 @@ export interface FoodSource {
   nutrients: Record<string, number>;
 }
 
+// ─── Concern library (report sections 2–4) ──────────────────────────────────
+
+export type Evidence = "strong" | "moderate" | "weak";
+
+export interface ConcernSupplement {
+  name: string;
+  evidence: Evidence;
+  /** One honest line: what it's used for, what the evidence says, any catch. */
+  note: string;
+}
+
+/**
+ * A food tip, optionally with diet versions. A version set to null drops the
+ * tip for that diet. Diets fall back to the nearest version written:
+ * eggetarian → noMeat; vegetarian → noEgg, noMeat; jain → noRoots, noEgg,
+ * noMeat; vegan → noDairy, noEgg, noMeat.
+ */
+export type DietFood =
+  | string
+  | {
+      text: string;
+      /** No meat, fish or seafood (eggetarian, and every diet below). */
+      noMeat?: string | null;
+      /** Also no eggs (vegetarian, jain, vegan). */
+      noEgg?: string | null;
+      /** Also no dairy (vegan). */
+      noDairy?: string | null;
+      /** Jain: no onion, garlic or root vegetables. */
+      noRoots?: string | null;
+    };
+
+export interface Concern {
+  key: string;
+  area: string;
+  /** Option label in the assessment ("Not going regularly"). */
+  label: string;
+  /** How the report names it ("Regular digestion"). */
+  title: string;
+  /** Section 2 — everyday foods that help (with diet versions where a tip names meat, eggs, dairy or roots). */
+  foods: DietFood[];
+  /** Section 2 — simple habits. */
+  habits: string[];
+  /** Section 3 — commonly used supplements. */
+  supplements: ConcernSupplement[];
+  /** Section 4 — COMPLETE+ ingredient keys, from this area's ingredient list, strongest first (their "why" comes from the area). */
+  ingredients: string[];
+  /** When to see a doctor instead of (or as well as) self-care. */
+  doctorNote?: string;
+}
+
+
+/** A concern the person picked, with everything the summary report shows for it. */
+export interface ResultConcern {
+  key: string;
+  area: string;
+  areaName: string;
+  title: string;
+  label: string;
+  foods: string[];
+  habits: string[];
+  /** `taking`: the person said they already take this (from the supplements question). */
+  supplements: (ConcernSupplement & { taking?: boolean })[];
+  /** Matched by AI from what the person typed under "Something else" (not from a concern question). */
+  fromOther?: boolean;
+  /** COMPLETE+ ingredients for this concern, with the area's claim-safe "why". */
+  ingredients: { key: string; name: string; dose?: string; blend?: string; blendDose?: string; image?: string; why: string }[];
+  doctorNote?: string;
+}
+
 export interface KnowledgeBase {
   version: number;
   settings: EngineSettings;
@@ -295,6 +377,8 @@ export interface KnowledgeBase {
   safetyRules: SafetyRule[];
   /** Food groups for the "estimated from your diet" nutrient intake (draft — nutritionist review). */
   foods?: FoodSource[];
+  /** Specific concerns per focus area, with what the report says about each (draft — nutritionist review). */
+  concerns?: Concern[];
 }
 
 // ─── Answers & state ────────────────────────────────────────────────────────
@@ -516,8 +600,15 @@ export interface AssessmentResult {
    * behind them are listed in notAssessed instead of being scored.
    */
   wellness?: { score: number; label: string; pillars: WellnessPillar[]; notAssessed?: { key: string; name: string; mentioned?: boolean }[] };
+  /**
+   * What the person typed under "Something else", and whether it matched a
+   * concern in the library (those concerns are in `concerns`, marked fromOther).
+   */
+  otherGoal?: { text: string; matched: boolean };
   /** Areas outside the focus areas that answers mentioned (e.g. check-in ticks). */
   alsoNoted?: NotedArea[];
+  /** The specific concerns picked for each priority, for report sections 2–4 (absent on older reports). */
+  concerns?: ResultConcern[];
   /** Ingredients that support two or more of the focus areas (absent on older reports). */
   commonIngredients?: CommonIngredient[];
   /** Every focus area's match, for the profile chart. */

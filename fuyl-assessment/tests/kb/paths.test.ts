@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nextStep, type Answers } from "@/engine";
-import { seedKnowledgeBase } from "@/kb";
+import { legacyKnowledgeBase as seedKnowledgeBase } from "../fixtures/legacyKb";
 
 /**
  * Personalisation guard: different people must get noticeably different
