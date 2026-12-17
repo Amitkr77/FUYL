@@ -1,4 +1,5 @@
 import "server-only";
+import { secureCookies } from "@/lib/cookieSecure";
 import { cookies } from "next/headers";
 import type { Answers } from "@/engine";
 import { connectDB } from "@/lib/db";
@@ -29,7 +30,7 @@ const setSessionCookie = async (sid: string) =>
   (await cookies()).set(SESSION_COOKIE, sid, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: await secureCookies(),
     path: "/",
     maxAge: SESSION_TTL_DAYS * 86_400,
   });

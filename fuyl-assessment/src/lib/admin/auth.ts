@@ -1,4 +1,5 @@
 import "server-only";
+import { secureCookies } from "@/lib/cookieSecure";
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -37,7 +38,7 @@ async function startSession(userId: string, sessionVersion: number, email: strin
   (await cookies()).set(ADMIN_COOKIE, token, {
     httpOnly: true,
     sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
+    secure: await secureCookies(),
     path: "/",
     maxAge: ADMIN_SESSION_HOURS * 3600,
   });

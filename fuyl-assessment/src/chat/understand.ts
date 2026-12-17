@@ -22,8 +22,10 @@ export const normalise = (s: string) =>
     .replace(/[‘’]/g, "'")
     .replace(/[–—]/g, "-")
     .replace(/[^\p{L}\p{N}+<'.\s-]/gu, " ")
-    // Keep decimal points ("6.5"), drop every other dot.
-    .replace(/(?<!\d)\.|\.(?!\d)/g, " ")
+    // Keep decimal points ("6.5"), drop every other dot. (No regex lookbehind:
+    // this runs in the browser, and Safari before 16.4 can't parse it — the
+    // whole question page would fail to load.)
+    .replace(/\./g, (dot, i: number, str: string) => (/\d/.test(str[i - 1] ?? "") && /\d/.test(str[i + 1] ?? "") ? dot : " "))
     .replace(/\s+/g, " ")
     .trim();
 

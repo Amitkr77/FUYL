@@ -131,14 +131,20 @@ export function simulateReachable(input: KnowledgeBase): { seen: Set<string>; ma
   const referenced = referencedValues(kb);
   const samples = new Map(kb.questions.map((q) => [q.key, sampleAnswers(q, referenced.get(q.key))]));
 
-  const walk = (base: "first" | "last", forced?: { key: string; answer: Answer }) => {
-    const answers: Answers = {};
+  /**
+   * One walk. `start` resumes from a recorded point (answers so far); `trail`
+   * records the answers before each step, so forced walks can reuse the start
+   * of their base walk (they're identical until the forced question).
+   */
+  const walk = (base: "first" | "last", forced?: { key: string; answer: Answer }, start: Answers = {}, trail?: { key: string; before: Answers }[]) => {
+    const answers: Answers = { ...start };
     for (let i = 0; i < kb.questions.length + 1; i++) {
       // Walks only ever answer the currently visible question, so answers are already pruned.
       const step = nextStep(kb, answers, { alreadyPruned: true });
       if (step.kind !== "question") break;
       const key = step.question.key;
       seen.add(key);
+      trail?.push({ key, before: { ...answers } });
       if (forced && forced.key === key) {
         answers[key] = forced.answer;
         continue;
@@ -162,8 +168,15 @@ export function simulateReachable(input: KnowledgeBase): { seen: Set<string>; ma
   const forcedQuestions = kb.questions.filter(matters);
 
   for (const base of ["first", "last"] as const) {
-    walk(base);
-    for (const q of forcedQuestions) for (const answer of samples.get(q.key) ?? []) walk(base, { key: q.key, answer });
+    const trail: { key: string; before: Answers }[] = [];
+    walk(base, undefined, {}, trail);
+    for (const q of forcedQuestions) {
+      // A forced walk matches its base walk until the forced question; if the base walk
+      // never reaches that question, forcing it changes nothing.
+      const at = trail.find((t) => t.key === q.key);
+      if (!at) continue;
+      for (const answer of samples.get(q.key) ?? []) walk(base, { key: q.key, answer }, at.before);
+    }
   }
   return { seen, maxLength };
 }

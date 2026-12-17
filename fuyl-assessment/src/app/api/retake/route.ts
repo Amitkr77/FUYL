@@ -1,3 +1,4 @@
+import { secureCookies } from "@/lib/cookieSecure";
 import { SESSION_COOKIE } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
  * the platform) can look cross-site to the browser and be blocked.
  */
 export async function POST() {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  const secure = (await secureCookies()) ? "; Secure" : "";
   return new Response(null, {
     status: 303,
     headers: {
