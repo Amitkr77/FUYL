@@ -5,8 +5,7 @@ import { useEffect, useState } from "react";
 import { m } from "motion/react";
 import { ArrowRight, BadgeCheck, Clock, Mail, Sparkles, Target } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Honeypot, useHumanCheck } from "@/components/security/HumanCheck";
-import { api, ApiError, type StateResponse } from "@/lib/client";
+import { api, type StateResponse } from "@/lib/client";
 
 const ICONS = [Clock, Target, Mail];
 
@@ -24,52 +23,33 @@ export function Welcome({
   trust?: string[];
   /** Offer the Assisted (chat) assessment. */
   assisted?: boolean;
-  /** Offer the standard (tap-only) assessment. */
+  /** Offer the standard assessment (/assessment). */
   standard?: boolean;
 }) {
   const router = useRouter();
   const params = useSearchParams();
-  const [loading, setLoading] = useState<null | "standard">(null);
-  const [error, setError] = useState<string | null>(null);
-  const human = useHumanCheck("start");
-  const [hp, setHp] = useState("");
   // An unfinished assessment in this browser: how far along it is, so "Welcome back" can say so.
   const [resume, setResume] = useState<null | { percent: number; done: boolean }>(null);
   const expiredLink = params.get("resume") === "expired";
+  // Campaign tags and company codes travel with the visitor into whichever assessment they pick.
+  const withParams = (path: string) => {
+    const keep = new URLSearchParams();
+    params.forEach((v, k) => {
+      if (/^utm_|^(c|company)$/.test(k)) keep.set(k, v);
+    });
+    const q = keep.toString();
+    return q ? `${path}?${q}` : path;
+  };
 
   useEffect(() => {
     api<StateResponse>("/api/session")
       .then((r) => {
-        if (!r.state || (r.state.path.length === 0 && r.mode !== "assisted")) return;
+        if (!r.state || r.mode !== "assisted") return;
         const v = r.state.view;
         setResume({ percent: v.kind === "question" ? Math.round(v.progress * 100) : 100, done: v.kind === "complete" });
       })
       .catch(() => {});
   }, []);
-
-  /** Starting = agreeing to the consent text shown under the buttons. (Assisted starts on its own email screen.) */
-  async function start(mode: "standard") {
-    if (loading) return;
-    if (!human.ready) {
-      setError("Just a moment — we're checking you're human…");
-      return;
-    }
-    setLoading(mode);
-    setError(null);
-    const utm = Object.fromEntries(
-      ["source", "medium", "campaign", "content", "term"]
-        .map((k) => [k, params.get(`utm_${k}`) ?? undefined])
-        .filter(([, v]) => v),
-    );
-    try {
-      await api("/api/session", { method: "POST", body: JSON.stringify({ consent: true, utm, hp, human: human.token ?? undefined }) });
-      router.push("/q");
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Something went wrong.");
-      setLoading(null);
-      human.reset();
-    }
-  }
 
   const words = copy.title.split(" ");
 
@@ -165,7 +145,7 @@ export function Welcome({
           <div className="mt-4 flex flex-col gap-3">
             {standard && (
               <div>
-                <Button size="lg" onClick={() => start("standard")} loading={loading === "standard"} disabled={loading !== null} className="w-full">
+                <Button size="lg" onClick={() => router.push(withParams("/assessment"))} className="w-full">
                   Start the assessment
                 </Button>
                 {assisted && <p className="mt-1.5 text-center text-xs text-muted">Tap an answer for each question</p>}
@@ -177,8 +157,7 @@ export function Welcome({
                   size="lg"
                   // The only option → the main (dark) button; next to the standard one → the secondary style.
                   variant={standard ? "glass" : undefined}
-                  onClick={() => router.push("/chat")}
-                  disabled={loading !== null}
+                  onClick={() => router.push(withParams("/chat"))}
                   className="w-full"
                 >
                   <Sparkles className={standard ? "h-4 w-4 text-teal-deep" : "h-4 w-4"} aria-hidden /> Assisted assessment
@@ -188,11 +167,6 @@ export function Welcome({
             )}
           </div>
           <div className="mt-3 flex flex-col items-center gap-2">
-            {human.widget}
-            <Honeypot value={hp} onChange={setHp} />
-            <p role="alert" aria-live="polite" className="min-h-5 text-center text-sm text-ember-deep">
-              {error}
-            </p>
             <p className="text-center text-xs leading-relaxed text-muted">{consentText}</p>
           </div>
         </m.div>

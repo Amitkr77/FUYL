@@ -34,6 +34,20 @@ const schema = z.object({
   // Assisted assessment AI (Groq, OpenAI-compatible). Without a key the chat uses its built-in understanding.
   GROQ_API_KEY: optional(z.string()),
   GROQ_BASE_URL: z.preprocess((v) => (v === "" || v === undefined ? "https://api.groq.com/openai/v1" : v), z.string().url()),
+  // Standard assessment report writer (Report Generator v1). Groq model id; without GROQ_API_KEY every report uses the templates.
+  STD_REPORT_MODEL: z.preprocess((v) => (v === "" || v === undefined ? "openai/gpt-oss-120b" : v), z.string()),
+  /** Max LLM-written reports per UTC day (spending cap); above it reports use the templates. */
+  /**
+   * Reply budget for the report writer. A full 6-concern report needs about 4000.
+   * Groq counts input + this budget against the tokens-per-minute limit (8000 on the free tier).
+   */
+  STD_MAX_TOKENS: z.preprocess((v) => (v === "" || v === undefined ? 4000 : Number(v)), z.number().int().min(1000).max(16000)),
+  STD_DAILY_REPORT_CAP: z.preprocess((v) => (v === "" || v === undefined ? 500 : Number(v)), z.number().int().min(0)),
+  // WhatsApp delivery (Data, Consent and Delivery v1). "log" until a Meta partner is chosen and the template approved.
+  WHATSAPP_PROVIDER: z.preprocess((v) => (v === "" || v === undefined ? "log" : v), z.enum(["log", "interakt", "aisensy", "gupshup"])),
+  WHATSAPP_API_KEY: optional(z.string()),
+  /** Approved template name: "Hi {name}, your FUYL Wellness Report is ready. Wellness Score: {score}. View it here: {link}". */
+  WHATSAPP_TEMPLATE: optional(z.string()),
   // Demo sign-in buttons on /admin/login (fill in these credentials). Never enable in production.
   DEMO_LOGIN: optional(z.enum(["true", "false"])),
   DEMO_ADMIN_EMAIL: optional(z.string().email()),

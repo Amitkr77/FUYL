@@ -21,6 +21,8 @@ export default async function QuestionPage({ searchParams }: { searchParams: Pro
   const session = await loadSession();
   if (!session) redirect("/");
   if (session.status === "submitted" && session.resultToken) redirect(`/result/${session.resultToken}`);
+  // The old standard quiz was retired: an unfinished one in this browser goes back to the welcome screen.
+  if (session.mode !== "assisted") redirect("/");
 
   const kb = await getKnowledgeBase();
   const answers = sessionAnswers(session);

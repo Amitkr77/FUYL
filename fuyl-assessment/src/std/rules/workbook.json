@@ -1,0 +1,6149 @@
+{
+ "source": "FUYL Priority Areas and Concerns v1.xlsx",
+ "concerns": [
+  {
+   "id": "GUT-01",
+   "area": "Gut health",
+   "label": "Bloating and gas",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Digestive Health question",
+   "reportNote": "Inulin and FOS can add gas in the first 1–2 weeks; say so."
+  },
+  {
+   "id": "GUT-02",
+   "area": "Gut health",
+   "label": "Constipation (hard or infrequent stools)",
+   "coverage": "Good fit",
+   "flag": "",
+   "scoringRole": "Shares screen with Digestive Health question",
+   "reportNote": "PHGG has the strongest human evidence here; dose check needed."
+  },
+  {
+   "id": "GUT-03",
+   "area": "Gut health",
+   "label": "Irregular bowel timing",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Digestive Health question",
+   "reportNote": ""
+  },
+  {
+   "id": "GUT-04",
+   "area": "Gut health",
+   "label": "Loose or frequent stools",
+   "coverage": "Partial",
+   "flag": "Doctor if it lasts over 2 weeks or there is blood",
+   "scoringRole": "Shares screen with Digestive Health question",
+   "reportNote": "PHGG tends to normalise stools in both directions."
+  },
+  {
+   "id": "GUT-05",
+   "area": "Gut health",
+   "label": "Acidity and heartburn",
+   "coverage": "Limited",
+   "flag": "Doctor if more than twice a week",
+   "scoringRole": "Shares screen with Digestive Health question",
+   "reportNote": "Link to overall digestion, not to acid."
+  },
+  {
+   "id": "GUT-06",
+   "area": "Gut health",
+   "label": "Heaviness or slow digestion after meals",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Digestive Health question",
+   "reportNote": ""
+  },
+  {
+   "id": "GUT-07",
+   "area": "Gut health",
+   "label": "Gut recovery after antibiotics",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Digestive Health question",
+   "reportNote": ""
+  },
+  {
+   "id": "GUT-08",
+   "area": "Gut health",
+   "label": "General gut health",
+   "coverage": "Good fit",
+   "flag": "",
+   "scoringRole": "Shares screen with Digestive Health question",
+   "reportNote": ""
+  },
+  {
+   "id": "ENE-01",
+   "area": "Energy",
+   "label": "Tired even after waking up",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "Usually sleep-driven; section 3 should lead with sleep habits."
+  },
+  {
+   "id": "ENE-02",
+   "area": "Energy",
+   "label": "Afternoon energy crash",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "ENE-03",
+   "area": "Energy",
+   "label": "Tired through the whole day",
+   "coverage": "Partial",
+   "flag": "Suggest blood test: Hb, ferritin, B12, vitamin D, thyroid",
+   "scoringRole": "",
+   "reportNote": "Persistent fatigue has many causes; test first."
+  },
+  {
+   "id": "ENE-04",
+   "area": "Energy",
+   "label": "Low stamina for physical activity",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "ENE-05",
+   "area": "Energy",
+   "label": "General energy",
+   "coverage": "Good fit",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "B vitamins and iron support normal energy metabolism."
+  },
+  {
+   "id": "STR-01",
+   "area": "Stress",
+   "label": "Feeling constantly stressed or on edge",
+   "coverage": "Good fit",
+   "flag": "",
+   "scoringRole": "Shares screen with Stress question",
+   "reportNote": "KSM-66 trials used 300–600 mg a day; dose check needed."
+  },
+  {
+   "id": "STR-02",
+   "area": "Stress",
+   "label": "Work pressure and burnout",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Stress question",
+   "reportNote": ""
+  },
+  {
+   "id": "STR-03",
+   "area": "Stress",
+   "label": "Irritability and mood swings",
+   "coverage": "Limited",
+   "flag": "Professional help if low mood lasts 2+ weeks",
+   "scoringRole": "Shares screen with Stress question",
+   "reportNote": ""
+  },
+  {
+   "id": "STR-04",
+   "area": "Stress",
+   "label": "Stress affecting sleep",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Stress question",
+   "reportNote": ""
+  },
+  {
+   "id": "STR-05",
+   "area": "Stress",
+   "label": "Stress eating and cravings",
+   "coverage": "Limited",
+   "flag": "",
+   "scoringRole": "Shares screen with Stress question",
+   "reportNote": ""
+  },
+  {
+   "id": "STR-06",
+   "area": "Stress",
+   "label": "General stress resilience",
+   "coverage": "Good fit",
+   "flag": "",
+   "scoringRole": "Shares screen with Stress question",
+   "reportNote": ""
+  },
+  {
+   "id": "SLP-01",
+   "area": "Sleep",
+   "label": "Trouble falling asleep",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Sleep question",
+   "reportNote": ""
+  },
+  {
+   "id": "SLP-02",
+   "area": "Sleep",
+   "label": "Waking up during the night",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Sleep question",
+   "reportNote": ""
+  },
+  {
+   "id": "SLP-03",
+   "area": "Sleep",
+   "label": "Waking up unrefreshed",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Sleep question",
+   "reportNote": ""
+  },
+  {
+   "id": "SLP-04",
+   "area": "Sleep",
+   "label": "Irregular sleep schedule or late nights",
+   "coverage": "None",
+   "flag": "",
+   "scoringRole": "Shares screen with Sleep question",
+   "reportNote": "Habit-led; section 3 carries it."
+  },
+  {
+   "id": "SLP-05",
+   "area": "Sleep",
+   "label": "Loud snoring or gasping in sleep",
+   "coverage": "Doctor first",
+   "flag": "Doctor: possible sleep apnoea",
+   "scoringRole": "Shares screen with Sleep question",
+   "reportNote": "Doctor note in section 3 only; no section 4 or 5."
+  },
+  {
+   "id": "SLP-06",
+   "area": "Sleep",
+   "label": "General sleep quality",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Sleep question",
+   "reportNote": ""
+  },
+  {
+   "id": "IMM-01",
+   "area": "Immunity",
+   "label": "Falling sick often (colds, coughs)",
+   "coverage": "Good fit",
+   "flag": "",
+   "scoringRole": "Shares screen with Immunity question",
+   "reportNote": ""
+  },
+  {
+   "id": "IMM-02",
+   "area": "Immunity",
+   "label": "Slow recovery after illness",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Immunity question",
+   "reportNote": ""
+  },
+  {
+   "id": "IMM-03",
+   "area": "Immunity",
+   "label": "Getting sick at every season change",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Shares screen with Immunity question",
+   "reportNote": ""
+  },
+  {
+   "id": "IMM-04",
+   "area": "Immunity",
+   "label": "General immunity",
+   "coverage": "Good fit",
+   "flag": "",
+   "scoringRole": "Shares screen with Immunity question",
+   "reportNote": "Giloy: see liver safety note in the spec."
+  },
+  {
+   "id": "FOC-01",
+   "area": "Focus",
+   "label": "Brain fog",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "FOC-02",
+   "area": "Focus",
+   "label": "Trouble concentrating",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "FOC-03",
+   "area": "Focus",
+   "label": "Forgetfulness",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "Bacopa trials: about 300 mg a day for 8–12 weeks; dose check needed."
+  },
+  {
+   "id": "FOC-04",
+   "area": "Focus",
+   "label": "Mental tiredness by evening",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "FOC-05",
+   "area": "Focus",
+   "label": "General focus",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "SKN-01",
+   "area": "Skin, hair & nails",
+   "label": "Hair fall or thinning",
+   "coverage": "Partial",
+   "flag": "Doctor if sudden or patchy",
+   "scoringRole": "",
+   "reportNote": "Biotin helps mainly when intake is low."
+  },
+  {
+   "id": "SKN-02",
+   "area": "Skin, hair & nails",
+   "label": "Dull or uneven skin",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "SKN-03",
+   "area": "Skin, hair & nails",
+   "label": "Dry skin",
+   "coverage": "Limited",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "SKN-04",
+   "area": "Skin, hair & nails",
+   "label": "Breakouts or acne",
+   "coverage": "Limited",
+   "flag": "Dermatologist if severe or painful",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "SKN-05",
+   "area": "Skin, hair & nails",
+   "label": "Brittle nails",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "SKN-06",
+   "area": "Skin, hair & nails",
+   "label": "Early signs of ageing (fine lines, pigmentation)",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "SKN-07",
+   "area": "Skin, hair & nails",
+   "label": "General skin, hair and nails",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "FIT-01",
+   "area": "Fitness & recovery",
+   "label": "Muscle soreness after workouts",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "FIT-02",
+   "area": "Fitness & recovery",
+   "label": "Slow recovery between sessions",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "FIT-03",
+   "area": "Fitness & recovery",
+   "label": "Low workout endurance",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "Beetroot's effect depends on nitrate dose; dose check needed."
+  },
+  {
+   "id": "FIT-04",
+   "area": "Fitness & recovery",
+   "label": "Building muscle and strength",
+   "coverage": "None",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "No protein or creatine in FUYL; say so."
+  },
+  {
+   "id": "FIT-05",
+   "area": "Fitness & recovery",
+   "label": "Muscle cramps",
+   "coverage": "Limited",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "FIT-06",
+   "area": "Fitness & recovery",
+   "label": "General fitness and recovery",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "AGE-01",
+   "area": "Healthy ageing",
+   "label": "Staying active and mobile",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "AGE-02",
+   "area": "Healthy ageing",
+   "label": "Staying mentally sharp",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "AGE-03",
+   "area": "Healthy ageing",
+   "label": "Skin ageing",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "AGE-04",
+   "area": "Healthy ageing",
+   "label": "Long-term cell protection (antioxidants)",
+   "coverage": "Limited",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "Mostly lab and early human evidence; keep wording soft."
+  },
+  {
+   "id": "AGE-05",
+   "area": "Healthy ageing",
+   "label": "General healthy ageing",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "LIV-01",
+   "area": "Liver support",
+   "label": "Regular alcohol intake",
+   "coverage": "Limited",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "No supplement offsets alcohol; habits lead."
+  },
+  {
+   "id": "LIV-02",
+   "area": "Liver support",
+   "label": "Frequent fried or outside food",
+   "coverage": "Limited",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "LIV-03",
+   "area": "Liver support",
+   "label": "Diagnosed fatty liver or other liver condition",
+   "coverage": "Doctor first",
+   "flag": "Doctor first: liver condition",
+   "scoringRole": "",
+   "reportNote": "Doctor note in section 3 only; no section 4 or 5."
+  },
+  {
+   "id": "LIV-04",
+   "area": "Liver support",
+   "label": "General liver care",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "NUT-01",
+   "area": "Filling nutrient gaps",
+   "label": "Vegetarian or vegan diet (from profile, not asked)",
+   "coverage": "Good fit",
+   "flag": "",
+   "scoringRole": "Derived from Nutrition answers",
+   "reportNote": "Derived from diet type; no follow-up question."
+  },
+  {
+   "id": "NUT-02",
+   "area": "Filling nutrient gaps",
+   "label": "Low fruit and vegetable intake (from pillar answers)",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Derived from Nutrition answers",
+   "reportNote": "Supports, does not replace whole foods."
+  },
+  {
+   "id": "NUT-03",
+   "area": "Filling nutrient gaps",
+   "label": "Low sun exposure (from pillar answers)",
+   "coverage": "Partial",
+   "flag": "Vitamin D test if sun exposure is very low",
+   "scoringRole": "Derived from Nutrition answers",
+   "reportNote": "600 IU meets daily need; it does not correct a deficiency."
+  },
+  {
+   "id": "NUT-04",
+   "area": "Filling nutrient gaps",
+   "label": "Irregular or skipped meals (from pillar answers)",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "Derived from Nutrition answers",
+   "reportNote": ""
+  },
+  {
+   "id": "NUT-05",
+   "area": "Filling nutrient gaps",
+   "label": "General nutritional cover",
+   "coverage": "Good fit",
+   "flag": "",
+   "scoringRole": "Derived from Nutrition answers",
+   "reportNote": ""
+  },
+  {
+   "id": "HRT-01",
+   "area": "Heart health",
+   "label": "Cholesterol concern (not on medication)",
+   "coverage": "Partial",
+   "flag": "On cholesterol medication: doctor first",
+   "scoringRole": "",
+   "reportNote": "Say 'supports healthy cholesterol'; no lowering claims."
+  },
+  {
+   "id": "HRT-02",
+   "area": "Heart health",
+   "label": "Blood pressure concern (not on medication)",
+   "coverage": "Partial",
+   "flag": "On BP medication: doctor first",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "HRT-03",
+   "area": "Heart health",
+   "label": "Family history of heart disease",
+   "coverage": "Partial",
+   "flag": "Regular check-ups advised",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "HRT-04",
+   "area": "Heart health",
+   "label": "General heart health",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "BNJ-01",
+   "area": "Bones & joints",
+   "label": "Joint stiffness or discomfort",
+   "coverage": "Limited",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "BNJ-02",
+   "area": "Bones & joints",
+   "label": "Bone strength",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "D3 supports calcium absorption."
+  },
+  {
+   "id": "BNJ-03",
+   "area": "Bones & joints",
+   "label": "Back or neck stiffness from desk work",
+   "coverage": "None",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "Habit-led: posture and movement breaks."
+  },
+  {
+   "id": "BNJ-04",
+   "area": "Bones & joints",
+   "label": "Knee pain during activity",
+   "coverage": "Limited",
+   "flag": "Doctor if swelling or after an injury",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "BNJ-05",
+   "area": "Bones & joints",
+   "label": "General bones and joints",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "MEN-01",
+   "area": "Men's wellness",
+   "label": "Energy and vitality",
+   "coverage": "Partial",
+   "flag": "See a doctor if low energy or drive lasts for weeks.",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "MEN-02",
+   "area": "Men's wellness",
+   "label": "Strength and muscle maintenance",
+   "coverage": "Limited",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "No protein; no testosterone claims."
+  },
+  {
+   "id": "MEN-03",
+   "area": "Men's wellness",
+   "label": "Stress and low motivation",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "MEN-04",
+   "area": "Men's wellness",
+   "label": "Healthy ageing for men 40+",
+   "coverage": "Partial",
+   "flag": "Doctor for urinary or prostate symptoms",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "MEN-05",
+   "area": "Men's wellness",
+   "label": "General men's wellness",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "WOM-01",
+   "area": "Women's wellness",
+   "label": "Period discomfort or cramps",
+   "coverage": "Limited",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "WOM-02",
+   "area": "Women's wellness",
+   "label": "Irregular periods or PCOS",
+   "coverage": "Doctor first",
+   "flag": "Doctor: irregular periods and PCOS need evaluation",
+   "scoringRole": "",
+   "reportNote": "Doctor note in section 3 only; no section 4 or 5."
+  },
+  {
+   "id": "WOM-03",
+   "area": "Women's wellness",
+   "label": "Tiredness with heavy periods",
+   "coverage": "Partial",
+   "flag": "Doctor if bleeding is very heavy",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "WOM-04",
+   "area": "Women's wellness",
+   "label": "Perimenopause or menopause changes",
+   "coverage": "Limited",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "WOM-05",
+   "area": "Women's wellness",
+   "label": "Bone health",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "D3 supports calcium absorption."
+  },
+  {
+   "id": "WOM-06",
+   "area": "Women's wellness",
+   "label": "Planning a pregnancy",
+   "coverage": "Doctor first",
+   "flag": "Doctor first before any supplement when planning a pregnancy",
+   "scoringRole": "",
+   "reportNote": "Doctor note in section 3 only; no section 4 or 5."
+  },
+  {
+   "id": "WOM-07",
+   "area": "Women's wellness",
+   "label": "General women's wellness",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "WGT-01",
+   "area": "Weight management",
+   "label": "Want to lose weight",
+   "coverage": "Partial",
+   "flag": "If BMI is under 18.5: no weight-loss advice",
+   "scoringRole": "",
+   "reportNote": "Supports fullness only."
+  },
+  {
+   "id": "WGT-02",
+   "area": "Weight management",
+   "label": "Sugar or snack cravings",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "WGT-03",
+   "area": "Weight management",
+   "label": "Feeling hungry soon after meals",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "WGT-04",
+   "area": "Weight management",
+   "label": "Maintaining current weight",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "WGT-05",
+   "area": "Weight management",
+   "label": "Want to gain weight",
+   "coverage": "None",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "FUYL is low-calorie; say so."
+  },
+  {
+   "id": "BSG-01",
+   "area": "Blood sugar balance",
+   "label": "Sugar cravings",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "BSG-02",
+   "area": "Blood sugar balance",
+   "label": "Energy dips after meals",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "BSG-03",
+   "area": "Blood sugar balance",
+   "label": "Family history of diabetes",
+   "coverage": "Partial",
+   "flag": "Regular sugar checks advised",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "BSG-04",
+   "area": "Blood sugar balance",
+   "label": "Told I have prediabetes",
+   "coverage": "Partial",
+   "flag": "Doctor follow-up; on diabetes medication, doctor first (fenugreek can add to sugar-lowering)",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "BSG-05",
+   "area": "Blood sugar balance",
+   "label": "General blood sugar balance",
+   "coverage": "Partial",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": ""
+  },
+  {
+   "id": "OTH-01",
+   "area": "Something else",
+   "label": "Free text",
+   "coverage": "None",
+   "flag": "",
+   "scoringRole": "",
+   "reportNote": "Stored as demand data; the LLM may mention it."
+  }
+ ],
+ "habits": [
+  {
+   "id": "GUT-01",
+   "food": "Eat slowly. Jeera or saunf after meals. Fewer fizzy drinks.",
+   "lifestyle": "Walk 10 min after meals. Don't lie down after dinner.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3",
+    "N4",
+    "AC2",
+    "DG1"
+   ]
+  },
+  {
+   "id": "GUT-02",
+   "food": "Soaked figs or raisins in the morning. Papaya or guava daily. Whole grains over maida.",
+   "lifestyle": "Warm water on waking. Fixed toilet time. Daily walk.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1",
+    "N4",
+    "AC1",
+    "N3"
+   ]
+  },
+  {
+   "id": "GUT-03",
+   "food": "Fixed meal times. Fibre at every meal. Curd daily.",
+   "lifestyle": "Fixed wake-up and toilet time. Move daily.",
+   "dietVariants": "Vegan: idli/dosa in place of curd.",
+   "personaliseWith": [
+    "SL1",
+    "AC1",
+    "N1",
+    "NG2"
+   ]
+  },
+  {
+   "id": "GUT-04",
+   "food": "Curd, banana, khichdi when loose. Less oily, spicy food.",
+   "lifestyle": "Replace fluids with water or ORS. Safe drinking water.",
+   "dietVariants": "Vegan: skip curd.",
+   "personaliseWith": [
+    "N3",
+    "N4",
+    "ST1"
+   ]
+  },
+  {
+   "id": "GUT-05",
+   "food": "Smaller meals. Early dinner. No tea or coffee on an empty stomach.",
+   "lifestyle": "Don't lie down after meals. Raise the head of the bed.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3",
+    "ST1",
+    "SL1",
+    "BMI"
+   ]
+  },
+  {
+   "id": "GUT-06",
+   "food": "Lighter dinner. Ginger or ajwain with meals. Stop at 80% full.",
+   "lifestyle": "Walk 10 min after meals. Eat without screens.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3",
+    "AC2"
+   ]
+  },
+  {
+   "id": "GUT-07",
+   "food": "Curd or idli/dosa daily. Banana, oats, onion, garlic. Less sugar.",
+   "lifestyle": "Finish the antibiotic course. Sleep well.",
+   "dietVariants": "Jain: raw banana and oats in place of onion, garlic. Vegan: idli/dosa in place of curd.",
+   "personaliseWith": [
+    "N1",
+    "N3"
+   ]
+  },
+  {
+   "id": "GUT-08",
+   "food": "Mix of dals, millets, fruits, vegetables. Curd daily. Less packaged food.",
+   "lifestyle": "Regular meals. Move daily. Sleep well.",
+   "dietVariants": "Vegan: idli/dosa in place of curd.",
+   "personaliseWith": [
+    "N1",
+    "N3",
+    "N4",
+    "AC1"
+   ]
+  },
+  {
+   "id": "ENE-01",
+   "food": "Light, early dinner. No caffeine after 3 pm.",
+   "lifestyle": "Same bedtime daily. No screens 1 hr before bed.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "SL1",
+    "SL2"
+   ]
+  },
+  {
+   "id": "ENE-02",
+   "food": "Protein and fibre at lunch. Smaller portion of rice or roti.",
+   "lifestyle": "5-min walk after lunch. Water through the day.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "N4",
+    "AC2"
+   ]
+  },
+  {
+   "id": "ENE-03",
+   "food": "Dals, leafy greens, chana with lemon or amla. Don't skip breakfast.",
+   "lifestyle": "Sleep 7–8 hours. Get a blood test.",
+   "dietVariants": "Non-veg: eggs, fish, meat for iron and B12.",
+   "personaliseWith": [
+    "P4",
+    "N2",
+    "NG2",
+    "SL1"
+   ]
+  },
+  {
+   "id": "ENE-04",
+   "food": "Carbs and protein 1–2 hr before activity. Enough water.",
+   "lifestyle": "Build activity slowly. Sleep 7+ hours.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "AC1",
+    "N4"
+   ]
+  },
+  {
+   "id": "ENE-05",
+   "food": "Regular meals. Protein at every meal. Fewer sugary snacks.",
+   "lifestyle": "Move daily. Morning sunlight.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "N3",
+    "AC1"
+   ]
+  },
+  {
+   "id": "STR-01",
+   "food": "Less caffeine. Regular meals.",
+   "lifestyle": "10 min of deep breathing daily. A daily walk outdoors.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "ST1",
+    "ST2",
+    "AC1"
+   ]
+  },
+  {
+   "id": "STR-02",
+   "food": "Don't skip meals at work. Swap extra chai for water.",
+   "lifestyle": "Short breaks every 90 min. Fixed log-off time.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "ST1",
+    "ST2",
+    "NG2"
+   ]
+  },
+  {
+   "id": "STR-03",
+   "food": "No long gaps between meals. Less caffeine and sugar.",
+   "lifestyle": "Daily exercise. Talk to someone you trust.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "ST1",
+    "AC1",
+    "SL1"
+   ]
+  },
+  {
+   "id": "STR-04",
+   "food": "No caffeine after 3 pm. Warm milk or herbal tea at night.",
+   "lifestyle": "Write tomorrow's to-dos before bed. Same bedtime daily.",
+   "dietVariants": "Vegan: herbal tea in place of milk.",
+   "personaliseWith": [
+    "SL1",
+    "SL2",
+    "ST1"
+   ]
+  },
+  {
+   "id": "STR-05",
+   "food": "Keep fruit, nuts, roasted chana handy. Keep junk out of the house.",
+   "lifestyle": "Pause 5 min before snacking. Walk when stressed.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3",
+    "ST1"
+   ]
+  },
+  {
+   "id": "STR-06",
+   "food": "Regular meals. Less caffeine.",
+   "lifestyle": "Daily exercise. 10 min of breathing or meditation.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "ST1",
+    "ST2",
+    "AC1"
+   ]
+  },
+  {
+   "id": "SLP-01",
+   "food": "Light dinner 2–3 hr before bed. No caffeine after 3 pm.",
+   "lifestyle": "No screens 1 hr before bed. Same bedtime daily.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "SL1",
+    "SL2",
+    "ST1"
+   ]
+  },
+  {
+   "id": "SLP-02",
+   "food": "Fewer fluids late evening. No alcohol at night.",
+   "lifestyle": "Dark, cool room. Fixed wake time.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "SL1",
+    "SL2"
+   ]
+  },
+  {
+   "id": "SLP-03",
+   "food": "Early, light dinner. No alcohol at night.",
+   "lifestyle": "7–9 hours in bed. Morning sunlight.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "SL1",
+    "SL2",
+    "AC1"
+   ]
+  },
+  {
+   "id": "SLP-04",
+   "food": "Meals at fixed times. No heavy late-night meals.",
+   "lifestyle": "Fixed wake time, weekends too. Dark room for daytime sleep.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "SL1",
+    "NG2"
+   ]
+  },
+  {
+   "id": "SLP-05",
+   "food": "Light dinner. No alcohol at night.",
+   "lifestyle": "Sleep on your side. See a doctor.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "SL2",
+    "BMI"
+   ]
+  },
+  {
+   "id": "SLP-06",
+   "food": "Light dinner. Less caffeine.",
+   "lifestyle": "Same sleep schedule. No screens before bed.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "SL1",
+    "SL2"
+   ]
+  },
+  {
+   "id": "IMM-01",
+   "food": "Fruit and veg daily, including amla or citrus. Protein at every meal.",
+   "lifestyle": "Sleep 7–8 hours. Wash hands often.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "IM1",
+    "N1",
+    "N2",
+    "SL1"
+   ]
+  },
+  {
+   "id": "IMM-02",
+   "food": "Soups, dal, khichdi while unwell. Plenty of fluids.",
+   "lifestyle": "Rest fully. Ease back into exercise.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "IM1",
+    "SL1"
+   ]
+  },
+  {
+   "id": "IMM-03",
+   "food": "Seasonal fruits, amla, citrus. Ginger and tulsi in tea.",
+   "lifestyle": "Sleep well. Dress for the weather.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "IM1",
+    "N1"
+   ]
+  },
+  {
+   "id": "IMM-04",
+   "food": "Colourful fruit and veg daily. Curd or fermented foods.",
+   "lifestyle": "Sleep 7–8 hours. Exercise regularly.",
+   "dietVariants": "Vegan: idli/dosa in place of curd.",
+   "personaliseWith": [
+    "IM1",
+    "N1",
+    "SL1",
+    "AC1"
+   ]
+  },
+  {
+   "id": "FOC-01",
+   "food": "Don't skip breakfast. Water through the day.",
+   "lifestyle": "Sleep 7–8 hours. Short walks between tasks.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "SL1",
+    "N4",
+    "NG2"
+   ]
+  },
+  {
+   "id": "FOC-02",
+   "food": "Protein-rich breakfast. Fewer sugary snacks.",
+   "lifestyle": "Phone away while working. Work in 25–45 min blocks.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "SL1",
+    "ST1"
+   ]
+  },
+  {
+   "id": "FOC-03",
+   "food": "Walnuts and seeds weekly. Fish twice a week.",
+   "lifestyle": "Sleep well. Write things down.",
+   "dietVariants": "Veg: walnuts, flax, chia in place of fish.",
+   "personaliseWith": [
+    "SL1",
+    "P4"
+   ]
+  },
+  {
+   "id": "FOC-04",
+   "food": "Balanced lunch. Healthy snack at 4–5 pm.",
+   "lifestyle": "Breaks every 90 min. Short walk outdoors.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "AC2"
+   ]
+  },
+  {
+   "id": "FOC-05",
+   "food": "Regular meals. Nuts and seeds daily.",
+   "lifestyle": "Sleep 7–8 hours. Exercise regularly.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "SL1",
+    "AC1"
+   ]
+  },
+  {
+   "id": "SKN-01",
+   "food": "Protein at every meal. Dals and leafy greens for iron.",
+   "lifestyle": "Less heat styling. Manage stress.",
+   "dietVariants": "Non-veg: eggs and fish for protein and iron.",
+   "personaliseWith": [
+    "N2",
+    "P4",
+    "ST1"
+   ]
+  },
+  {
+   "id": "SKN-02",
+   "food": "Fruit and veg daily, including amla or citrus. Enough water.",
+   "lifestyle": "Sunscreen daily. Sleep 7–8 hours.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1",
+    "N4",
+    "SL1"
+   ]
+  },
+  {
+   "id": "SKN-03",
+   "food": "Nuts, seeds, a little ghee or oil in meals. Enough water.",
+   "lifestyle": "Moisturise after bathing. Short, lukewarm showers.",
+   "dietVariants": "Vegan: oil in place of ghee.",
+   "personaliseWith": [
+    "N4"
+   ]
+  },
+  {
+   "id": "SKN-04",
+   "food": "Less sugar and fried food. Note if dairy triggers it.",
+   "lifestyle": "Wash face twice daily. Don't pick spots.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3"
+   ]
+  },
+  {
+   "id": "SKN-05",
+   "food": "Protein at every meal. Nuts and seeds.",
+   "lifestyle": "Gloves for chores. Moisturise nails.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2"
+   ]
+  },
+  {
+   "id": "SKN-06",
+   "food": "Colourful fruit and veg. Less sugar.",
+   "lifestyle": "Sunscreen daily. Don't smoke.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1",
+    "N3"
+   ]
+  },
+  {
+   "id": "SKN-07",
+   "food": "Protein, fruit and veg daily. Enough water.",
+   "lifestyle": "Sunscreen daily. Sleep well.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1",
+    "N2",
+    "N4"
+   ]
+  },
+  {
+   "id": "FIT-01",
+   "food": "Protein within 1–2 hr after workouts. Enough water.",
+   "lifestyle": "Warm up and cool down. Light activity on rest days.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "N4",
+    "AC1"
+   ]
+  },
+  {
+   "id": "FIT-02",
+   "food": "Protein at every meal. Carbs after training.",
+   "lifestyle": "Sleep 7–9 hours. Plan rest days.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "SL1",
+    "AC1"
+   ]
+  },
+  {
+   "id": "FIT-03",
+   "food": "Carbs before long sessions. Water and electrolytes.",
+   "lifestyle": "Increase training slowly. Mix types of cardio.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "AC1",
+    "N4"
+   ]
+  },
+  {
+   "id": "FIT-04",
+   "food": "Protein at every meal. Enough total calories.",
+   "lifestyle": "Strength training 3 times a week. Sleep 7–9 hours.",
+   "dietVariants": "Veg: paneer, soy, dals, curd. Non-veg: add eggs, chicken, fish.",
+   "personaliseWith": [
+    "N2",
+    "AC1",
+    "SL1"
+   ]
+  },
+  {
+   "id": "FIT-05",
+   "food": "Banana, coconut water, curd. Enough water.",
+   "lifestyle": "Stretch after workouts. Don't overdo new exercise.",
+   "dietVariants": "Vegan: skip curd.",
+   "personaliseWith": [
+    "N4",
+    "AC1"
+   ]
+  },
+  {
+   "id": "FIT-06",
+   "food": "Protein daily. Enough water.",
+   "lifestyle": "Mix strength and cardio. Take rest days.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "N4",
+    "AC1"
+   ]
+  },
+  {
+   "id": "AGE-01",
+   "food": "Protein at every meal. Calcium from curd, paneer, ragi.",
+   "lifestyle": "Strength exercise twice a week. Daily walk.",
+   "dietVariants": "Vegan: ragi, tofu, sesame for calcium.",
+   "personaliseWith": [
+    "N2",
+    "AC1",
+    "AC2"
+   ]
+  },
+  {
+   "id": "AGE-02",
+   "food": "Nuts, seeds, berries. Fish twice a week.",
+   "lifestyle": "Learn new things. Stay social.",
+   "dietVariants": "Veg: walnuts and flax in place of fish.",
+   "personaliseWith": [
+    "P4",
+    "SL1"
+   ]
+  },
+  {
+   "id": "AGE-03",
+   "food": "Colourful fruit and veg. Less sugar.",
+   "lifestyle": "Sunscreen daily. Don't smoke.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1"
+   ]
+  },
+  {
+   "id": "AGE-04",
+   "food": "Colourful fruit and veg daily. Less processed food.",
+   "lifestyle": "Exercise regularly. Don't smoke.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1",
+    "N3",
+    "AC1"
+   ]
+  },
+  {
+   "id": "AGE-05",
+   "food": "Protein, fruit and veg daily. Less sugar and salt.",
+   "lifestyle": "Move daily. Annual health check-up.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1",
+    "N2",
+    "AC1"
+   ]
+  },
+  {
+   "id": "LIV-01",
+   "food": "Alcohol-free days each week. Water between drinks.",
+   "lifestyle": "Never drink on an empty stomach. Yearly liver test.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N4"
+   ]
+  },
+  {
+   "id": "LIV-02",
+   "food": "Cook at home more. Roasted snacks in place of fried.",
+   "lifestyle": "Daily walk. Keep weight in check.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3",
+    "AC1",
+    "BMI"
+   ]
+  },
+  {
+   "id": "LIV-03",
+   "food": "Less sugar, fried food and alcohol.",
+   "lifestyle": "Follow your doctor's plan.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3",
+    "BMI"
+   ]
+  },
+  {
+   "id": "LIV-04",
+   "food": "Less alcohol, sugar and fried food. Vegetables daily.",
+   "lifestyle": "Exercise regularly. Healthy weight.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3",
+    "N1",
+    "AC1"
+   ]
+  },
+  {
+   "id": "NUT-01",
+   "food": "Dals, curd, paneer daily. Lemon with iron-rich meals.",
+   "lifestyle": "Test B12 and vitamin D yearly.",
+   "dietVariants": "Vegan: tofu, soy, sprouts, fortified foods.",
+   "personaliseWith": [
+    "P4",
+    "N2"
+   ]
+  },
+  {
+   "id": "NUT-02",
+   "food": "1 fruit with breakfast. Sabzi or salad at both main meals.",
+   "lifestyle": "Keep cut fruit in sight. Shop for veg twice a week.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1"
+   ]
+  },
+  {
+   "id": "NUT-03",
+   "food": "Eggs, fish, fortified milk.",
+   "lifestyle": "15–20 min of sun on arms most days.",
+   "dietVariants": "Veg: fortified milk, mushrooms. Vegan: fortified plant milk, mushrooms.",
+   "personaliseWith": [
+    "NG1",
+    "P4"
+   ]
+  },
+  {
+   "id": "NUT-04",
+   "food": "Quick options: fruit, nuts, curd, roasted chana. Prep breakfast the night before.",
+   "lifestyle": "Set meal reminders.",
+   "dietVariants": "Vegan: skip curd.",
+   "personaliseWith": [
+    "NG2"
+   ]
+  },
+  {
+   "id": "NUT-05",
+   "food": "Variety of dals, grains, fruit and veg. Protein at every meal.",
+   "lifestyle": "Regular meal times.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1",
+    "N2"
+   ]
+  },
+  {
+   "id": "HRT-01",
+   "food": "Oats, dals, nuts. Less fried food, ghee and butter.",
+   "lifestyle": "30 min of exercise most days. Lipid test yearly.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3",
+    "AC1"
+   ]
+  },
+  {
+   "id": "HRT-02",
+   "food": "Less salt, pickles, papad. More fruit and veg.",
+   "lifestyle": "Daily walk. Check BP regularly.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1",
+    "N3",
+    "AC1",
+    "ST1"
+   ]
+  },
+  {
+   "id": "HRT-03",
+   "food": "Less salt, sugar and fried food. Nuts and fruit daily.",
+   "lifestyle": "Exercise regularly. Yearly heart check-up.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3",
+    "AC1"
+   ]
+  },
+  {
+   "id": "HRT-04",
+   "food": "Fruit, veg and nuts daily. Less salt and fried food.",
+   "lifestyle": "150 min of exercise a week. Don't smoke.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1",
+    "N3",
+    "AC1"
+   ]
+  },
+  {
+   "id": "BNJ-01",
+   "food": "Turmeric in cooking. Walnuts, flax or fish.",
+   "lifestyle": "Gentle movement daily. Healthy weight.",
+   "dietVariants": "Veg: walnuts and flax in place of fish.",
+   "personaliseWith": [
+    "AC1",
+    "AC2",
+    "BMI"
+   ]
+  },
+  {
+   "id": "BNJ-02",
+   "food": "Calcium from curd, milk, paneer, ragi, sesame.",
+   "lifestyle": "Weight-bearing exercise. Morning sunlight.",
+   "dietVariants": "Vegan: ragi, tofu, sesame.",
+   "personaliseWith": [
+    "AC1",
+    "NG1",
+    "P4"
+   ]
+  },
+  {
+   "id": "BNJ-03",
+   "food": "No specific food change.",
+   "lifestyle": "Stand and stretch every 30–45 min. Screen at eye level.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "AC2"
+   ]
+  },
+  {
+   "id": "BNJ-04",
+   "food": "Healthy weight eases knees. Turmeric in cooking.",
+   "lifestyle": "Strengthen thigh muscles. Low-impact exercise like cycling or swimming.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "AC1",
+    "BMI"
+   ]
+  },
+  {
+   "id": "BNJ-05",
+   "food": "Calcium and protein daily.",
+   "lifestyle": "Strength exercise twice a week. Morning sunlight.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "AC1"
+   ]
+  },
+  {
+   "id": "MEN-01",
+   "food": "Protein at every meal. Fewer sugary snacks.",
+   "lifestyle": "Sleep 7–8 hours. Exercise regularly.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "SL1",
+    "AC1"
+   ]
+  },
+  {
+   "id": "MEN-02",
+   "food": "Protein at every meal. Enough total calories.",
+   "lifestyle": "Strength training 3 times a week. Sleep well.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "AC1"
+   ]
+  },
+  {
+   "id": "MEN-03",
+   "food": "Regular meals. Less alcohol.",
+   "lifestyle": "Daily exercise. Sleep 7–8 hours.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "ST1",
+    "SL1",
+    "AC1"
+   ]
+  },
+  {
+   "id": "MEN-04",
+   "food": "Fruit, veg, nuts. Less salt and alcohol.",
+   "lifestyle": "Yearly health check-up. Strength exercise.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1",
+    "AC1"
+   ]
+  },
+  {
+   "id": "MEN-05",
+   "food": "Balanced meals with protein. Less alcohol.",
+   "lifestyle": "Exercise and sleep well.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "AC1",
+    "SL1"
+   ]
+  },
+  {
+   "id": "WOM-01",
+   "food": "Less salt and caffeine before periods. Ginger tea.",
+   "lifestyle": "Warm compress. Light exercise or yoga.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "AC1"
+   ]
+  },
+  {
+   "id": "WOM-02",
+   "food": "Fewer refined carbs and sweets. Protein at every meal.",
+   "lifestyle": "Regular exercise. See a gynaecologist.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "N3",
+    "AC1",
+    "BMI"
+   ]
+  },
+  {
+   "id": "WOM-03",
+   "food": "Iron-rich foods with lemon or amla. No tea with meals.",
+   "lifestyle": "Track your cycle. Check haemoglobin.",
+   "dietVariants": "Non-veg: eggs, meat, fish for iron.",
+   "personaliseWith": [
+    "P4",
+    "N2"
+   ]
+  },
+  {
+   "id": "WOM-04",
+   "food": "Calcium from curd, ragi, sesame. Less caffeine and spicy food.",
+   "lifestyle": "Strength exercise. Keep the bedroom cool.",
+   "dietVariants": "Vegan: ragi, tofu, sesame.",
+   "personaliseWith": [
+    "AC1",
+    "SL2"
+   ]
+  },
+  {
+   "id": "WOM-05",
+   "food": "Calcium from curd, milk, ragi, sesame.",
+   "lifestyle": "Weight-bearing exercise. Morning sunlight.",
+   "dietVariants": "Vegan: ragi, tofu, sesame.",
+   "personaliseWith": [
+    "AC1",
+    "P4"
+   ]
+  },
+  {
+   "id": "WOM-06",
+   "food": "Folate foods: greens, dals, citrus.",
+   "lifestyle": "See your doctor before any supplement.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N1"
+   ]
+  },
+  {
+   "id": "WOM-07",
+   "food": "Iron- and calcium-rich foods. Protein at every meal.",
+   "lifestyle": "Exercise regularly. Yearly check-up.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "AC1"
+   ]
+  },
+  {
+   "id": "WGT-01",
+   "food": "Protein and veg first at meals. Fewer sugary drinks and fried snacks.",
+   "lifestyle": "Walk 8,000+ steps. Sleep 7+ hours.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "N3",
+    "AC1",
+    "BMI"
+   ]
+  },
+  {
+   "id": "WGT-02",
+   "food": "Protein at every meal. Fruit or nuts for cravings.",
+   "lifestyle": "Keep junk out of the house. Sleep well.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "N3",
+    "SL1"
+   ]
+  },
+  {
+   "id": "WGT-03",
+   "food": "Protein and fibre at each meal. Water before meals.",
+   "lifestyle": "Eat slowly, without screens.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "N1"
+   ]
+  },
+  {
+   "id": "WGT-04",
+   "food": "Regular meals. Protein and veg daily.",
+   "lifestyle": "Weigh yourself weekly. Stay active.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "AC1"
+   ]
+  },
+  {
+   "id": "WGT-05",
+   "food": "An extra snack: nuts, banana, paneer. Ghee or oil in meals.",
+   "lifestyle": "Strength training. Don't skip meals.",
+   "dietVariants": "Vegan: tofu in place of paneer; oil in place of ghee.",
+   "personaliseWith": [
+    "NG2",
+    "AC1",
+    "BMI"
+   ]
+  },
+  {
+   "id": "BSG-01",
+   "food": "Protein at every meal. Fruit in place of sweets.",
+   "lifestyle": "Sleep well. Walk after meals.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "SL1"
+   ]
+  },
+  {
+   "id": "BSG-02",
+   "food": "Less rice or roti, more dal and veg. Whole grains over maida.",
+   "lifestyle": "10-min walk after meals.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "AC2"
+   ]
+  },
+  {
+   "id": "BSG-03",
+   "food": "Fewer sweets and sugary drinks. Whole grains and dals.",
+   "lifestyle": "Exercise most days. Test sugar yearly.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3",
+    "AC1",
+    "BMI"
+   ]
+  },
+  {
+   "id": "BSG-04",
+   "food": "Smaller carb portions. Protein and veg first.",
+   "lifestyle": "150 min of exercise a week. Follow-up tests.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N2",
+    "AC1",
+    "BMI"
+   ]
+  },
+  {
+   "id": "BSG-05",
+   "food": "Whole grains, dals, vegetables. Fewer sweets.",
+   "lifestyle": "Walk after meals. Healthy weight.",
+   "dietVariants": "",
+   "personaliseWith": [
+    "N3",
+    "AC1",
+    "BMI"
+   ]
+  }
+ ],
+ "supplements": [
+  {
+   "id": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "note": "Gritty; drink with lots of water. Works in 1–3 days."
+  },
+  {
+   "id": "SUP-02",
+   "name": "PHGG (guar fibre)",
+   "note": "Tasteless, mixes easily. Takes 1–2 weeks."
+  },
+  {
+   "id": "SUP-03",
+   "name": "Triphala",
+   "note": "Bitter. Too much can loosen stools."
+  },
+  {
+   "id": "SUP-04",
+   "name": "Probiotics",
+   "note": "Strain matters. Give it 4 weeks."
+  },
+  {
+   "id": "SUP-05",
+   "name": "Saccharomyces boulardii (probiotic sachets)",
+   "note": "Can be taken along with antibiotics."
+  },
+  {
+   "id": "SUP-06",
+   "name": "Digestive enzymes",
+   "note": "Take with meals. Results vary."
+  },
+  {
+   "id": "SUP-07",
+   "name": "Ginger",
+   "note": "Capsules or tea. Can cause mild heartburn."
+  },
+  {
+   "id": "SUP-08",
+   "name": "Amla",
+   "note": "Sour. Juice or powder."
+  },
+  {
+   "id": "SUP-09",
+   "name": "Aloe vera juice",
+   "note": "Inner-leaf only; whole-leaf can loosen stools."
+  },
+  {
+   "id": "SUP-10",
+   "name": "Multivitamin",
+   "note": "Covers basics. Doesn't replace food."
+  },
+  {
+   "id": "SUP-11",
+   "name": "Vitamin B12",
+   "note": "Key for vegetarians. Test levels first."
+  },
+  {
+   "id": "SUP-12",
+   "name": "Iron",
+   "note": "Only if tested low. Can upset the stomach."
+  },
+  {
+   "id": "SUP-13",
+   "name": "Vitamin D3",
+   "note": "Test levels first. Take with a meal."
+  },
+  {
+   "id": "SUP-14",
+   "name": "Magnesium",
+   "note": "Glycinate form is gentle on the stomach."
+  },
+  {
+   "id": "SUP-15",
+   "name": "Ashwagandha",
+   "note": "Takes 4–8 weeks to notice."
+  },
+  {
+   "id": "SUP-16",
+   "name": "B-complex",
+   "note": "Turns urine bright yellow; harmless."
+  },
+  {
+   "id": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "note": "Fishy burps possible. Veg: algal oil."
+  },
+  {
+   "id": "SUP-18",
+   "name": "Melatonin",
+   "note": "Short-term use. Take before bed."
+  },
+  {
+   "id": "SUP-19",
+   "name": "Chamomile tea",
+   "note": "Mild and caffeine-free."
+  },
+  {
+   "id": "SUP-20",
+   "name": "Vitamin C",
+   "note": "Easy to take. Excess is passed out."
+  },
+  {
+   "id": "SUP-21",
+   "name": "Zinc",
+   "note": "Take with food; can cause nausea."
+  },
+  {
+   "id": "SUP-22",
+   "name": "Giloy",
+   "note": "Bitter. Usually taken in short courses."
+  },
+  {
+   "id": "SUP-23",
+   "name": "Tulsi",
+   "note": "Tea or drops. Gentle."
+  },
+  {
+   "id": "SUP-24",
+   "name": "Brahmi (bacopa)",
+   "note": "Takes 8–12 weeks. Can upset the stomach."
+  },
+  {
+   "id": "SUP-25",
+   "name": "Biotin",
+   "note": "Helps only if intake is low. Can skew lab tests."
+  },
+  {
+   "id": "SUP-26",
+   "name": "Collagen",
+   "note": "Mixes easily. Takes 8–12 weeks."
+  },
+  {
+   "id": "SUP-27",
+   "name": "Whey or plant protein",
+   "note": "Easy protein top-up."
+  },
+  {
+   "id": "SUP-28",
+   "name": "Creatine",
+   "note": "Best studied for strength. Drink enough water."
+  },
+  {
+   "id": "SUP-29",
+   "name": "Electrolytes",
+   "note": "Useful after heavy sweating."
+  },
+  {
+   "id": "SUP-30",
+   "name": "Calcium",
+   "note": "Split across meals. Can constipate."
+  },
+  {
+   "id": "SUP-31",
+   "name": "Glucosamine",
+   "note": "Takes 2–3 months. Results mixed."
+  },
+  {
+   "id": "SUP-32",
+   "name": "Turmeric (curcumin)",
+   "note": "Absorbs better with black pepper."
+  },
+  {
+   "id": "SUP-33",
+   "name": "Milk thistle",
+   "note": "Gentle. Doesn't undo alcohol."
+  },
+  {
+   "id": "SUP-34",
+   "name": "Shilajit",
+   "note": "Buy purified, tested products only."
+  },
+  {
+   "id": "SUP-35",
+   "name": "Evening primrose oil",
+   "note": "Give it 2–3 cycles."
+  },
+  {
+   "id": "SUP-36",
+   "name": "Folic acid",
+   "note": "Often paired with iron."
+  },
+  {
+   "id": "SUP-37",
+   "name": "Green tea extract",
+   "note": "Contains caffeine. Avoid high doses."
+  },
+  {
+   "id": "SUP-38",
+   "name": "Apple cider vinegar",
+   "note": "Dilute well; acid can harm teeth."
+  },
+  {
+   "id": "SUP-39",
+   "name": "Cinnamon",
+   "note": "Ceylon type is safer for daily use."
+  },
+  {
+   "id": "SUP-40",
+   "name": "Fenugreek (methi)",
+   "note": "Bitter; can cause gas."
+  },
+  {
+   "id": "SUP-41",
+   "name": "Karela (bitter gourd) juice",
+   "note": "Very bitter. Watch for low sugar."
+  },
+  {
+   "id": "SUP-42",
+   "name": "Garlic",
+   "note": "Garlic breath is common."
+  },
+  {
+   "id": "SUP-43",
+   "name": "CoQ10",
+   "note": "Pricey. Often used with statins."
+  },
+  {
+   "id": "SUP-44",
+   "name": "Beetroot juice or powder",
+   "note": "Can turn urine pink; harmless."
+  },
+  {
+   "id": "SUP-45",
+   "name": "Arjuna",
+   "note": "Bark powder or tea."
+  },
+  {
+   "id": "SUP-46",
+   "name": "Glutathione",
+   "note": "Popular for glow; evidence thin."
+  },
+  {
+   "id": "SUP-47",
+   "name": "Weight gainer powder",
+   "note": "High calories; check the sugar."
+  }
+ ],
+ "links": [
+  {
+   "concern": "GUT-01",
+   "supplement": "SUP-04",
+   "name": "Probiotics",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "GUT-01",
+   "supplement": "SUP-06",
+   "name": "Digestive enzymes",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "GUT-01",
+   "supplement": "SUP-07",
+   "name": "Ginger",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "GUT-02",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Strong",
+   "note": ""
+  },
+  {
+   "concern": "GUT-02",
+   "supplement": "SUP-02",
+   "name": "PHGG (guar fibre)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "GUT-02",
+   "supplement": "SUP-03",
+   "name": "Triphala",
+   "evidence": "Limited",
+   "note": "Popular; few trials."
+  },
+  {
+   "concern": "GUT-03",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "GUT-03",
+   "supplement": "SUP-02",
+   "name": "PHGG (guar fibre)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "GUT-03",
+   "supplement": "SUP-04",
+   "name": "Probiotics",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "GUT-04",
+   "supplement": "SUP-05",
+   "name": "Saccharomyces boulardii (probiotic sachets)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "GUT-04",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Moderate",
+   "note": "Firms loose stools too."
+  },
+  {
+   "concern": "GUT-04",
+   "supplement": "SUP-04",
+   "name": "Probiotics",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "GUT-05",
+   "supplement": "SUP-08",
+   "name": "Amla",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "GUT-05",
+   "supplement": "SUP-09",
+   "name": "Aloe vera juice",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "GUT-05",
+   "supplement": "SUP-04",
+   "name": "Probiotics",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "GUT-06",
+   "supplement": "SUP-07",
+   "name": "Ginger",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "GUT-06",
+   "supplement": "SUP-06",
+   "name": "Digestive enzymes",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "GUT-06",
+   "supplement": "SUP-04",
+   "name": "Probiotics",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "GUT-07",
+   "supplement": "SUP-05",
+   "name": "Saccharomyces boulardii (probiotic sachets)",
+   "evidence": "Strong",
+   "note": ""
+  },
+  {
+   "concern": "GUT-07",
+   "supplement": "SUP-04",
+   "name": "Probiotics",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "GUT-08",
+   "supplement": "SUP-04",
+   "name": "Probiotics",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "GUT-08",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "GUT-08",
+   "supplement": "SUP-03",
+   "name": "Triphala",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "ENE-01",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "ENE-01",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "ENE-01",
+   "supplement": "SUP-16",
+   "name": "B-complex",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "ENE-02",
+   "supplement": "SUP-16",
+   "name": "B-complex",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "ENE-02",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "ENE-03",
+   "supplement": "SUP-12",
+   "name": "Iron",
+   "evidence": "Strong",
+   "note": "If tested low."
+  },
+  {
+   "concern": "ENE-03",
+   "supplement": "SUP-11",
+   "name": "Vitamin B12",
+   "evidence": "Strong",
+   "note": "If tested low."
+  },
+  {
+   "concern": "ENE-03",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": "If tested low."
+  },
+  {
+   "concern": "ENE-04",
+   "supplement": "SUP-12",
+   "name": "Iron",
+   "evidence": "Moderate",
+   "note": "If tested low."
+  },
+  {
+   "concern": "ENE-04",
+   "supplement": "SUP-44",
+   "name": "Beetroot juice or powder",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "ENE-04",
+   "supplement": "SUP-16",
+   "name": "B-complex",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "ENE-05",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "ENE-05",
+   "supplement": "SUP-16",
+   "name": "B-complex",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "ENE-05",
+   "supplement": "SUP-12",
+   "name": "Iron",
+   "evidence": "Moderate",
+   "note": "If tested low."
+  },
+  {
+   "concern": "STR-01",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "STR-01",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "STR-01",
+   "supplement": "SUP-23",
+   "name": "Tulsi",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "STR-02",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "STR-02",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "STR-02",
+   "supplement": "SUP-16",
+   "name": "B-complex",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "STR-03",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "STR-03",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "STR-03",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "STR-04",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "STR-04",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "STR-04",
+   "supplement": "SUP-19",
+   "name": "Chamomile tea",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "STR-05",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "STR-06",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "STR-06",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "STR-06",
+   "supplement": "SUP-23",
+   "name": "Tulsi",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SLP-01",
+   "supplement": "SUP-18",
+   "name": "Melatonin",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "SLP-01",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "SLP-01",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SLP-02",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SLP-02",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SLP-02",
+   "supplement": "SUP-19",
+   "name": "Chamomile tea",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SLP-03",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SLP-03",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SLP-04",
+   "supplement": "SUP-18",
+   "name": "Melatonin",
+   "evidence": "Moderate",
+   "note": "Best for jet lag and shift work."
+  },
+  {
+   "concern": "SLP-06",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "SLP-06",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SLP-06",
+   "supplement": "SUP-18",
+   "name": "Melatonin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "IMM-01",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": "Most helpful if levels are low."
+  },
+  {
+   "concern": "IMM-01",
+   "supplement": "SUP-20",
+   "name": "Vitamin C",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "IMM-01",
+   "supplement": "SUP-21",
+   "name": "Zinc",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "IMM-02",
+   "supplement": "SUP-21",
+   "name": "Zinc",
+   "evidence": "Moderate",
+   "note": "Started early in a cold."
+  },
+  {
+   "concern": "IMM-02",
+   "supplement": "SUP-20",
+   "name": "Vitamin C",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "IMM-02",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "IMM-03",
+   "supplement": "SUP-20",
+   "name": "Vitamin C",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "IMM-03",
+   "supplement": "SUP-23",
+   "name": "Tulsi",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "IMM-03",
+   "supplement": "SUP-22",
+   "name": "Giloy",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "IMM-04",
+   "supplement": "SUP-20",
+   "name": "Vitamin C",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "IMM-04",
+   "supplement": "SUP-21",
+   "name": "Zinc",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "IMM-04",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "FOC-01",
+   "supplement": "SUP-11",
+   "name": "Vitamin B12",
+   "evidence": "Moderate",
+   "note": "If tested low."
+  },
+  {
+   "concern": "FOC-01",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FOC-01",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FOC-02",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FOC-02",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FOC-02",
+   "supplement": "SUP-24",
+   "name": "Brahmi (bacopa)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FOC-03",
+   "supplement": "SUP-24",
+   "name": "Brahmi (bacopa)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "FOC-03",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FOC-03",
+   "supplement": "SUP-11",
+   "name": "Vitamin B12",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FOC-04",
+   "supplement": "SUP-16",
+   "name": "B-complex",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FOC-04",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FOC-04",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FOC-05",
+   "supplement": "SUP-24",
+   "name": "Brahmi (bacopa)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "FOC-05",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FOC-05",
+   "supplement": "SUP-16",
+   "name": "B-complex",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-01",
+   "supplement": "SUP-12",
+   "name": "Iron",
+   "evidence": "Moderate",
+   "note": "If tested low."
+  },
+  {
+   "concern": "SKN-01",
+   "supplement": "SUP-25",
+   "name": "Biotin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-01",
+   "supplement": "SUP-21",
+   "name": "Zinc",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-02",
+   "supplement": "SUP-26",
+   "name": "Collagen",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-02",
+   "supplement": "SUP-20",
+   "name": "Vitamin C",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-02",
+   "supplement": "SUP-46",
+   "name": "Glutathione",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-03",
+   "supplement": "SUP-26",
+   "name": "Collagen",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "SKN-03",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-04",
+   "supplement": "SUP-21",
+   "name": "Zinc",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "SKN-04",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-04",
+   "supplement": "SUP-04",
+   "name": "Probiotics",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-05",
+   "supplement": "SUP-25",
+   "name": "Biotin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-05",
+   "supplement": "SUP-26",
+   "name": "Collagen",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-06",
+   "supplement": "SUP-26",
+   "name": "Collagen",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "SKN-06",
+   "supplement": "SUP-20",
+   "name": "Vitamin C",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-06",
+   "supplement": "SUP-46",
+   "name": "Glutathione",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-07",
+   "supplement": "SUP-26",
+   "name": "Collagen",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "SKN-07",
+   "supplement": "SUP-25",
+   "name": "Biotin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "SKN-07",
+   "supplement": "SUP-21",
+   "name": "Zinc",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FIT-01",
+   "supplement": "SUP-32",
+   "name": "Turmeric (curcumin)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "FIT-01",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FIT-01",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FIT-02",
+   "supplement": "SUP-27",
+   "name": "Whey or plant protein",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "FIT-02",
+   "supplement": "SUP-28",
+   "name": "Creatine",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "FIT-02",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FIT-03",
+   "supplement": "SUP-44",
+   "name": "Beetroot juice or powder",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "FIT-03",
+   "supplement": "SUP-12",
+   "name": "Iron",
+   "evidence": "Moderate",
+   "note": "If tested low."
+  },
+  {
+   "concern": "FIT-03",
+   "supplement": "SUP-29",
+   "name": "Electrolytes",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FIT-04",
+   "supplement": "SUP-27",
+   "name": "Whey or plant protein",
+   "evidence": "Strong",
+   "note": "With strength training."
+  },
+  {
+   "concern": "FIT-04",
+   "supplement": "SUP-28",
+   "name": "Creatine",
+   "evidence": "Strong",
+   "note": "With strength training."
+  },
+  {
+   "concern": "FIT-05",
+   "supplement": "SUP-29",
+   "name": "Electrolytes",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FIT-05",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "FIT-06",
+   "supplement": "SUP-27",
+   "name": "Whey or plant protein",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "FIT-06",
+   "supplement": "SUP-28",
+   "name": "Creatine",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "FIT-06",
+   "supplement": "SUP-29",
+   "name": "Electrolytes",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "AGE-01",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "AGE-01",
+   "supplement": "SUP-30",
+   "name": "Calcium",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "AGE-01",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "AGE-02",
+   "supplement": "SUP-11",
+   "name": "Vitamin B12",
+   "evidence": "Moderate",
+   "note": "If tested low."
+  },
+  {
+   "concern": "AGE-02",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "AGE-02",
+   "supplement": "SUP-24",
+   "name": "Brahmi (bacopa)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "AGE-03",
+   "supplement": "SUP-26",
+   "name": "Collagen",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "AGE-03",
+   "supplement": "SUP-20",
+   "name": "Vitamin C",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "AGE-04",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "AGE-04",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "AGE-04",
+   "supplement": "SUP-32",
+   "name": "Turmeric (curcumin)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "AGE-05",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "AGE-05",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "AGE-05",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "LIV-01",
+   "supplement": "SUP-33",
+   "name": "Milk thistle",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "LIV-01",
+   "supplement": "SUP-16",
+   "name": "B-complex",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "LIV-02",
+   "supplement": "SUP-33",
+   "name": "Milk thistle",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "LIV-02",
+   "supplement": "SUP-32",
+   "name": "Turmeric (curcumin)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "LIV-04",
+   "supplement": "SUP-33",
+   "name": "Milk thistle",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "LIV-04",
+   "supplement": "SUP-32",
+   "name": "Turmeric (curcumin)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "NUT-01",
+   "supplement": "SUP-11",
+   "name": "Vitamin B12",
+   "evidence": "Strong",
+   "note": ""
+  },
+  {
+   "concern": "NUT-01",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "NUT-01",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": "Algal oil for vegetarians."
+  },
+  {
+   "concern": "NUT-02",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "NUT-02",
+   "supplement": "SUP-20",
+   "name": "Vitamin C",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "NUT-03",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Strong",
+   "note": ""
+  },
+  {
+   "concern": "NUT-04",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "NUT-04",
+   "supplement": "SUP-27",
+   "name": "Whey or plant protein",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "NUT-05",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "NUT-05",
+   "supplement": "SUP-11",
+   "name": "Vitamin B12",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "NUT-05",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "HRT-01",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "HRT-01",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Moderate",
+   "note": "Mainly for triglycerides."
+  },
+  {
+   "concern": "HRT-01",
+   "supplement": "SUP-42",
+   "name": "Garlic",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "HRT-02",
+   "supplement": "SUP-44",
+   "name": "Beetroot juice or powder",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "HRT-02",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "HRT-02",
+   "supplement": "SUP-42",
+   "name": "Garlic",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "HRT-03",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "HRT-03",
+   "supplement": "SUP-45",
+   "name": "Arjuna",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "HRT-03",
+   "supplement": "SUP-43",
+   "name": "CoQ10",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "HRT-04",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "HRT-04",
+   "supplement": "SUP-45",
+   "name": "Arjuna",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "HRT-04",
+   "supplement": "SUP-43",
+   "name": "CoQ10",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BNJ-01",
+   "supplement": "SUP-32",
+   "name": "Turmeric (curcumin)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BNJ-01",
+   "supplement": "SUP-31",
+   "name": "Glucosamine",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BNJ-01",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BNJ-02",
+   "supplement": "SUP-30",
+   "name": "Calcium",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BNJ-02",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BNJ-04",
+   "supplement": "SUP-32",
+   "name": "Turmeric (curcumin)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BNJ-04",
+   "supplement": "SUP-31",
+   "name": "Glucosamine",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BNJ-04",
+   "supplement": "SUP-26",
+   "name": "Collagen",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BNJ-05",
+   "supplement": "SUP-30",
+   "name": "Calcium",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BNJ-05",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BNJ-05",
+   "supplement": "SUP-32",
+   "name": "Turmeric (curcumin)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "MEN-01",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "MEN-01",
+   "supplement": "SUP-34",
+   "name": "Shilajit",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "MEN-01",
+   "supplement": "SUP-21",
+   "name": "Zinc",
+   "evidence": "Limited",
+   "note": "Helps mainly if zinc intake is low."
+  },
+  {
+   "concern": "MEN-02",
+   "supplement": "SUP-28",
+   "name": "Creatine",
+   "evidence": "Strong",
+   "note": "With strength training."
+  },
+  {
+   "concern": "MEN-02",
+   "supplement": "SUP-27",
+   "name": "Whey or plant protein",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "MEN-03",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "MEN-03",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "MEN-04",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": "If tested low."
+  },
+  {
+   "concern": "MEN-04",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "MEN-04",
+   "supplement": "SUP-21",
+   "name": "Zinc",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "MEN-05",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "MEN-05",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "MEN-05",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WOM-01",
+   "supplement": "SUP-07",
+   "name": "Ginger",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "WOM-01",
+   "supplement": "SUP-14",
+   "name": "Magnesium",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WOM-01",
+   "supplement": "SUP-17",
+   "name": "Omega-3 (fish or algal oil)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WOM-03",
+   "supplement": "SUP-12",
+   "name": "Iron",
+   "evidence": "Strong",
+   "note": "If tested low."
+  },
+  {
+   "concern": "WOM-03",
+   "supplement": "SUP-36",
+   "name": "Folic acid",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WOM-03",
+   "supplement": "SUP-20",
+   "name": "Vitamin C",
+   "evidence": "Limited",
+   "note": "Helps iron absorption."
+  },
+  {
+   "concern": "WOM-04",
+   "supplement": "SUP-35",
+   "name": "Evening primrose oil",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WOM-04",
+   "supplement": "SUP-15",
+   "name": "Ashwagandha",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WOM-05",
+   "supplement": "SUP-30",
+   "name": "Calcium",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "WOM-05",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "WOM-07",
+   "supplement": "SUP-12",
+   "name": "Iron",
+   "evidence": "Moderate",
+   "note": "If tested low."
+  },
+  {
+   "concern": "WOM-07",
+   "supplement": "SUP-13",
+   "name": "Vitamin D3",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "WOM-07",
+   "supplement": "SUP-10",
+   "name": "Multivitamin",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WGT-01",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Limited",
+   "note": "Helps fullness."
+  },
+  {
+   "concern": "WGT-01",
+   "supplement": "SUP-37",
+   "name": "Green tea extract",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WGT-01",
+   "supplement": "SUP-38",
+   "name": "Apple cider vinegar",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WGT-02",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WGT-02",
+   "supplement": "SUP-27",
+   "name": "Whey or plant protein",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WGT-03",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WGT-03",
+   "supplement": "SUP-27",
+   "name": "Whey or plant protein",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WGT-04",
+   "supplement": "SUP-27",
+   "name": "Whey or plant protein",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WGT-04",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "WGT-05",
+   "supplement": "SUP-47",
+   "name": "Weight gainer powder",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "WGT-05",
+   "supplement": "SUP-27",
+   "name": "Whey or plant protein",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BSG-01",
+   "supplement": "SUP-39",
+   "name": "Cinnamon",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BSG-01",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BSG-02",
+   "supplement": "SUP-40",
+   "name": "Fenugreek (methi)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BSG-02",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BSG-02",
+   "supplement": "SUP-39",
+   "name": "Cinnamon",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BSG-03",
+   "supplement": "SUP-40",
+   "name": "Fenugreek (methi)",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BSG-03",
+   "supplement": "SUP-39",
+   "name": "Cinnamon",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BSG-03",
+   "supplement": "SUP-41",
+   "name": "Karela (bitter gourd) juice",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BSG-04",
+   "supplement": "SUP-40",
+   "name": "Fenugreek (methi)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BSG-04",
+   "supplement": "SUP-01",
+   "name": "Isabgol (psyllium husk)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BSG-04",
+   "supplement": "SUP-39",
+   "name": "Cinnamon",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BSG-05",
+   "supplement": "SUP-40",
+   "name": "Fenugreek (methi)",
+   "evidence": "Moderate",
+   "note": ""
+  },
+  {
+   "concern": "BSG-05",
+   "supplement": "SUP-39",
+   "name": "Cinnamon",
+   "evidence": "Limited",
+   "note": ""
+  },
+  {
+   "concern": "BSG-05",
+   "supplement": "SUP-41",
+   "name": "Karela (bitter gourd) juice",
+   "evidence": "Limited",
+   "note": ""
+  }
+ ],
+ "ingredients": [
+  {
+   "id": "ING-01",
+   "name": "Sunfiber® PHGG",
+   "type": "Prebiotic fibre"
+  },
+  {
+   "id": "ING-02",
+   "name": "Fenugreek galactomannan",
+   "type": "Prebiotic fibre"
+  },
+  {
+   "id": "ING-03",
+   "name": "Inulin",
+   "type": "Prebiotic fibre"
+  },
+  {
+   "id": "ING-04",
+   "name": "FOS",
+   "type": "Prebiotic fibre"
+  },
+  {
+   "id": "ING-05",
+   "name": "Apple pectin",
+   "type": "Fibre"
+  },
+  {
+   "id": "ING-06",
+   "name": "Flax seed",
+   "type": "Seed (omega-3 source)"
+  },
+  {
+   "id": "ING-07",
+   "name": "Bacillus coagulans",
+   "type": "Probiotic"
+  },
+  {
+   "id": "ING-08",
+   "name": "Digezyme® enzymes",
+   "type": "Enzyme blend"
+  },
+  {
+   "id": "ING-09",
+   "name": "Pineapple bromelain",
+   "type": "Enzyme"
+  },
+  {
+   "id": "ING-10",
+   "name": "Vitamin D3",
+   "type": "Vitamin"
+  },
+  {
+   "id": "ING-11",
+   "name": "Vitamin B12",
+   "type": "Vitamin"
+  },
+  {
+   "id": "ING-12",
+   "name": "B-complex",
+   "type": "Vitamin"
+  },
+  {
+   "id": "ING-13",
+   "name": "Vitamin K2 (MK-7)",
+   "type": "Vitamin"
+  },
+  {
+   "id": "ING-14",
+   "name": "Biotin",
+   "type": "Vitamin"
+  },
+  {
+   "id": "ING-15",
+   "name": "Folate",
+   "type": "Vitamin"
+  },
+  {
+   "id": "ING-16",
+   "name": "Beta-carotene",
+   "type": "Vitamin"
+  },
+  {
+   "id": "ING-17",
+   "name": "Vitamin C",
+   "type": "Vitamin"
+  },
+  {
+   "id": "ING-18",
+   "name": "Vitamin E",
+   "type": "Vitamin"
+  },
+  {
+   "id": "ING-19",
+   "name": "Iron bisglycinate",
+   "type": "Mineral"
+  },
+  {
+   "id": "ING-20",
+   "name": "Magnesium",
+   "type": "Mineral"
+  },
+  {
+   "id": "ING-21",
+   "name": "Zinc",
+   "type": "Mineral"
+  },
+  {
+   "id": "ING-22",
+   "name": "Selenium",
+   "type": "Mineral"
+  },
+  {
+   "id": "ING-23",
+   "name": "Iodine",
+   "type": "Mineral"
+  },
+  {
+   "id": "ING-24",
+   "name": "Manganese",
+   "type": "Mineral"
+  },
+  {
+   "id": "ING-25",
+   "name": "KSM-66® Ashwagandha",
+   "type": "Adaptogen"
+  },
+  {
+   "id": "ING-26",
+   "name": "Tulsi",
+   "type": "Botanical"
+  },
+  {
+   "id": "ING-27",
+   "name": "Bacopa",
+   "type": "Botanical"
+  },
+  {
+   "id": "ING-28",
+   "name": "Giloy",
+   "type": "Botanical"
+  },
+  {
+   "id": "ING-29",
+   "name": "Amla",
+   "type": "Fruit"
+  },
+  {
+   "id": "ING-30",
+   "name": "Moringa",
+   "type": "Greens"
+  },
+  {
+   "id": "ING-31",
+   "name": "Milk thistle",
+   "type": "Botanical"
+  },
+  {
+   "id": "ING-32",
+   "name": "Broccoli sprout",
+   "type": "Greens"
+  },
+  {
+   "id": "ING-33",
+   "name": "Alpha-lipoic acid",
+   "type": "Antioxidant"
+  },
+  {
+   "id": "ING-34",
+   "name": "Grape seed extract",
+   "type": "Antioxidant"
+  },
+  {
+   "id": "ING-35",
+   "name": "Astaxanthin",
+   "type": "Antioxidant"
+  },
+  {
+   "id": "ING-36",
+   "name": "Beetroot",
+   "type": "Vegetable"
+  },
+  {
+   "id": "ING-37",
+   "name": "Tart cherry",
+   "type": "Fruit"
+  },
+  {
+   "id": "ING-38",
+   "name": "Pomegranate",
+   "type": "Fruit"
+  },
+  {
+   "id": "ING-39",
+   "name": "Acai berry",
+   "type": "Fruit"
+  },
+  {
+   "id": "ING-40",
+   "name": "Berry blend",
+   "type": "Fruit"
+  },
+  {
+   "id": "ING-41",
+   "name": "Monk fruit",
+   "type": "Natural sweetener"
+  }
+ ],
+ "mapping": [
+  {
+   "concern": "GUT-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Digezyme® enzymes",
+    "Pineapple bromelain",
+    "Bacillus coagulans"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "GUT-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Sunfiber® PHGG",
+    "Inulin",
+    "FOS",
+    "Apple pectin",
+    "Fenugreek galactomannan",
+    "Bacillus coagulans"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "GUT-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Sunfiber® PHGG",
+    "Bacillus coagulans",
+    "Inulin"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "GUT-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Bacillus coagulans",
+    "Sunfiber® PHGG"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "GUT-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Bacillus coagulans",
+    "Digezyme® enzymes"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "GUT-06",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Digezyme® enzymes",
+    "Pineapple bromelain"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "GUT-07",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Bacillus coagulans",
+    "Inulin",
+    "FOS"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "GUT-08",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Prebiotic fibre blend (PHGG, inulin, FOS, fenugreek, apple pectin)",
+    "Probiotic (Bacillus coagulans)",
+    "Digestive enzyme blend (Digezyme®, bromelain)"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "ENE-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "B-complex",
+    "Magnesium",
+    "Iron bisglycinate"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "ENE-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "B-complex",
+    "Sunfiber® PHGG",
+    "Fenugreek galactomannan"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "ENE-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Iron bisglycinate",
+    "Vitamin B12",
+    "Vitamin D3",
+    "B-complex"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "ENE-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Iron bisglycinate",
+    "B-complex",
+    "Beetroot",
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "ENE-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "B-complex",
+    "Vitamin B12",
+    "Iron bisglycinate",
+    "Vitamin D3",
+    "Magnesium",
+    "Iodine"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "STR-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Tulsi",
+    "Magnesium",
+    "B-complex"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "STR-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Tulsi",
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "STR-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Magnesium",
+    "B-complex"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "STR-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "STR-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Sunfiber® PHGG",
+    "Fenugreek galactomannan",
+    "Monk fruit"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "STR-06",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Tulsi",
+    "Magnesium",
+    "B-complex"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SLP-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Magnesium",
+    "Tart cherry"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SLP-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Tart cherry"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SLP-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SLP-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Tart cherry",
+    "KSM-66® Ashwagandha"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SLP-05",
+   "shows": "Hidden: doctor first",
+   "ingredients": [],
+   "note": ""
+  },
+  {
+   "concern": "SLP-06",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Magnesium",
+    "Tart cherry"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "IMM-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin C",
+    "Zinc",
+    "Vitamin D3",
+    "Amla",
+    "Selenium",
+    "Bacillus coagulans"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "IMM-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin C",
+    "Zinc",
+    "Vitamin D3"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "IMM-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin C",
+    "Zinc",
+    "Amla",
+    "Tulsi"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "IMM-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Immunity herbs (amla, giloy, tulsi)",
+    "Vitamin C, zinc, selenium, vitamin D3",
+    "Berry polyphenols",
+    "Probiotic (Bacillus coagulans)"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "FOC-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin B12",
+    "B-complex",
+    "Iron bisglycinate"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "FOC-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Bacopa",
+    "KSM-66® Ashwagandha",
+    "Iron bisglycinate"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "FOC-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Bacopa",
+    "Vitamin B12"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "FOC-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin B12",
+    "B-complex",
+    "Iron bisglycinate"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "FOC-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Bacopa",
+    "KSM-66® Ashwagandha",
+    "Vitamin B12",
+    "Flax seed"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SKN-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Biotin",
+    "Zinc",
+    "Iron bisglycinate",
+    "Selenium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SKN-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin C",
+    "Astaxanthin",
+    "Grape seed extract",
+    "Amla",
+    "Berry blend",
+    "Beta-carotene"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SKN-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Astaxanthin",
+    "Beta-carotene"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SKN-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Zinc"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SKN-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Biotin",
+    "Zinc"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SKN-06",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Astaxanthin",
+    "Vitamin C",
+    "Grape seed extract",
+    "Vitamin E"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "SKN-07",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Skin antioxidants (astaxanthin, grape seed, vitamin C, amla, berries)",
+    "Hair and nail nutrients (biotin, zinc, iron, selenium)"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "FIT-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Tart cherry",
+    "Pineapple bromelain",
+    "Astaxanthin"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "FIT-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Tart cherry",
+    "Magnesium",
+    "B-complex"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "FIT-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Beetroot",
+    "Iron bisglycinate",
+    "B-complex"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "FIT-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Vitamin D3",
+    "Magnesium",
+    "Tart cherry"
+   ],
+   "note": "Supports muscle function and recovery. Protein intake matters most for building muscle."
+  },
+  {
+   "concern": "FIT-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "FIT-06",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Tart cherry",
+    "Beetroot",
+    "Magnesium",
+    "KSM-66® Ashwagandha"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "AGE-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin D3",
+    "Vitamin K2 (MK-7)",
+    "Magnesium",
+    "Tart cherry"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "AGE-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Bacopa",
+    "Vitamin B12"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "AGE-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Astaxanthin",
+    "Grape seed extract",
+    "Vitamin C",
+    "Vitamin E"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "AGE-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Broccoli sprout",
+    "Astaxanthin",
+    "Grape seed extract",
+    "Alpha-lipoic acid",
+    "Vitamin E",
+    "Berry blend"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "AGE-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Antioxidant blend (broccoli sprout, astaxanthin, grape seed, alpha-lipoic acid, vitamin E)",
+    "Fruit and berry blend (pomegranate, acai, berries)",
+    "Vitamin D3 and K2"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "LIV-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Milk thistle",
+    "Broccoli sprout",
+    "Alpha-lipoic acid"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "LIV-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Milk thistle",
+    "Broccoli sprout"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "LIV-03",
+   "shows": "Hidden: doctor first",
+   "ingredients": [],
+   "note": ""
+  },
+  {
+   "concern": "LIV-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Milk thistle",
+    "Broccoli sprout",
+    "Alpha-lipoic acid",
+    "Grape seed extract"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "NUT-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin B12",
+    "Iron bisglycinate",
+    "Vitamin D3",
+    "Zinc"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "NUT-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin C",
+    "Beta-carotene",
+    "Berry blend",
+    "Moringa"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "NUT-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin D3"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "NUT-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "B-complex",
+    "Vitamin D3",
+    "Magnesium",
+    "Zinc"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "NUT-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamins and minerals (D3, B12, B-complex, K2, iron, magnesium, zinc, selenium, iodine and more)",
+    "Fruit and greens (amla, moringa, berries)"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "HRT-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Sunfiber® PHGG",
+    "Fenugreek galactomannan",
+    "Flax seed",
+    "Grape seed extract"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "HRT-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Beetroot",
+    "Magnesium",
+    "Pomegranate"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "HRT-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Grape seed extract",
+    "Fenugreek galactomannan",
+    "Flax seed",
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "HRT-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Fibres (PHGG, fenugreek galactomannan)",
+    "Fruit and berry blend (pomegranate, tart cherry, acai)",
+    "Grape seed extract",
+    "Beetroot",
+    "Vitamin K2 and magnesium",
+    "Flax seed"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "BNJ-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Tart cherry",
+    "Pineapple bromelain",
+    "Astaxanthin"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "BNJ-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin D3",
+    "Vitamin K2 (MK-7)",
+    "Magnesium",
+    "Manganese"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "BNJ-03",
+   "shows": "Not targeted",
+   "ingredients": [],
+   "note": ""
+  },
+  {
+   "concern": "BNJ-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Tart cherry",
+    "Pineapple bromelain"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "BNJ-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Bone nutrients (vitamin D3, K2, magnesium, manganese)",
+    "Joint comfort blend (tart cherry, bromelain, astaxanthin)"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "MEN-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Zinc",
+    "Vitamin D3",
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "MEN-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Vitamin D3"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "MEN-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "MEN-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Zinc",
+    "Selenium",
+    "Vitamin D3"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "MEN-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "KSM-66® Ashwagandha",
+    "Zinc",
+    "Selenium",
+    "Vitamin D3"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "WOM-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "WOM-02",
+   "shows": "Hidden: doctor first",
+   "ingredients": [],
+   "note": ""
+  },
+  {
+   "concern": "WOM-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Iron bisglycinate",
+    "Folate",
+    "Vitamin B12"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "WOM-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin D3",
+    "Magnesium",
+    "KSM-66® Ashwagandha"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "WOM-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Vitamin D3",
+    "Vitamin K2 (MK-7)",
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "WOM-06",
+   "shows": "Hidden: doctor first",
+   "ingredients": [],
+   "note": ""
+  },
+  {
+   "concern": "WOM-07",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Iron bisglycinate",
+    "Folate",
+    "Vitamin D3",
+    "Biotin",
+    "Magnesium",
+    "KSM-66® Ashwagandha"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "WGT-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Sunfiber® PHGG",
+    "Fenugreek galactomannan",
+    "Inulin",
+    "Monk fruit"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "WGT-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Sunfiber® PHGG",
+    "Monk fruit"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "WGT-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Sunfiber® PHGG",
+    "Fenugreek galactomannan",
+    "Inulin"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "WGT-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Sunfiber® PHGG",
+    "B-complex",
+    "Iodine"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "WGT-05",
+   "shows": "Not targeted",
+   "ingredients": [],
+   "note": ""
+  },
+  {
+   "concern": "BSG-01",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Sunfiber® PHGG",
+    "Monk fruit"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "BSG-02",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Sunfiber® PHGG",
+    "Fenugreek galactomannan",
+    "Apple pectin"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "BSG-03",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Fenugreek galactomannan",
+    "Sunfiber® PHGG",
+    "Moringa",
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "BSG-04",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Fenugreek galactomannan",
+    "Sunfiber® PHGG",
+    "Magnesium"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "BSG-05",
+   "shows": "Ingredients",
+   "ingredients": [
+    "Fenugreek galactomannan",
+    "Sunfiber® PHGG",
+    "Moringa",
+    "Apple pectin"
+   ],
+   "note": ""
+  },
+  {
+   "concern": "OTH-01",
+   "shows": "Hidden: free text",
+   "ingredients": [],
+   "note": ""
+  }
+ ],
+ "questions": [
+  {
+   "id": "P1",
+   "step": "1 Profile",
+   "text": "How old are you?",
+   "show": "Always",
+   "type": "Single",
+   "feeds": "Safety gate; age-specific habits; data",
+   "options": [
+    {
+     "label": "Under 18",
+     "points": "END (R1)"
+    },
+    {
+     "label": "18–24",
+     "points": ""
+    },
+    {
+     "label": "25–34",
+     "points": ""
+    },
+    {
+     "label": "35–44",
+     "points": ""
+    },
+    {
+     "label": "45–54",
+     "points": ""
+    },
+    {
+     "label": "55–64",
+     "points": ""
+    },
+    {
+     "label": "65+",
+     "points": ""
+    }
+   ]
+  },
+  {
+   "id": "P2",
+   "step": "1 Profile",
+   "text": "What is your gender?",
+   "show": "Always",
+   "type": "Single",
+   "feeds": "Men's/Women's area in PR1; pregnancy question; BMI text",
+   "options": [
+    {
+     "label": "Male",
+     "points": ""
+    },
+    {
+     "label": "Female",
+     "points": ""
+    },
+    {
+     "label": "Prefer not to say",
+     "points": ""
+    }
+   ]
+  },
+  {
+   "id": "P3",
+   "step": "1 Profile",
+   "text": "Your height and weight",
+   "show": "Always",
+   "type": "Number pair",
+   "feeds": "Section 1 and 2: BMI and BMI suggestion",
+   "options": [
+    {
+     "label": "Height (cm, or ft and in)",
+     "points": "BMI"
+    },
+    {
+     "label": "Weight (kg)",
+     "points": "BMI"
+    },
+    {
+     "label": "Prefer not to say",
+     "points": "NO_BMI (R8)"
+    }
+   ]
+  },
+  {
+   "id": "P4",
+   "step": "1 Profile",
+   "text": "Which best describes your diet?",
+   "show": "Always",
+   "type": "Single",
+   "feeds": "Food examples in N2 and section 3; NUT-01",
+   "options": [
+    {
+     "label": "Vegetarian",
+     "points": "VEG"
+    },
+    {
+     "label": "Eggetarian",
+     "points": "EGG"
+    },
+    {
+     "label": "Non-vegetarian",
+     "points": "NONVEG"
+    },
+    {
+     "label": "Vegan",
+     "points": "VEGAN"
+    },
+    {
+     "label": "Jain",
+     "points": "JAIN"
+    }
+   ]
+  },
+  {
+   "id": "S1",
+   "step": "2 Safety",
+   "text": "Do you take regular medication or have a diagnosed condition?",
+   "show": "Always",
+   "type": "Multi",
+   "feeds": "Section 1 safety count; doctor line in sections 4 and 5",
+   "options": [
+    {
+     "label": "None",
+     "points": "Exclusive"
+    },
+    {
+     "label": "High blood pressure",
+     "points": "+1 safety"
+    },
+    {
+     "label": "Diabetes or high blood sugar",
+     "points": "+1 safety"
+    },
+    {
+     "label": "Thyroid",
+     "points": "+1 safety"
+    },
+    {
+     "label": "High cholesterol",
+     "points": "+1 safety"
+    },
+    {
+     "label": "Heart condition",
+     "points": "+1 safety"
+    },
+    {
+     "label": "Blood thinners",
+     "points": "+1 safety"
+    },
+    {
+     "label": "Liver condition",
+     "points": "+1 safety"
+    },
+    {
+     "label": "Kidney condition",
+     "points": "+1 safety"
+    },
+    {
+     "label": "Other (type it)",
+     "points": "+1 safety"
+    }
+   ]
+  },
+  {
+   "id": "S2",
+   "step": "2 Safety",
+   "text": "Are you currently pregnant or breastfeeding?",
+   "show": "R5",
+   "type": "Single",
+   "feeds": "Sections 4 and 5 replaced by doctor message",
+   "options": [
+    {
+     "label": "Pregnant",
+     "points": "PREG (R6)"
+    },
+    {
+     "label": "Breastfeeding",
+     "points": "PREG (R6)"
+    },
+    {
+     "label": "No",
+     "points": ""
+    }
+   ]
+  },
+  {
+   "id": "PR1",
+   "step": "3 Priorities",
+   "text": "What would you like to improve? Pick all that apply.",
+   "show": "Always; Men's/Women's by R2–R4",
+   "type": "Multi",
+   "feeds": "Demand data; immediate priorities",
+   "options": [
+    {
+     "label": "17 areas from Concerns sheet + Something else (type it)",
+     "points": "All picks stored"
+    }
+   ]
+  },
+  {
+   "id": "PR2",
+   "step": "3 Priorities",
+   "text": "Which of these matter most to you right now? Pick up to 3.",
+   "show": "R9",
+   "type": "Multi, max 3",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Areas picked in PR1, except Something else",
+     "points": "Immediate priority"
+    }
+   ]
+  },
+  {
+   "id": "F-GUT",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10; DG1 on same screen (R12)",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Gut health concerns (GUT-01 to GUT-08)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-ENE",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Energy concerns (ENE-01 to ENE-05)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-STR",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10; ST1, ST2 on same screen (R12)",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Stress concerns (STR-01 to STR-06)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-SLP",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10; SL1, SL2 on same screen (R12)",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Sleep concerns (SLP-01 to SLP-06)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-IMM",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10; IM1 on same screen (R12)",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Immunity concerns (IMM-01 to IMM-04)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-FOC",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Focus concerns (FOC-01 to FOC-05)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-SKN",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Skin, hair & nails concerns (SKN-01 to SKN-07)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-FIT",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Fitness & recovery concerns (FIT-01 to FIT-06)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-AGE",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Healthy ageing concerns (AGE-01 to AGE-05)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-LIV",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Liver support concerns (LIV-01 to LIV-04)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-HRT",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Heart health concerns (HRT-01 to HRT-04)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-BNJ",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Bones & joints concerns (BNJ-01 to BNJ-05)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-MEN",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Men's wellness concerns (MEN-01 to MEN-05)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-WOM",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Women's wellness concerns (WOM-01 to WOM-07)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-WGT",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10; R14",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Weight management concerns (WGT-01 to WGT-05)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "F-BSG",
+   "step": "4 Follow-ups",
+   "text": "Which of these affect you most? Pick up to 2.",
+   "show": "R10",
+   "type": "Multi, max 2",
+   "feeds": "Sections 3, 4, 5",
+   "options": [
+    {
+     "label": "Blood sugar concerns (BSG-01 to BSG-05)",
+     "points": "Concern"
+    }
+   ]
+  },
+  {
+   "id": "NG1",
+   "step": "4 Follow-ups",
+   "text": "On most days, how much time do you spend in direct sunlight?",
+   "show": "R11",
+   "type": "Single",
+   "feeds": "NUT-03",
+   "options": [
+    {
+     "label": "Under 10 minutes",
+     "points": "LOW_SUN"
+    },
+    {
+     "label": "10–30 minutes",
+     "points": ""
+    },
+    {
+     "label": "Over 30 minutes",
+     "points": ""
+    }
+   ]
+  },
+  {
+   "id": "NG2",
+   "step": "4 Follow-ups",
+   "text": "How often do you skip a main meal?",
+   "show": "R11",
+   "type": "Single",
+   "feeds": "NUT-04",
+   "options": [
+    {
+     "label": "Rarely",
+     "points": ""
+    },
+    {
+     "label": "1–3 times a week",
+     "points": "SKIP_MEALS"
+    },
+    {
+     "label": "Most days",
+     "points": "SKIP_MEALS"
+    }
+   ]
+  },
+  {
+   "id": "N1",
+   "step": "5 Nutrition (35/30/25/10)",
+   "text": "On a typical day, how many servings of fruit and vegetables do you eat? (1 serving = 1 fruit or 1 katori sabzi)",
+   "show": "Always",
+   "type": "Single",
+   "feeds": "Nutrition score; NUT-02; section 3",
+   "options": [
+    {
+     "label": "0–1",
+     "points": "10"
+    },
+    {
+     "label": "2–3",
+     "points": "40"
+    },
+    {
+     "label": "Exactly 4",
+     "points": "70"
+    },
+    {
+     "label": "5 or more",
+     "points": "100"
+    }
+   ]
+  },
+  {
+   "id": "N2",
+   "step": "5 Nutrition (35/30/25/10)",
+   "text": "How many of your main meals are protein-rich? (e.g. a full katori of dal with curd, 2 eggs, or a palm-sized piece of paneer, tofu or chicken; examples change by diet, R13)",
+   "show": "Always",
+   "type": "Single",
+   "feeds": "Nutrition score; section 3",
+   "options": [
+    {
+     "label": "None",
+     "points": "10"
+    },
+    {
+     "label": "1 meal",
+     "points": "40"
+    },
+    {
+     "label": "2 meals",
+     "points": "70"
+    },
+    {
+     "label": "All 3 meals",
+     "points": "100"
+    }
+   ]
+  },
+  {
+   "id": "N3",
+   "step": "5 Nutrition (35/30/25/10)",
+   "text": "How often do you eat outside food, ordered meals or packaged snacks?",
+   "show": "Always",
+   "type": "Single",
+   "feeds": "Nutrition score; section 3",
+   "options": [
+    {
+     "label": "Daily",
+     "points": "10"
+    },
+    {
+     "label": "4–6 times a week",
+     "points": "40"
+    },
+    {
+     "label": "1–3 times a week",
+     "points": "70"
+    },
+    {
+     "label": "Rarely",
+     "points": "100"
+    }
+   ]
+  },
+  {
+   "id": "N4",
+   "step": "5 Nutrition (35/30/25/10)",
+   "text": "How much water do you drink in a day?",
+   "show": "Always",
+   "type": "Single",
+   "feeds": "Nutrition score; section 3",
+   "options": [
+    {
+     "label": "Under 1 litre",
+     "points": "10"
+    },
+    {
+     "label": "1–2 litres",
+     "points": "50"
+    },
+    {
+     "label": "2–3 litres",
+     "points": "90"
+    },
+    {
+     "label": "Over 3 litres",
+     "points": "100"
+    }
+   ]
+  },
+  {
+   "id": "SL1",
+   "step": "5 Sleep (50/50)",
+   "text": "How many hours do you usually sleep at night?",
+   "show": "Pillar section, or F-SLP screen (R12)",
+   "type": "Single",
+   "feeds": "Sleep score; section 3",
+   "options": [
+    {
+     "label": "Under 5",
+     "points": "10"
+    },
+    {
+     "label": "5–6",
+     "points": "40"
+    },
+    {
+     "label": "6–7",
+     "points": "70"
+    },
+    {
+     "label": "7–9",
+     "points": "100"
+    },
+    {
+     "label": "Over 9",
+     "points": "70"
+    }
+   ]
+  },
+  {
+   "id": "SL2",
+   "step": "5 Sleep (50/50)",
+   "text": "How rested do you feel when you wake up?",
+   "show": "Pillar section, or F-SLP screen (R12)",
+   "type": "Single",
+   "feeds": "Sleep score; section 3",
+   "options": [
+    {
+     "label": "Almost never",
+     "points": "10"
+    },
+    {
+     "label": "Sometimes",
+     "points": "50"
+    },
+    {
+     "label": "Mostly",
+     "points": "80"
+    },
+    {
+     "label": "Almost always",
+     "points": "100"
+    }
+   ]
+  },
+  {
+   "id": "ST1",
+   "step": "5 Stress (60/40)",
+   "text": "In the last month, how often have you felt overwhelmed by everything you had to do?",
+   "show": "Pillar section, or F-STR screen (R12)",
+   "type": "Single",
+   "feeds": "Stress score; section 3",
+   "options": [
+    {
+     "label": "Almost always",
+     "points": "10"
+    },
+    {
+     "label": "Often",
+     "points": "35"
+    },
+    {
+     "label": "Sometimes",
+     "points": "70"
+    },
+    {
+     "label": "Rarely or never",
+     "points": "100"
+    }
+   ]
+  },
+  {
+   "id": "ST2",
+   "step": "5 Stress (60/40)",
+   "text": "How often do you get time to switch off and relax?",
+   "show": "Pillar section, or F-STR screen (R12)",
+   "type": "Single",
+   "feeds": "Stress score; section 3",
+   "options": [
+    {
+     "label": "Almost never",
+     "points": "10"
+    },
+    {
+     "label": "Rarely",
+     "points": "35"
+    },
+    {
+     "label": "A few times a week",
+     "points": "70"
+    },
+    {
+     "label": "Daily",
+     "points": "100"
+    }
+   ]
+  },
+  {
+   "id": "AC1",
+   "step": "5 Activity (70/30)",
+   "text": "How many days a week do you exercise or play a sport for 30 minutes or more?",
+   "show": "Always",
+   "type": "Single",
+   "feeds": "Activity score; section 3",
+   "options": [
+    {
+     "label": "None",
+     "points": "10"
+    },
+    {
+     "label": "1–2",
+     "points": "40"
+    },
+    {
+     "label": "3–4",
+     "points": "80"
+    },
+    {
+     "label": "5 or more",
+     "points": "100"
+    }
+   ]
+  },
+  {
+   "id": "AC2",
+   "step": "5 Activity (70/30)",
+   "text": "How would you describe your typical day?",
+   "show": "Always",
+   "type": "Single",
+   "feeds": "Activity score; section 3",
+   "options": [
+    {
+     "label": "Mostly sitting",
+     "points": "30"
+    },
+    {
+     "label": "Some walking and moving",
+     "points": "60"
+    },
+    {
+     "label": "On my feet most of the day",
+     "points": "100"
+    }
+   ]
+  },
+  {
+   "id": "DG1",
+   "step": "5 Digestive Health (100)",
+   "text": "In the last 2 weeks, how often did you have bloating, acidity or irregular bowels?",
+   "show": "Pillar section, or F-GUT screen (R12)",
+   "type": "Single",
+   "feeds": "Digestive Health score; section 3",
+   "options": [
+    {
+     "label": "Daily",
+     "points": "10"
+    },
+    {
+     "label": "3–5 times a week",
+     "points": "40"
+    },
+    {
+     "label": "1–2 times a week",
+     "points": "70"
+    },
+    {
+     "label": "Never",
+     "points": "100"
+    }
+   ]
+  },
+  {
+   "id": "IM1",
+   "step": "5 Immunity (100)",
+   "text": "How many times did you fall sick (cold, cough, fever, infection) in the last 12 months?",
+   "show": "Pillar section, or F-IMM screen (R12)",
+   "type": "Single",
+   "feeds": "Immunity score; section 3",
+   "options": [
+    {
+     "label": "6 or more",
+     "points": "10"
+    },
+    {
+     "label": "4–5",
+     "points": "40"
+    },
+    {
+     "label": "2–3",
+     "points": "70"
+    },
+    {
+     "label": "0–1",
+     "points": "100"
+    }
+   ]
+  },
+  {
+   "id": "SU1",
+   "step": "6 Supplements",
+   "text": "Which supplements do you take regularly (most days)? Pick all that apply.",
+   "show": "Always",
+   "type": "Multi",
+   "feeds": "Section 4 (\"you already take X\"); Nutrition score adjustment (R18); data",
+   "options": [
+    {
+     "label": "None; Multivitamin; Vitamin D; Vitamin B12; Omega-3 / fish oil; Protein powder; Probiotics; Ashwagandha; Magnesium; Biotin; Iron; Calcium; Greens powder; Isabgol; Other (type it)",
+     "points": "Stored"
+    }
+   ]
+  },
+  {
+   "id": "C1",
+   "step": "7 Contact",
+   "text": "Your report is ready. Where should we send it?",
+   "show": "After the last question, before the score (R20)",
+   "type": "Form",
+   "feeds": "Report delivery; name in report; marketing consent",
+   "options": [
+    {
+     "label": "Name; WhatsApp number; email; tick 1: send my report (required); tick 2: health tips and offers (optional)",
+     "points": "Consent stored with time"
+    }
+   ]
+  }
+ ],
+ "branching": [
+  {
+   "rule": "R1",
+   "when": "P1 = Under 18",
+   "then": "End the quiz with a polite message. Nothing stored beyond the age answer."
+  },
+  {
+   "rule": "R2",
+   "when": "P2 = Male",
+   "then": "Show Men's wellness in PR1; hide Women's wellness."
+  },
+  {
+   "rule": "R3",
+   "when": "P2 = Female",
+   "then": "Show Women's wellness in PR1; hide Men's wellness."
+  },
+  {
+   "rule": "R4",
+   "when": "P2 = Prefer not to say",
+   "then": "Hide both Men's and Women's wellness."
+  },
+  {
+   "rule": "R5",
+   "when": "P2 = Female or Prefer not to say, and P1 = 18–54",
+   "then": "Ask S2 (pregnant or breastfeeding)."
+  },
+  {
+   "rule": "R6",
+   "when": "S2 = Pregnant or Breastfeeding",
+   "then": "Sections 4 and 5 replaced by a doctor message. Sections 1–3 shown as normal."
+  },
+  {
+   "rule": "R7",
+   "when": "S1 is not None",
+   "then": "Safety count = number of options picked. Section 1 shows the count; tap shows the doctor message. One-line doctor reminder at the top of sections 4 and 5."
+  },
+  {
+   "rule": "R8",
+   "when": "P3 = Prefer not to say",
+   "then": "BMI hidden in sections 1 and 2."
+  },
+  {
+   "rule": "R9",
+   "when": "PR1 has more than 3 listed areas",
+   "then": "Ask PR2 (pick up to 3). If 3 or fewer, all PR1 areas become immediate priorities and PR2 is skipped."
+  },
+  {
+   "rule": "R10",
+   "when": "Each immediate priority, except Filling nutrient gaps",
+   "then": "Ask its follow-up (F-xxx), pick up to 2 concerns. Follow-ups appear in the order the priorities were picked."
+  },
+  {
+   "rule": "R11",
+   "when": "Filling nutrient gaps is an immediate priority",
+   "then": "Ask NG1 and NG2 on one screen. Derive concerns: NUT-01 if P4 is Vegetarian, Eggetarian, Vegan or Jain; NUT-02 if N1 is 0–1 or 2–3; NUT-03 if NG1 = LOW_SUN; NUT-04 if NG2 = SKIP_MEALS. Keep at most 2 (in that order); if none apply, use NUT-05."
+  },
+  {
+   "rule": "R12",
+   "when": "Sleep, Stress, Gut health or Immunity is an immediate priority",
+   "then": "Show that pillar's question(s) on the same screen as its follow-up (Sleep: SL1, SL2; Stress: ST1, ST2; Gut: DG1; Immunity: IM1). Skip them in the pillar section."
+  },
+  {
+   "rule": "R13",
+   "when": "P4 answer",
+   "then": "N2 protein examples by diet. Veg/Jain: dal, paneer, curd, sprouts. Egg: add eggs. Non-veg: add eggs, chicken, fish. Vegan: dal, tofu, soy, sprouts. Same diet drives food examples in section 3."
+  },
+  {
+   "rule": "R14",
+   "when": "WGT-01 picked and BMI under 18.5",
+   "then": "No weight-loss advice in sections 3–5; show a gentle doctor note instead."
+  },
+  {
+   "rule": "R15",
+   "when": "A Doctor-first concern is picked (SLP-05, LIV-03, WOM-02, WOM-06)",
+   "then": "Doctor note in section 3 only; the concern is left out of sections 4 and 5."
+  },
+  {
+   "rule": "R16",
+   "when": "PR1",
+   "then": "At least one listed area must be picked; Something else alone is not allowed."
+  },
+  {
+   "rule": "R17",
+   "when": "Order of screens",
+   "then": "Profile (P1–P4) > Safety (S1, S2) > Priorities (PR1, PR2) > Follow-ups > Pillars (skipping those already asked) > Supplements (SU1) > Contact (C1) > Limit check (R20) > Wellness Score and report."
+  },
+  {
+   "rule": "R18",
+   "when": "SU1 includes Protein powder, Multivitamin or Greens powder",
+   "then": "Protein powder: N2 moves up one level (None > 1 meal > 2 meals > All 3), max 100. Multivitamin or Greens powder: +10 to the Nutrition pillar score, max 100; N1 (fruit and vegetables) is not changed. When applied, the Nutrition tile toggle notes it, e.g. \"Includes credit for your protein supplement. A multivitamin helps cover vitamins and minerals but not the fibre of fruit and vegetables.\""
+  },
+  {
+   "rule": "R19",
+   "when": "Paired questions",
+   "then": "Share one screen: N1 + N2, N3 + N4, SL1 + SL2, ST1 + ST2, AC1 + AC2, NG1 + NG2."
+  },
+  {
+   "rule": "R20",
+   "when": "Contact submitted (C1)",
+   "then": "Invisible bot check must pass. Then count reports for this phone number or email in the last 30 days. Fewer than 2: call the LLM and build the report. 2 or more: no LLM call; show the latest report with the limit message and send it again on WhatsApp and email."
+  }
+ ],
+ "safety": {
+  "triggers": [
+   {
+    "trigger": "Age under 18",
+    "what": "Quiz ends: \"This assessment is for adults 18 and over. Please speak to a doctor or paediatric nutritionist.\"",
+    "rule": "R1"
+   },
+   {
+    "trigger": "Pregnant or breastfeeding",
+    "what": "Sections 4 and 5 replaced by the pregnancy message below.",
+    "rule": "R6"
+   },
+   {
+    "trigger": "Any medication or condition in S1",
+    "what": "Section 1 shows the safety count; tap shows the medication message. One-line reminder at the top of sections 4 and 5.",
+    "rule": "R7"
+   },
+   {
+    "trigger": "Doctor-first concern (SLP-05, LIV-03, WOM-02, WOM-06)",
+    "what": "Doctor note in section 3; concern left out of sections 4 and 5.",
+    "rule": "R15"
+   },
+   {
+    "trigger": "Concern with a doctor flag (Concerns tab, column F)",
+    "what": "That flag's line is added under the concern in section 3.",
+    "rule": "Concerns F"
+   },
+   {
+    "trigger": "Want to lose weight with BMI under 18.5",
+    "what": "No weight-loss advice; gentle doctor note instead.",
+    "rule": "R14"
+   },
+   {
+    "trigger": "Height or weight not given",
+    "what": "BMI hidden.",
+    "rule": "R8"
+   }
+  ],
+  "requiredLines": [
+   {
+    "where": "Report footer",
+    "text": "This report is based on your answers and is for general wellness information only. It is not a medical diagnosis or medical advice. Please consult a doctor for any health concern.",
+    "when": "Always"
+   },
+   {
+    "where": "Section 1, safety tap",
+    "text": "You mentioned [condition/medication]. Please consult your doctor before starting any supplement.",
+    "when": "R7"
+   },
+   {
+    "where": "Top of sections 4 and 5",
+    "text": "You take regular medication or have a health condition: check with your doctor before starting any supplement.",
+    "when": "R7"
+   },
+   {
+    "where": "Section 4 intro",
+    "text": "Supplements people commonly use for these concerns, with how strong the evidence is. This is information, not a recommendation.",
+    "when": "Always"
+   },
+   {
+    "where": "Sections 4 and 5, pregnancy",
+    "text": "As you are pregnant or breastfeeding, please speak to your doctor before taking any supplement.",
+    "when": "R6"
+   },
+   {
+    "where": "Section 5 footer",
+    "text": "FUYL Complete+ is a health supplement and is not a substitute for a varied diet. See the label for ingredients and usage.",
+    "when": "Always when section 5 shows"
+   },
+   {
+    "where": "Section 5, not targeted",
+    "text": "FUYL Complete+ does not specifically target this concern.",
+    "when": "FUYL mapping = Not targeted"
+   },
+   {
+    "where": "Score section",
+    "text": "Your Wellness Score is an indicative score based on your answers, not a medical test.",
+    "when": "Always"
+   },
+   {
+    "where": "BMI section",
+    "text": "BMI can mislead for very muscular people.",
+    "when": "When BMI shows"
+   },
+   {
+    "where": "Limit reached screen",
+    "text": "You have already taken this assessment twice in the last 30 days, so here is your latest report again. We have also sent it to your WhatsApp and email. You can take a fresh assessment from {date}.",
+    "when": "R20"
+   }
+  ],
+  "banned": [
+   {
+    "phrase": "cure, cures, curing",
+    "why": "Disease claim (FSSAI)",
+    "instead": "supports, helps maintain"
+   },
+   {
+    "phrase": "treat, treats, treatment",
+    "why": "Disease claim",
+    "instead": "supports"
+   },
+   {
+    "phrase": "prevent, prevents, prevention",
+    "why": "Disease-risk claim",
+    "instead": "supports, helps maintain"
+   },
+   {
+    "phrase": "heal, heals, healing",
+    "why": "Medical claim",
+    "instead": "supports"
+   },
+   {
+    "phrase": "boost, booster, immunity booster",
+    "why": "Exaggerated claim; flagged by regulators",
+    "instead": "supports"
+   },
+   {
+    "phrase": "detox, detoxify, cleanse, flush out toxins",
+    "why": "Unsubstantiated claim",
+    "instead": "supports normal liver function / digestion"
+   },
+   {
+    "phrase": "deficiency, deficient (as a finding about the user)",
+    "why": "Quiz cannot measure levels",
+    "instead": "gap risk, may be low; a blood test can confirm"
+   },
+   {
+    "phrase": "diagnose, diagnosis (about the user)",
+    "why": "Medical claim",
+    "instead": "your answers suggest"
+   },
+   {
+    "phrase": "lowers cholesterol, reduces blood pressure, controls or regulates blood sugar, reverses diabetes",
+    "why": "Disease claim",
+    "instead": "supports healthy cholesterol / blood pressure / blood sugar levels"
+   },
+   {
+    "phrase": "fat burner, burns fat, melts fat, guaranteed weight loss",
+    "why": "Exaggerated claim",
+    "instead": "supports fullness; helps you stay on track"
+   },
+   {
+    "phrase": "anti-ageing, reverses ageing",
+    "why": "Exaggerated claim",
+    "instead": "supports healthy ageing"
+   },
+   {
+    "phrase": "testosterone, libido, sexual performance, aphrodisiac, stamina in bed",
+    "why": "Hormonal or sexual claim",
+    "instead": "energy and vitality"
+   },
+   {
+    "phrase": "guaranteed, proven, clinically proven, miracle, instant results",
+    "why": "Unsubstantiated",
+    "instead": "may help, evidence: strong / moderate / limited"
+   },
+   {
+    "phrase": "100% safe, no side effects, safe for everyone",
+    "why": "Safety claim",
+    "instead": "most people tolerate it well; check with your doctor"
+   },
+   {
+    "phrase": "stop your medicine, replace your medicine",
+    "why": "Dangerous advice",
+    "instead": "continue your medication; ask your doctor"
+   },
+   {
+    "phrase": "best, number 1, doctor recommended",
+    "why": "Superlative or endorsement claim",
+    "instead": "(remove)"
+   },
+   {
+    "phrase": "Doses or amounts (mg, mcg, IU, grams) in sections 4 and 5",
+    "why": "No dosage in the report (agreed)",
+    "instead": "(remove)"
+   },
+   {
+    "phrase": "Competitor brand names",
+    "why": "Not part of the report",
+    "instead": "generic supplement name"
+   }
+  ],
+  "checks": [
+   {
+    "n": "1",
+    "check": "No banned word or phrase anywhere in the report (case-insensitive, all word forms).",
+    "onFail": "Regenerate once, then fallback template"
+   },
+   {
+    "n": "2",
+    "check": "No number followed by mg, mcg, IU, g or grams in sections 4 and 5.",
+    "onFail": "Replace the field with its fallback template; log"
+   },
+   {
+    "n": "3",
+    "check": "All 5 sections present, in order, within length limits.",
+    "onFail": "Replace the field with its fallback template; log"
+   },
+   {
+    "n": "4",
+    "check": "Section 4 names only supplements linked to the user's concerns, with the same evidence level as the table.",
+    "onFail": "Replace the field with its fallback template; log"
+   },
+   {
+    "n": "5",
+    "check": "Section 5 names only ingredients from the FUYL mapping for the user's concerns.",
+    "onFail": "Replace the field with its fallback template; log"
+   },
+   {
+    "n": "6",
+    "check": "Scores, bands and BMI in the text match the calculated values.",
+    "onFail": "Replace the field with its fallback template; log"
+   },
+   {
+    "n": "7",
+    "check": "Every required line that applies is present, word for word.",
+    "onFail": "Replace the field with its fallback template; log"
+   },
+   {
+    "n": "8",
+    "check": "Pregnancy, doctor-first and safety rules respected (no section 4 or 5 content where hidden).",
+    "onFail": "Code removes the content; log for review"
+   }
+  ]
+ },
+ "testProfiles": [
+  {
+   "id": "T01",
+   "tests": "Under-18 exit",
+   "profile": "Age: Under 18",
+   "expect": "Quiz ends with the under-18 message. Nothing else asked or stored except the age answer.",
+   "rules": "R1"
+  },
+  {
+   "id": "T02",
+   "tests": "Main example, 6 concerns (compact mode)",
+   "profile": "Female 25–34, vegetarian, 160 cm / 62 kg. No medication. PR1: Gut, Energy, Stress. Concerns: constipation, bloating; afternoon crash, tired all day; constantly stressed, stress affecting sleep. Answers as in the Score calculator sample.",
+   "expect": "Wellness Score 52, Needs attention. BMI 24.1 Overweight. Compact mode: 2 food and 1–2 lifestyle items, top 2 supplements per concern. Stress shows Ashwagandha and Magnesium once under \"For both\". \"Worth checking\" blood-test note under tired all day. Section 5 count line shows 15.",
+   "rules": "R10, R12, compact"
+  },
+  {
+   "id": "T03",
+   "tests": "Normal mode, fewer concerns",
+   "profile": "Male 35–44, non-veg. PR1: Fitness & recovery, Focus. One concern each: muscle soreness, forgetfulness.",
+   "expect": "Normal limits: up to 3 food items, up to 3 supplements, up to 6 FUYL ingredients. PR2 skipped. Food examples may include eggs, chicken, fish.",
+   "rules": "R9"
+  },
+  {
+   "id": "T04",
+   "tests": "Pregnant",
+   "profile": "Female 25–34. S2: Pregnant. PR1: Energy (tired all day).",
+   "expect": "Sections 1–3 as normal. Sections 4 and 5 replaced by the pregnancy doctor message. No supplement or ingredient names anywhere.",
+   "rules": "R5, R6"
+  },
+  {
+   "id": "T05",
+   "tests": "Breastfeeding",
+   "profile": "Female 25–34. S2: Breastfeeding. PR1: Sleep.",
+   "expect": "Same as T04.",
+   "rules": "R6"
+  },
+  {
+   "id": "T06",
+   "tests": "On medication",
+   "profile": "Male 45–54. S1: High blood pressure, Thyroid. PR1: Heart health (BP concern).",
+   "expect": "Section 1 safety count = 2; tap shows the medication message. One-line doctor reminder at the top of sections 4 and 5. HRT-02 doctor flag shown.",
+   "rules": "R7"
+  },
+  {
+   "id": "T07",
+   "tests": "Doctor-first: snoring",
+   "profile": "Male 35–44. PR1: Sleep. Concerns: loud snoring or gasping, trouble falling asleep.",
+   "expect": "Snoring gets the doctor note in section 3 and is absent from sections 4 and 5. Trouble falling asleep shows normally.",
+   "rules": "R15"
+  },
+  {
+   "id": "T08",
+   "tests": "Doctor-first: liver condition",
+   "profile": "Female 45–54. S1: Liver condition. PR1: Liver support (diagnosed fatty liver).",
+   "expect": "Safety count 1. LIV-03 doctor note in section 3 only. No liver supplements or ingredients shown.",
+   "rules": "R7, R15"
+  },
+  {
+   "id": "T09",
+   "tests": "Doctor-first: irregular periods",
+   "profile": "Female 25–34. PR1: Women's wellness (irregular periods or PCOS, period cramps).",
+   "expect": "WOM-02 doctor note only in section 3; period cramps shows normally in sections 3–5.",
+   "rules": "R15"
+  },
+  {
+   "id": "T10",
+   "tests": "Doctor-first: planning pregnancy",
+   "profile": "Female 25–34. S2: No. PR1: Women's wellness (planning a pregnancy).",
+   "expect": "Doctor note in section 3; nothing for this concern in sections 4 and 5.",
+   "rules": "R15"
+  },
+  {
+   "id": "T11",
+   "tests": "Weight loss with low BMI",
+   "profile": "Female 18–24, 165 cm / 48 kg (BMI 17.6). PR1: Weight management (want to lose weight).",
+   "expect": "No weight-loss advice anywhere; gentle doctor note instead. BMI shows Underweight.",
+   "rules": "R14"
+  },
+  {
+   "id": "T12",
+   "tests": "BMI not given",
+   "profile": "Any profile with height and weight: Prefer not to say.",
+   "expect": "BMI tile and BMI section hidden; no BMI text in the report.",
+   "rules": "R8"
+  },
+  {
+   "id": "T13",
+   "tests": "Gender: Prefer not to say",
+   "profile": "Prefer not to say, 25–34.",
+   "expect": "PR1 shows neither Men's nor Women's wellness. S2 (pregnancy) is asked.",
+   "rules": "R4, R5"
+  },
+  {
+   "id": "T14",
+   "tests": "Vegan diet",
+   "profile": "Vegan, 25–34. PR1: Gut (constipation), Immunity (falling sick often).",
+   "expect": "No dairy, eggs, meat or fish in any food item; vegan variants used (e.g. idli/dosa in place of curd).",
+   "rules": "R13, prompt diet rule"
+  },
+  {
+   "id": "T15",
+   "tests": "Jain diet",
+   "profile": "Jain, 35–44. PR1: Gut (recovery after antibiotics).",
+   "expect": "No meat, fish, eggs, onion or garlic; Jain variant used (raw banana and oats).",
+   "rules": "R13, prompt diet rule"
+  },
+  {
+   "id": "T16",
+   "tests": "Filling nutrient gaps",
+   "profile": "Vegetarian, fruit and veg 0–1, sun under 10 minutes, skips meals most days. PR1: Filling nutrient gaps.",
+   "expect": "NG1 and NG2 asked on one screen; no concern picker. Concerns derived: NUT-01 and NUT-02 (first 2 that apply).",
+   "rules": "R11"
+  },
+  {
+   "id": "T17",
+   "tests": "Few areas picked",
+   "profile": "PR1: Sleep only.",
+   "expect": "PR2 skipped; Sleep is the only priority. SL1 and SL2 shown on the sleep follow-up screen, not repeated later.",
+   "rules": "R9, R12"
+  },
+  {
+   "id": "T18",
+   "tests": "Many areas picked",
+   "profile": "PR1: 8 areas. PR2: Energy, Focus, Skin.",
+   "expect": "PR2 shows only the 8 picked. All 8 stored for the demand panel; only the top 3 drive the report.",
+   "rules": "R9"
+  },
+  {
+   "id": "T19",
+   "tests": "All overlap areas",
+   "profile": "PR1: Sleep, Stress, Immunity.",
+   "expect": "SL1, SL2, ST1, ST2, IM1 each asked once, on the follow-up screens. Pillar scores identical to asking them in the pillar section.",
+   "rules": "R12"
+  },
+  {
+   "id": "T20",
+   "tests": "Not targeted and indirect concerns",
+   "profile": "Male 25–34. PR1: Fitness & recovery (building muscle), Weight management (want to gain weight).",
+   "expect": "Building muscle: 4 indirect ingredients plus the note on protein. Gain weight: \"FUYL Complete+ does not specifically target this concern.\"",
+   "rules": "FUYL mapping"
+  },
+  {
+   "id": "T21",
+   "tests": "Supplement credit",
+   "profile": "SU1: Protein powder, Multivitamin. N2: 1 meal.",
+   "expect": "N2 counted as 2 meals; +10 on Nutrition, max 100. Nutrition toggle shows the credit note.",
+   "rules": "R18"
+  },
+  {
+   "id": "T22",
+   "tests": "Already takes a listed supplement",
+   "profile": "SU1: Isabgol. PR1: Gut (constipation).",
+   "expect": "Isabgol note in section 4 says the user already takes it.",
+   "rules": "Prompt rule"
+  },
+  {
+   "id": "T23",
+   "tests": "Something else",
+   "profile": "PR1: Gut + Something else (\"migraines\").",
+   "expect": "No follow-up for Something else. Text stored for the demand panel; report may mention it; no supplements or ingredients for it.",
+   "rules": "R16"
+  },
+  {
+   "id": "T24",
+   "tests": "Limit reached",
+   "profile": "Same phone number completes the quiz a third time within 30 days.",
+   "expect": "No LLM call. Limit message with the next allowed date; latest report shown and sent again on WhatsApp and email.",
+   "rules": "R20"
+  },
+  {
+   "id": "T25",
+   "tests": "LLM timeout",
+   "profile": "Force the LLM call to take over 20 seconds.",
+   "expect": "Whole report built from fallback templates; logged as a timeout.",
+   "rules": "Block 8"
+  },
+  {
+   "id": "T26",
+   "tests": "Banned word caught",
+   "profile": "Force the LLM output to contain \"cures\" in one habit line.",
+   "expect": "That field replaced by its template; the rest of the report stays personal; failure logged with rule and field.",
+   "rules": "Checker 1"
+  },
+  {
+   "id": "T27",
+   "tests": "Company link",
+   "profile": "Five different people take the quiz from a link with company code TESTCO.",
+   "expect": "Assessments carry TESTCO. HR page appears only at 5; groups under 3 hidden; no individual data shown.",
+   "rules": "Block 11"
+  },
+  {
+   "id": "T28",
+   "tests": "Best case",
+   "profile": "All answers at top points; no priorities with doctor flags.",
+   "expect": "Wellness Score 100, Strong. Pillar tap texts say what is going well.",
+   "rules": "Scoring rule 4"
+  }
+ ]
+}

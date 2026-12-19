@@ -93,12 +93,12 @@ test.describe("admin", () => {
 
   test("sees submissions and can export a formula-safe CSV", async ({ page }) => {
     await page.goto("/admin/submissions");
-    await expect(page.getByText("riya.e2e@example.com")).toBeVisible();
+    await expect(page.getByText("assisted.riya@example.com")).toBeVisible();
     const csv = await browserFetch(page, "/admin/export");
     expect(csv.status).toBe(200);
     expect(csv.contentType).toContain("text/csv");
     expect(csv.text.split("\r\n")[0]).toContain('"email"');
-    expect(csv.text).toContain("riya.e2e@example.com");
+    expect(csv.text).toContain("assisted.riya@example.com");
   });
 
   test("a changed label image raises a dose review, which an admin clears", async ({ page }) => {
@@ -230,12 +230,14 @@ test.describe("admin", () => {
     await visitor.goto("/");
     await expect(visitor.getByRole("button", { name: "Assisted assessment" })).toBeVisible();
     await expect(visitor.getByRole("button", { name: "Start the assessment" })).toHaveCount(0);
-    // The server refuses standard starts too, not just the hidden button.
+    // The quiz page and the submit API are closed too, not just the hidden button.
+    await visitor.goto("/assessment");
+    await expect(visitor).toHaveURL(/\/$/);
     const res = await visitor.evaluate(async () => {
-      const r = await fetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ consent: true }) });
+      const r = await fetch("/api/std/submit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
       return { status: r.status, code: ((await r.json()) as { code?: string }).code };
     });
-    expect(res).toEqual({ status: 403, code: "STANDARD_OFF" });
+    expect(res).toEqual({ status: 403, code: "OFF" });
     await visitor.goto("/chat");
     await expect(visitor.getByRole("link", { name: "Prefer the standard assessment?" })).toHaveCount(0);
     await ctx.close();
@@ -250,6 +252,19 @@ test.describe("admin", () => {
     await standard.check();
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
+  });
+
+  test("standard assessment dashboard, contacts and companies load", async ({ page }) => {
+    await page.goto("/admin/standard");
+    await expect(page.getByRole("heading", { name: "Standard assessment", exact: true })).toBeVisible();
+    await expect(page.getByText("1 · Funnel")).toBeVisible();
+    await expect(page.getByText("5 · Report quality")).toBeVisible();
+    await page.goto("/admin/standard/contacts");
+    await expect(page.getByRole("cell", { name: "std.full@example.com" })).toBeVisible();
+    await page.goto("/admin/standard/contacts?view=deletions");
+    await expect(page.getByRole("cell", { name: "std.delete@example.com" })).toBeVisible();
+    await page.goto("/admin/standard/companies");
+    await expect(page.getByRole("heading", { name: "Companies", exact: true })).toBeVisible();
   });
 
   test("drop-off: shows where people leave, question by question", async ({ page }) => {

@@ -70,7 +70,7 @@ export function AssistedSettingsForm({ initial, canEdit, hasKey }: { initial: As
             className="h-4 w-4 accent-forest"
           />
           <span>
-            <span className="font-medium">Show the standard assessment (“Start the assessment”) on the welcome screen</span>
+            <span className="font-medium">Show the standard assessment (“Start the assessment”, /assessment) on the welcome screen</span>
             <span className="block text-xs text-muted">
               The tap-only version. Turning this off leaves only the assisted assessment; anyone already partway through can still finish.
             </span>

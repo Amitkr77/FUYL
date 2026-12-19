@@ -44,6 +44,8 @@ export async function POST(req: Request) {
     if ("error" in kbLoaded) throw kbLoaded.error;
     const session = loaded.value;
     if (!session) return fail("Your session has expired. Please start again.", 401, { code: "NO_SESSION" });
+    // Only the assisted (chat) assessment answers here; the old standard quiz was retired.
+    if (session.mode !== "assisted") return fail("This assessment has been replaced. Please start the new one.", 410, { code: "RETIRED" });
     if (session.status === "submitted") return fail("This assessment is finished. Start a new one to change answers.", 409, { code: "SUBMITTED" });
 
     const pace = checkPace(session);

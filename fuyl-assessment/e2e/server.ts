@@ -92,6 +92,10 @@ function fakeGroq(raw: string): { status: number; body: unknown } {
   const lastUser = [...req.messages].reverse().find((m) => m.role === "user")?.content ?? "";
   if (lastUser.includes("__ai_down")) return { status: 503, body: { error: { message: "fake outage" } } };
   // "Something else" → concerns: answer with the word match (as a well-behaved model would).
+  // Standard assessment report writer: not faked, so reports use the fallback templates (the app's own no-AI path).
+  if (req.response_format?.json_schema?.name === "fuyl_wellness_report") {
+    return { status: 503, body: { error: { message: "report writer not faked in e2e" } } };
+  }
   if (req.response_format?.json_schema?.name === "other_match") {
     const { goal, concerns } = JSON.parse(lastUser) as { goal: string; concerns: Parameters<typeof wordMatch>[0] };
     return { status: 200, body: { choices: [{ message: { content: JSON.stringify({ concerns: wordMatch(concerns, goal) }) } }], usage: { prompt_tokens: 900, completion_tokens: 10 } } };

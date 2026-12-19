@@ -30,7 +30,12 @@ export interface GroqUsage {
   completionTokens: number;
 }
 
-export async function groqJson(model: string, req: AiRequest, signal?: AbortSignal): Promise<{ data: unknown; usage: GroqUsage }> {
+export async function groqJson(
+  model: string,
+  req: AiRequest,
+  signal?: AbortSignal,
+  opts: { timeoutMs?: number; temperature?: number; reasoningEffort?: "low" | "medium" | "high" } = {},
+): Promise<{ data: unknown; usage: GroqUsage }> {
   const { GROQ_API_KEY, GROQ_BASE_URL } = env();
   if (!GROQ_API_KEY) throw new AiUnavailable("no-key", "GROQ_API_KEY is not set");
 
@@ -45,7 +50,7 @@ export async function groqJson(model: string, req: AiRequest, signal?: AbortSign
   const body: Record<string, unknown> = {
     model,
     messages,
-    temperature: 0.4,
+    temperature: opts.temperature ?? 0.4,
     max_completion_tokens: req.maxTokens,
     response_format: strict
       ? { type: "json_schema", json_schema: { name: req.schemaName, strict: true, schema: req.schema } }
@@ -53,11 +58,11 @@ export async function groqJson(model: string, req: AiRequest, signal?: AbortSign
   };
   if (/gpt-oss/i.test(model)) {
     // Keep reasoning short (latency + free-tier token limits) and out of the response.
-    body.reasoning_effort = "low";
+    body.reasoning_effort = opts.reasoningEffort ?? "low";
     body.include_reasoning = false;
   }
 
-  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS);
   let res: Response;
   try {
     res = await fetch(`${GROQ_BASE_URL.replace(/\/$/, "")}/chat/completions`, {

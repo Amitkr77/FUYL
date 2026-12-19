@@ -182,7 +182,7 @@ export function ChatStart({
           </p>
           {standard && (
             <Link
-              href="/"
+              href="/assessment"
               className="text-sm text-teal-deep underline-offset-4 hover:underline"
             >
               Prefer the standard assessment?

@@ -37,7 +37,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The PDF report renders on the server with react-pdf (kept out of the bundle) using the Inter files in assets/fonts.
   serverExternalPackages: ["@react-pdf/renderer"],
-  outputFileTracingIncludes: { "/result/[token]/pdf": ["./assets/fonts/**"] },
+  outputFileTracingIncludes: {
+    "/result/[token]/pdf": ["./assets/fonts/**"],
+    // Standard assessment: the PDF (report link and the delivery after submit) and the share card.
+    "/report/[token]/pdf": ["./assets/fonts/**", "./assets/std/**"],
+    "/report/[token]/card": ["./assets/fonts/**", "./assets/std/**"],
+    "/api/std/submit": ["./assets/fonts/**", "./assets/std/**"],
+  },
   images: {
     // Product + ingredient imagery is served from the FUYL Shopify store.
     remotePatterns: [

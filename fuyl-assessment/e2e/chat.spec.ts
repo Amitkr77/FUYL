@@ -196,7 +196,7 @@ test("under 19 stops, with the usual way back to correct the age", async ({ page
   await expect(page.getByText("Made a mistake? Use the back arrow above to change your answer.")).toBeVisible();
 });
 
-test("the assist API rejects junk, other questions, and standard sessions", async ({ page }) => {
+test("the assist API rejects junk and other questions", async ({ page }) => {
   await startAssisted(page, "assisted.api@example.com");
   const tooLong = await browserFetch(page, "/api/assist", { method: "POST", body: { key: "name", text: "x".repeat(600) } });
   expect(tooLong.status).toBe(400);
@@ -205,12 +205,6 @@ test("the assist API rejects junk, other questions, and standard sessions", asyn
   const finishEarly = await browserFetch(page, "/api/chat/finish", { method: "POST" });
   expect(finishEarly.status).toBe(409);
 
-  // A standard session can't use typed answers.
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start the assessment" }).click();
-  await page.waitForURL("**/q");
-  const std = await browserFetch(page, "/api/assist", { method: "POST", body: { key: "name", text: "Riya" } });
-  expect(std.status).toBe(403);
 });
 
 /** Quoted-printable soft line breaks would split the link; join them back. */

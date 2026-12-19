@@ -7,6 +7,10 @@ export interface EmailMessage {
   subject: string;
   html: string;
   text: string;
+  /** E.g. the report PDF. */
+  attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  /** List-Unsubscribe header (marketing opt-out link). */
+  unsubscribeUrl?: string;
 }
 
 export type EmailOutcome = { status: "sent"; id?: string } | { status: "logged" } | { status: "failed"; error: string };
@@ -57,7 +61,15 @@ export async function sendEmail(msg: EmailMessage): Promise<EmailOutcome> {
     return { status: "logged" };
   }
   try {
-    const info = await transport(e).sendMail({ from: e.EMAIL_FROM, to: msg.to, subject: msg.subject, html: msg.html, text: msg.text });
+    const info = await transport(e).sendMail({
+      from: e.EMAIL_FROM,
+      to: msg.to,
+      subject: msg.subject,
+      html: msg.html,
+      text: msg.text,
+      ...(msg.attachments ? { attachments: msg.attachments } : {}),
+      ...(msg.unsubscribeUrl ? { list: { unsubscribe: msg.unsubscribeUrl } } : {}),
+    });
     return { status: "sent", id: info.messageId };
   } catch (err) {
     // Log a safe summary; SMTP errors never include the message body.

@@ -42,7 +42,7 @@ function loadTurnstile(): Promise<void> {
   return loading;
 }
 
-export function useHumanCheck(action: "start" | "unlock") {
+export function useHumanCheck(action: "start" | "unlock" | "report") {
   const [token, setToken] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const id = useRef<string | null>(null);

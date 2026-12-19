@@ -9,7 +9,7 @@ export const AssistedSettingsSchema = z
   .object({
     /** Show "Assisted assessment" on the welcome screen. */
     enabled: z.boolean(),
-    /** Show the standard (tap-only) assessment on the welcome screen. */
+    /** Show the standard assessment (/assessment) on the welcome screen. */
     standardEnabled: z.boolean(),
     /** text — free text only; chips — free text plus tap-to-answer suggestions. */
     input: z.enum(["text", "chips"]),
@@ -34,7 +34,7 @@ export type AssistedSettings = z.infer<typeof AssistedSettingsSchema>;
 
 export const DEFAULT_ASSISTED_SETTINGS: AssistedSettings = {
   enabled: true,
-  // Only the assisted assessment is offered unless an admin turns the standard one on.
+  // Only the assisted assessment is offered until an admin turns the new standard one on.
   standardEnabled: false,
   input: "chips",
   provider: "groq",
