@@ -1,0 +1,440 @@
+"use client";
+
+import { CheckCircle2, Download, FileText, Loader2, Printer, Trash2, Upload } from "lucide-react";
+import { useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { CommissionPlan, DocumentType, ExpertDocument, Profession } from "@/lib/domain/types";
+import { dayMonthLong, inr } from "@/lib/format";
+import { DOC_LABEL, requiredDocs } from "@/lib/signup";
+import { DOC_LIMIT_MB } from "@/lib/limits";
+import { cn } from "@/lib/utils";
+import type { AgreementView, PayoutSummary } from "@/server/queries";
+import { acceptAgreement, deleteDocument, savePayout, sendAgreementOtp, uploadDocument } from "@/server/signup-actions";
+
+const inputCls = "h-14 rounded-xl bg-white/70 px-4 text-[17px]";
+
+export function StepCard({ title, intro, children }: { title: string; intro?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="glass rounded-[20px] p-6 sm:p-7">
+      <h2 className="text-[21px] font-semibold">{title}</h2>
+      {intro ? <p className="mt-2 max-w-3xl text-[16px] text-muted-foreground">{intro}</p> : null}
+      <div className="mt-6">{children}</div>
+    </section>
+  );
+}
+
+/* ------------------------------ Documents -------------------------------- */
+
+const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+export function DocumentsStep({
+  profession,
+  payoutMethod,
+  documents,
+  locked,
+}: {
+  profession: Profession;
+  payoutMethod?: "upi" | "bank";
+  documents: ExpertDocument[];
+  locked: boolean;
+}) {
+  const required = requiredDocs(profession, payoutMethod);
+  const types: DocumentType[] = [...required, ...(["degree", "registration", "pan", "cheque", "other"] as DocumentType[]).filter((t) => !required.includes(t))];
+  return (
+    <StepCard
+      title="Documents"
+      intro={`Upload clear scans or photos (PDF, JPG, PNG or WebP, up to ${DOC_LIMIT_MB} MB each). Files are stored privately and seen only by FUYL's review team.`}
+    >
+      <ul className="divide-y divide-line glass rounded-[20px]">
+        {types.map((t) => (
+          <DocRow key={t} type={t} required={required.includes(t)} files={documents.filter((d) => d.type === t)} locked={locked} />
+        ))}
+      </ul>
+      {payoutMethod !== "bank" ? (
+        <p className="mt-4 text-[15px] text-muted-foreground">If you choose bank transfer for payouts, a cancelled cheque is also needed.</p>
+      ) : null}
+    </StepCard>
+  );
+}
+
+function DocRow({ type, required, files, locked }: { type: DocumentType; required: boolean; files: ExpertDocument[]; locked: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [pending, start] = useTransition();
+  const has = files.length > 0;
+
+  const upload = (file: File) => {
+    const fd = new FormData();
+    fd.set("type", type);
+    fd.set("file", file);
+    start(async () => {
+      const r = await uploadDocument(fd);
+      if (r.ok) toast.success(`${DOC_LABEL[type]} uploaded`);
+      else toast.error(r.error);
+      if (input.current) input.current.value = "";
+    });
+  };
+  const remove = (id: string) =>
+    start(async () => {
+      const r = await deleteDocument(id);
+      if (r.ok) toast.success("Removed");
+      else toast.error(r.error);
+    });
+
+  return (
+    <li className="flex flex-wrap items-start gap-4 p-5">
+      <span className={cn("mt-0.5 grid size-9 shrink-0 place-items-center rounded-full", has ? "bg-mint text-mint-ink" : "bg-sand text-muted-foreground")}>
+        {has ? <CheckCircle2 className="size-5" aria-hidden /> : <FileText className="size-5" aria-hidden />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[17px] font-semibold">
+          {DOC_LABEL[type]} {required ? <span className="text-sm font-medium text-ember-ink">Required</span> : <span className="text-sm font-normal text-muted-foreground">Optional</span>}
+        </p>
+        {files.map((f) => (
+          <div key={f.id} className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
+            <a href={`/api/documents/${f.id}`} target="_blank" rel="noopener" className="inline-flex min-w-0 items-center gap-1.5 font-medium text-pine underline-offset-4 hover:underline">
+              <Download className="size-4 shrink-0" aria-hidden />
+              <span className="truncate">{f.filename}</span>
+            </a>
+            <span className="text-muted-foreground">{kb(f.size)}</span>
+            {locked ? null : (
+              <button type="button" onClick={() => remove(f.id)} disabled={pending} className="inline-flex items-center gap-1 text-muted-foreground hover:text-rose-ink" aria-label={`Remove ${f.filename}`}>
+                <Trash2 className="size-4" aria-hidden /> Remove
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {locked ? null : (
+        <>
+          <input
+            ref={input}
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            className="sr-only"
+            aria-label={`Upload ${DOC_LABEL[type]}`}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) upload(f);
+            }}
+          />
+          <Button type="button" variant="outline" size="lg" disabled={pending} onClick={() => input.current?.click()} className="rounded-xl">
+            {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
+            {has ? "Add another" : "Upload"}
+          </Button>
+        </>
+      )}
+    </li>
+  );
+}
+
+/* --------------------------- Agreement and plan --------------------------- */
+
+function repeatText(plan: CommissionPlan) {
+  const r = plan.repeat;
+  if (r.kind === "same") return "Same rate on repeat orders from your clients";
+  if (r.kind === "reduced") return `${r.percent}% on repeat orders from your clients`;
+  return `No commission on a client's orders after ${r.months} months`;
+}
+
+export function PlanCard({ plan }: { plan: CommissionPlan | null }) {
+  if (!plan) return <p className="rounded-xl bg-muted/70 p-5 text-[16px]">FUYL assigns your commercial terms during review.</p>;
+  if (plan.note)
+    return (
+      <div className="rounded-xl bg-ember-wash p-5 text-[16px] text-ember-ink">
+        <p className="font-semibold">{plan.name}</p>
+        <p className="mt-1">{plan.note}</p>
+      </div>
+    );
+  const rows: [string, string][] = [
+    ["Your clients (code or link)", `${plan.flatFee ? `${inr(plan.flatFee)} + ` : ""}${plan.ownPercent}% of the order`],
+    ["FUYL Free Consultation leads", `${plan.flatFee ? `${inr(plan.flatFee)} + ` : ""}${plan.fuylLeadPercent}% of the order`],
+    ["Repeat orders", repeatText(plan)],
+    ["Your clients' discount", `${plan.customerDiscountPercent}% off with your code`],
+    ["Payout", `Monthly, after a ${plan.holdDays}-day return window; minimum ${inr(plan.minPayout)}; 2% TDS`],
+  ];
+  return (
+    <div className="rounded-xl border border-line bg-white/70">
+      <p className="border-b border-line px-5 py-4 text-[17px] font-semibold">{plan.name}</p>
+      <dl className="divide-y divide-line text-[15px]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="grid gap-1 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="font-medium">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="px-5 pb-4 text-sm text-muted-foreground">Commission is on the order value after discount, excluding GST and shipping. FUYL confirms your plan at approval.</p>
+    </div>
+  );
+}
+
+export function AgreementStep({
+  agreement,
+  plan,
+  acceptedVersion,
+  acceptedAt,
+  fullName,
+  phoneMasked,
+  locked,
+  onAccepted,
+}: {
+  agreement: AgreementView;
+  plan: CommissionPlan | null;
+  acceptedVersion?: string;
+  acceptedAt?: string;
+  fullName: string;
+  phoneMasked: string;
+  locked: boolean;
+  onAccepted?: () => void;
+}) {
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
+  const [pending, start] = useTransition();
+  const current = acceptedVersion === agreement.version;
+  const all = agreement.clauses.every((c) => ticked.includes(c.id));
+
+  const send = () =>
+    start(async () => {
+      const r = await sendAgreementOtp();
+      if (!r.ok) return void toast.error(r.error);
+      setSent(true);
+      toast.success(r.devCode ? `Code sent. Dev code: ${r.devCode}` : (r.message ?? "Code sent"));
+    });
+  const accept = () =>
+    start(async () => {
+      const r = await acceptAgreement({ version: agreement.version, clauses: ticked, code });
+      if (!r.ok) return void toast.error(r.error);
+      toast.success("Agreement accepted");
+      setCode("");
+      onAccepted?.();
+    });
+
+  return (
+    <StepCard title="Agreement and commercials" intro="Your commission card and the partner agreement. Tick each key clause and accept with a code sent to your phone. We record your name, the time, IP address, device and agreement version.">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+        <div>
+          <h3 className="mb-3 text-[17px] font-semibold">Your commercials</h3>
+          <PlanCard plan={plan} />
+        </div>
+        <div className="min-w-0">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h3 className="text-[17px] font-semibold">
+              {agreement.title} <span className="font-normal text-muted-foreground">· version {agreement.version}</span>
+            </h3>
+            <a href={`/agreement/${encodeURIComponent(agreement.version)}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-[15px] font-medium text-pine hover:underline">
+              <Printer className="size-4" aria-hidden /> Print
+            </a>
+          </div>
+          <div tabIndex={0} className="max-h-80 overflow-y-auto rounded-xl border border-line bg-white/70 p-5 text-[15px] leading-relaxed whitespace-pre-line" aria-label="Agreement text">
+            {agreement.body}
+          </div>
+        </div>
+      </div>
+
+      {current ? (
+        <p className="mt-6 flex items-center gap-2 rounded-xl bg-mint p-5 text-[16px] text-mint-ink">
+          <CheckCircle2 className="size-5 shrink-0" aria-hidden />
+          Accepted by {fullName || "you"}{acceptedAt ? ` on ${dayMonthLong(acceptedAt)}` : ""} (version {agreement.version}).
+        </p>
+      ) : locked ? null : (
+        <div className="mt-6 space-y-4">
+          {acceptedVersion ? (
+            <p className="rounded-xl bg-ember-wash p-4 text-[15px] text-ember-ink">
+              FUYL published a new version of the agreement. You accepted version {acceptedVersion}; please read and accept version {agreement.version}.
+            </p>
+          ) : null}
+          <fieldset className="space-y-3">
+            <legend className="mb-2 text-[17px] font-semibold">Key clauses</legend>
+            {agreement.clauses.map((c) => (
+              <label key={c.id} className="flex items-start gap-3 rounded-xl bg-muted/60 p-4 text-[16px]">
+                <Checkbox
+                  className="mt-0.5 size-5 rounded"
+                  checked={ticked.includes(c.id)}
+                  onCheckedChange={(v) => setTicked((t) => (v ? [...t, c.id] : t.filter((x) => x !== c.id)))}
+                />
+                <span>{c.label}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="flex flex-wrap items-end gap-3">
+            <Button type="button" variant="outline" size="xl" disabled={!all || pending || !fullName} onClick={send} className="h-14 rounded-xl border border-forest/25">
+              {sent ? "Resend code" : `Send code to ${phoneMasked}`}
+            </Button>
+            {sent ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="agreement-otp" className="text-[15px] font-semibold">6-digit code</Label>
+                  <Input
+                    id="agreement-otp"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                    className={cn(inputCls, "w-40 tracking-[0.3em]")}
+                  />
+                </div>
+                <Button type="button" size="xl" disabled={pending || code.length !== 6 || !all} onClick={accept} className="h-14 rounded-xl px-7">
+                  I accept
+                </Button>
+              </>
+            ) : null}
+          </div>
+          {!fullName ? <p className="text-[15px] text-rose-ink">Add your full name in step 1 first. It goes on the agreement.</p> : null}
+          {!all ? <p className="text-[15px] text-muted-foreground">Tick every clause to continue.</p> : null}
+        </div>
+      )}
+    </StepCard>
+  );
+}
+
+/* ------------------------------- Payout ---------------------------------- */
+
+export function PayoutSummaryView({ payout }: { payout: PayoutSummary }) {
+  const rows: [string, string | undefined][] = [
+    ["Paid by", payout.method === "upi" ? "UPI" : "Bank transfer"],
+    ...(payout.method === "upi"
+      ? ([["UPI ID", payout.upiId]] as [string, string | undefined][])
+      : ([
+          ["Account holder", payout.accountName],
+          ["Account", payout.bankLast4 ? `••••${payout.bankLast4}` : undefined],
+          ["IFSC", payout.ifsc],
+        ] as [string, string | undefined][])),
+    ["PAN", payout.panLast4 ? `••••••${payout.panLast4}` : undefined],
+    ["GSTIN", payout.gstin || "Not registered"],
+    ["Billing address", payout.billingAddress],
+  ];
+  return (
+    <dl className="divide-y divide-line rounded-xl border border-line bg-white/70 text-[15px]">
+      {rows.map(([k, v]) => (
+        <div key={k} className="grid gap-1 px-5 py-3 sm:grid-cols-[180px_minmax(0,1fr)]">
+          <dt className="text-muted-foreground">{k}</dt>
+          <dd className="font-medium break-words">{v ?? "—"}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function PayoutForm({ payout, onSaved, submitLabel = "Save payout details" }: { payout: PayoutSummary | null; onSaved?: () => void; submitLabel?: string }) {
+  const [method, setMethod] = useState<"upi" | "bank">(payout?.method ?? "upi");
+  const [pending, start] = useTransition();
+  const form = useRef<HTMLFormElement>(null);
+
+  return (
+    <form
+      ref={form}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        start(async () => {
+          const r = await savePayout(null, fd);
+          if (!r.ok) return void toast.error(r.error);
+          toast.success(r.message ?? "Saved");
+          form.current?.querySelectorAll<HTMLInputElement>("input[data-secret]").forEach((i) => (i.value = ""));
+          onSaved?.();
+        });
+      }}
+      className="space-y-5"
+    >
+      <input type="hidden" name="method" value={method} />
+      <fieldset>
+        <legend className="mb-3 text-[16px] font-semibold">How should FUYL pay you?</legend>
+        <div className="grid gap-3 sm:grid-cols-2" role="radiogroup">
+          {(["upi", "bank"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={method === m}
+              onClick={() => setMethod(m)}
+              className={cn("rounded-xl border p-4 text-left", method === m ? "border border-forest/25 bg-muted/60" : "border-line bg-white/70 hover:border-sage")}
+            >
+              <span className="block text-[17px] font-semibold">{m === "upi" ? "UPI" : "Bank transfer"}</span>
+              <span className="block text-[15px] text-muted-foreground">{m === "upi" ? "Fastest. Paid to your UPI ID." : "NEFT to your account. Needs a cancelled cheque."}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid gap-5 sm:grid-cols-2">
+        {method === "upi" ? (
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="upiId" className="text-[16px] font-semibold">UPI ID</Label>
+            <Input id="upiId" name="upiId" defaultValue={payout?.upiId} placeholder="name@okbank" maxLength={60} className={inputCls} />
+          </div>
+        ) : (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="accountName" className="text-[16px] font-semibold">Account holder name</Label>
+              <Input id="accountName" name="accountName" defaultValue={payout?.accountName} maxLength={80} className={inputCls} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ifsc" className="text-[16px] font-semibold">IFSC</Label>
+              <Input id="ifsc" name="ifsc" defaultValue={payout?.ifsc} placeholder="HDFC0001234" maxLength={11} className={cn(inputCls, "uppercase")} />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="accountNumber" className="text-[16px] font-semibold">
+                Account number {payout?.bankLast4 ? <span className="font-normal text-muted-foreground">(saved ••••{payout.bankLast4}; enter it again to save changes)</span> : null}
+              </Label>
+              <Input id="accountNumber" name="accountNumber" data-secret inputMode="numeric" autoComplete="off" maxLength={18} className={inputCls} />
+            </div>
+          </>
+        )}
+        <div className="space-y-2">
+          <Label htmlFor="pan" className="text-[16px] font-semibold">
+            PAN {payout?.panLast4 ? <span className="font-normal text-muted-foreground">(saved ••••••{payout.panLast4}; enter again)</span> : null}
+          </Label>
+          <Input id="pan" name="pan" data-secret autoComplete="off" maxLength={10} placeholder="ABCDE1234F" className={cn(inputCls, "uppercase")} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="gstin" className="text-[16px] font-semibold">
+            GSTIN <span className="font-normal text-muted-foreground">(if registered)</span>
+          </Label>
+          <Input id="gstin" name="gstin" defaultValue={payout?.gstin} maxLength={15} placeholder="Optional" className={cn(inputCls, "uppercase")} />
+        </div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="billingAddress" className="text-[16px] font-semibold">Billing address</Label>
+          <Input id="billingAddress" name="billingAddress" defaultValue={payout?.billingAddress} maxLength={300} autoComplete="street-address" className={inputCls} />
+        </div>
+      </div>
+      <p className="text-[15px] text-muted-foreground">Your PAN and account number are stored encrypted. FUYL deducts 2% TDS under section 194H and issues a monthly statement.</p>
+      <Button type="submit" size="xl" disabled={pending} className="h-14 rounded-xl px-7">
+        {pending ? "Saving…" : submitLabel}
+      </Button>
+    </form>
+  );
+}
+
+export function PayoutStep({ payout, locked, onSaved }: { payout: PayoutSummary | null; locked: boolean; onSaved: () => void }) {
+  const [editing, setEditing] = useState(!payout);
+  return (
+    <StepCard title="Payout details" intro="Where FUYL sends your monthly commission.">
+      {payout && (!editing || locked) ? (
+        <div className="space-y-4">
+          <PayoutSummaryView payout={payout} />
+          {locked ? null : (
+            <Button variant="outline" size="xl" onClick={() => setEditing(true)} className="rounded-xl">
+              Change payout details
+            </Button>
+          )}
+        </div>
+      ) : locked ? (
+        <p className="text-muted-foreground">No payout details were added.</p>
+      ) : (
+        <PayoutForm
+          payout={payout}
+          submitLabel="Save and continue"
+          onSaved={() => {
+            setEditing(false);
+            onSaved();
+          }}
+        />
+      )}
+    </StepCard>
+  );
+}

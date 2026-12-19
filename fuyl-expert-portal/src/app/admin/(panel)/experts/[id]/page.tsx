@@ -1,0 +1,221 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { AdminProfileEditor, PlanAndCodes, ReviewActions, StatusActions, VerifyToggle } from "@/components/admin/expert-actions";
+import { STATUS_TONE, statusLabel } from "@/components/admin/experts-table";
+import { KV } from "@/components/admin/ui";
+import { PayoutSummaryView } from "@/components/join/steps";
+import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, Stat, td, th } from "@/components/kit";
+import { AcceptingToggle, AvailabilityTarget, BookingRules, Overrides, WeeklySchedule } from "@/components/portal/availability";
+import type { Weekday } from "@/lib/domain/types";
+import { dayMonthLong, inr, monthYear, PROFESSION_LABEL } from "@/lib/format";
+import { DOC_LABEL } from "@/lib/signup";
+import { slotsInWindows } from "@/lib/slots";
+import { getExpertDetail } from "@/server/admin-queries";
+
+export const metadata: Metadata = { title: "Expert" };
+
+const WEEK: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
+
+export default function ExpertPage(props: PageProps<"/admin/experts/[id]">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Detail params={props.params} />
+    </Suspense>
+  );
+}
+
+async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["params"] }) {
+  const { id } = await params;
+  const d = await getExpertDetail(id);
+  if (!d) notFound();
+  const { expert: e, stats } = d;
+  const inReview = ["under_review", "changes_requested", "draft"].includes(e.status);
+  const allMissing = [...d.signup.profile, ...d.signup.documents, ...d.signup.agreement, ...d.signup.payout];
+  const defaultPlan = d.plans.find((p) => p.categories.includes(e.profession))?.id;
+  const av = e.availability;
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={
+          <Link href={inReview ? "/admin/applications" : "/admin/experts"} className="hover:underline">
+            ← {inReview ? "Applications" : "Experts"}
+          </Link>
+        }
+        title={e.fullName || "(no name yet)"}
+        actions={<Pill tone={STATUS_TONE[e.status]}>{statusLabel(e.status)}</Pill>}
+      />
+      {e.statusNote ? <p className="mb-5 rounded-xl bg-ember-wash p-4 text-ember-ink">Note: {e.statusNote}</p> : null}
+      {e.reviewNote && e.status === "changes_requested" ? <p className="mb-5 rounded-xl bg-ember-wash p-4 text-ember-ink">Changes asked for: {e.reviewNote}</p> : null}
+
+      <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
+        <div className="space-y-6">
+          {inReview ? (
+            <Panel>
+              <PanelHeader title="Review" aside={e.submittedAt ? `Sent ${dayMonthLong(e.submittedAt)}` : undefined} />
+              <p className="mb-4 text-[15px]">
+                {allMissing.length ? (
+                  <span className="text-ember-ink">Still missing: {allMissing.join(", ")}.</span>
+                ) : (
+                  <span className="text-pine">Profile, documents, agreement and payout details are complete.</span>
+                )}
+              </p>
+              {e.status === "under_review" ? (
+                <ReviewActions expert={e} plans={d.plans} defaultPlanId={defaultPlan} canApprove={!allMissing.length} />
+              ) : (
+                <p className="text-muted-foreground">Actions open once they send the profile for review.</p>
+              )}
+            </Panel>
+          ) : (
+            <Panel>
+              <PanelHeader title="Status" />
+              <StatusActions expert={e} />
+            </Panel>
+          )}
+
+          <Panel>
+            <PanelHeader title="Profile" />
+            <dl className="divide-y divide-line">
+              <KV k="Profession">{PROFESSION_LABEL[e.profession]}</KV>
+              <KV k="Phone">{e.phone}</KV>
+              <KV k="Email">
+                {e.email} {e.email ? <Pill tone={e.emailVerifiedAt ? "approved" : "pending"}>{e.emailVerifiedAt ? "Verified" : "Not verified"}</Pill> : null}
+              </KV>
+              <KV k="City">{e.city}</KV>
+              <KV k="Qualification">{e.qualification}</KV>
+              <KV k="Registration no.">{e.registrationNumber}</KV>
+              <KV k="Experience">{e.yearsOfPractice}</KV>
+              <KV k="Practice">{e.practiceName}</KV>
+              <KV k="Specialisations">{e.specialisations.join(", ")}</KV>
+              <KV k="Languages">{e.languages.join(", ")}</KV>
+              <KV k="Short bio">{e.shortBio}</KV>
+              <KV k="Instagram">{e.instagram}</KV>
+              <KV k="Website">{e.website}</KV>
+              <KV k="Consultations">{e.consultationsOptIn ? "Opted in" : "Not taking consultations"}</KV>
+            </dl>
+            <div className="mt-4">
+              <AdminProfileEditor expert={e} />
+            </div>
+          </Panel>
+
+          <Panel>
+            <PanelHeader title="Documents" />
+            {d.documents.length ? (
+              <ul className="divide-y divide-line">
+                {d.documents.map((doc) => (
+                  <li key={doc.id} className="flex flex-wrap items-center gap-3 py-3">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold">{DOC_LABEL[doc.type]}</span>
+                      <a href={`/api/admin/documents/${doc.id}`} className="ml-2 text-pine hover:underline">
+                        {doc.filename}
+                      </a>
+                    </span>
+                    {doc.verifiedAt ? <Pill tone="approved">Verified {dayMonthLong(doc.verifiedAt)}</Pill> : <Pill tone="neutral">Not verified</Pill>}
+                    <VerifyToggle id={doc.id} verified={Boolean(doc.verifiedAt)} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">No documents uploaded.</p>
+            )}
+          </Panel>
+
+          {e.code ? (
+            <Panel>
+              <PanelHeader title="Availability" aside="Edits are made on the expert's behalf and logged" />
+              <AvailabilityTarget expertId={e.id}>
+                <div className="mb-5">
+                  <AcceptingToggle accepting={av.acceptingConsultations} />
+                </div>
+                <WeeklySchedule week={WEEK.map((day) => ({ day, windows: av.weekly[day], slots: slotsInWindows(av.weekly[day], av) }))} />
+                <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                  <BookingRules rules={av.rules} />
+                  <Overrides overrides={av.overrides} today={d.today} />
+                </div>
+              </AvailabilityTarget>
+            </Panel>
+          ) : null}
+        </div>
+
+        <div className="space-y-6">
+          {e.code ? (
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                <Stat label="Orders · 30 days" value={stats.orders} sub={inr(stats.revenue)} />
+                <Stat label="Commission · 30 days" value={inr(stats.commission)} />
+                <Stat label="Leads · 30 days" value={stats.assigned} sub={`${stats.completed} completed, ${stats.noShow} no-show`} />
+                <Stat label="Converted" value={stats.completed ? `${Math.round((stats.converted / stats.completed) * 100)}%` : "—"} sub={`${stats.converted} of ${stats.completed} completed`} />
+              </div>
+              <Panel>
+                <PanelHeader title="Plan and codes" aside={d.plan ? `${d.plan.name} · v${d.plan.version ?? 1}` : undefined} />
+                <PlanAndCodes expert={e} plans={d.plans} />
+                <p className="mt-4 text-sm text-muted-foreground">
+                  Link: fuyl.in/?ref={e.refSlug} · {stats.content} approved content items ·{" "}
+                  <Link href={`/admin/orders?expert=${e.id}`} className="text-pine hover:underline">
+                    their orders
+                  </Link>
+                </p>
+              </Panel>
+            </>
+          ) : null}
+
+          <Panel>
+            <PanelHeader title="Agreement" aside={d.latestAgreement ? `Current: ${d.latestAgreement}` : undefined} />
+            {d.acceptances.length ? (
+              <ul className="space-y-3 text-[15px]">
+                {d.acceptances.map((a) => (
+                  <li key={a.id} className="rounded-xl bg-muted/60 p-3">
+                    <span className="font-semibold">{a.version}</span> accepted by {a.name} on {dayMonthLong(a.acceptedAt)}
+                    <span className="block text-sm text-muted-foreground">
+                      IP {a.ip ?? "—"} · {a.clauses.length} clauses · {a.userAgent?.slice(0, 60) ?? ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">{e.agreementVersion ? `Accepted ${e.agreementVersion} (before records were kept).` : "Not accepted yet."}</p>
+            )}
+            {e.agreementVersion && d.latestAgreement && e.agreementVersion !== d.latestAgreement ? (
+              <p className="mt-3 text-sm text-ember-ink">Hasn&apos;t accepted {d.latestAgreement}: payouts are on hold.</p>
+            ) : null}
+          </Panel>
+
+          <Panel>
+            <PanelHeader title="Payout details" />
+            {d.payout ? <PayoutSummaryView payout={d.payout} /> : <p className="text-muted-foreground">Not added yet.</p>}
+          </Panel>
+
+          {d.payouts.length ? (
+            <Panel>
+              <PanelHeader title="Payouts" />
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-line">
+                    <th className={th}>Month</th>
+                    <th className={`${th} text-right`}>Net</th>
+                    <th className={th}>Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {d.payouts.map((p) => (
+                    <tr key={p.id}>
+                      <td className={td}>
+                        <Link href={`/admin/payouts/statement/${p.id}`} className="text-pine hover:underline">
+                          {monthYear(`${p.period}-01T12:00:00+05:30`)}
+                        </Link>
+                      </td>
+                      <td className={`${td} text-right tabular`}>{inr(p.net)}</td>
+                      <td className={td}>{p.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Panel>
+          ) : null}
+        </div>
+      </div>
+    </>
+  );
+}

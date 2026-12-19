@@ -1,0 +1,90 @@
+import "server-only";
+import { PRODUCT } from "@/lib/products";
+import type { StoreOrderEvent } from "../orders";
+
+/** The parts of Shopify's order payload the portal reads. */
+interface ShopifyOrder {
+  id: number | string;
+  created_at?: string;
+  cancelled_at?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  customer?: { first_name?: string | null; email?: string | null; phone?: string | null } | null;
+  shipping_address?: { first_name?: string | null; city?: string | null; address1?: string | null; zip?: string | null; phone?: string | null } | null;
+  billing_address?: { city?: string | null } | null;
+  discount_codes?: { code: string }[];
+  line_items?: { title?: string; quantity?: number }[];
+  current_subtotal_price?: string;
+  subtotal_price?: string;
+  total_tax?: string;
+  current_total_tax?: string;
+  taxes_included?: boolean;
+  note_attributes?: { name: string; value: string }[];
+  landing_site?: string | null;
+}
+
+const num = (v?: string) => (v ? Number.parseFloat(v) || 0 : 0);
+
+function refOf(o: ShopifyOrder): string | undefined {
+  const attr = o.note_attributes?.find((a) => ["ref", "fuyl_ref", "referral"].includes(a.name.toLowerCase()));
+  if (attr?.value) return attr.value;
+  if (o.landing_site) {
+    try {
+      return new URL(o.landing_site, "https://fuyl.in").searchParams.get("ref") ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Map a Shopify webhook to an order event.
+ *   orders/create          → placed
+ *   fulfillments/create|update with shipment_status "delivered" → delivered
+ *   orders/cancelled, refunds/create → returned (commission reversed)
+ * The commission base is the subtotal after discounts, excluding shipping,
+ * less tax when prices include GST.
+ */
+export function fromShopify(topic: string, body: Record<string, unknown>): StoreOrderEvent | null {
+  if (topic === "orders/create" || topic === "orders/paid") {
+    if (topic === "orders/paid") return null; // orders/create already recorded it (COD included)
+    const o = body as unknown as ShopifyOrder;
+    const subtotal = num(o.current_subtotal_price ?? o.subtotal_price);
+    const tax = num(o.current_total_tax ?? o.total_tax);
+    const net = o.taxes_included ? subtotal - tax : subtotal;
+    const items = o.line_items ?? [];
+    const addr = o.shipping_address;
+    return {
+      kind: "placed",
+      storeOrderId: String(o.id),
+      at: new Date(o.created_at ?? Date.now()),
+      customer: {
+        firstName: o.customer?.first_name ?? addr?.first_name ?? "Customer",
+        city: addr?.city ?? o.billing_address?.city ?? "",
+        phone: o.phone ?? o.customer?.phone ?? addr?.phone ?? undefined,
+        email: o.email ?? o.customer?.email ?? undefined,
+        address: addr ? `${addr.address1 ?? ""} ${addr.zip ?? ""}` : undefined,
+      },
+      product: items[0]?.title ?? PRODUCT,
+      units: items.reduce((s, i) => s + (i.quantity ?? 0), 0) || 1,
+      netValue: Math.max(0, net),
+      code: o.discount_codes?.[0]?.code,
+      ref: refOf(o),
+    };
+  }
+  if (topic === "fulfillments/create" || topic === "fulfillments/update") {
+    const f = body as { order_id?: number | string; shipment_status?: string | null; updated_at?: string };
+    if (f.shipment_status !== "delivered" || !f.order_id) return null;
+    return { kind: "delivered", storeOrderId: String(f.order_id), at: new Date(f.updated_at ?? Date.now()) };
+  }
+  if (topic === "orders/cancelled") {
+    const o = body as unknown as ShopifyOrder;
+    return { kind: "returned", storeOrderId: String(o.id), at: new Date(o.cancelled_at ?? Date.now()) };
+  }
+  if (topic === "refunds/create") {
+    const r = body as { order_id?: number | string; created_at?: string };
+    return r.order_id ? { kind: "returned", storeOrderId: String(r.order_id), at: new Date(r.created_at ?? Date.now()) } : null;
+  }
+  return null;
+}

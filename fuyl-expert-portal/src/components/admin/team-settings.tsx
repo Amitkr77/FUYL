@@ -1,0 +1,110 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { useAction } from "@/components/use-action";
+import type { AdminUser, Settings } from "@/lib/domain/types";
+import { addAdmin, saveSettings, updateAdmin } from "@/server/admin-actions";
+import { ActButton } from "./ui";
+
+const field = "h-11 w-full rounded-xl border border-line bg-white/70 px-3 text-[15px]";
+
+export function AddAdminForm() {
+  const { pending, run } = useAction();
+  return (
+    <form
+      className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_160px_auto] sm:items-end"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const el = e.currentTarget;
+        const fd = new FormData(el);
+        run(() => addAdmin(fd), () => el.reset());
+      }}
+    >
+      <label className="text-[14px]">
+        <span className="mb-1 block text-muted-foreground">Name</span>
+        <input name="name" className={field} required />
+      </label>
+      <label className="text-[14px]">
+        <span className="mb-1 block text-muted-foreground">Mobile (sign-in)</span>
+        <input name="phone" inputMode="numeric" className={field} required placeholder="98765 43210" />
+      </label>
+      <label className="text-[14px]">
+        <span className="mb-1 block text-muted-foreground">Email (alerts, tests)</span>
+        <input name="email" type="email" className={field} />
+      </label>
+      <label className="text-[14px]">
+        <span className="mb-1 block text-muted-foreground">Role</span>
+        <select name="role" className={field} defaultValue="admin">
+          <option value="admin">Admin</option>
+          <option value="super_admin">Super admin</option>
+        </select>
+      </label>
+      <Button type="submit" disabled={pending} className="h-11">
+        Add
+      </Button>
+    </form>
+  );
+}
+
+export function AdminRowActions({ a, self }: { a: AdminUser; self: boolean }) {
+  if (self) return <span className="text-[14px] text-muted-foreground">You</span>;
+  return (
+    <div className="flex flex-wrap justify-end gap-2">
+      <ActButton action={() => updateAdmin(a.id, { role: a.role === "super_admin" ? "admin" : "super_admin" })}>
+        {a.role === "super_admin" ? "Make admin" : "Make super admin"}
+      </ActButton>
+      <ActButton
+        action={() => updateAdmin(a.id, { active: !a.active })}
+        variant={a.active ? "ghost" : "outline"}
+        confirm={a.active ? `Remove ${a.name}'s access? They are signed out now.` : undefined}
+      >
+        {a.active ? "Remove access" : "Restore access"}
+      </ActButton>
+    </div>
+  );
+}
+
+function Field({ name, label, hint, value, type = "number" }: { name: keyof Settings; label: string; hint: string; value?: string | number; type?: string }) {
+  return (
+    <label className="block text-[14px]">
+      <span className="mb-1 block font-medium">{label}</span>
+      <input name={name} type={type} defaultValue={value ?? ""} className={field} step={type === "number" ? "any" : undefined} />
+      <span className="mt-1 block text-[13px] text-muted-foreground">{hint}</span>
+    </label>
+  );
+}
+
+export function SettingsForm({ s }: { s: Settings }) {
+  const { pending, run } = useAction();
+  return (
+    <form
+      className="space-y-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        run(() => saveSettings(fd));
+      }}
+    >
+      <fieldset className="grid gap-5 sm:grid-cols-2">
+        <legend className="mb-3 text-[17px] font-semibold">Free Consultations</legend>
+        <Field name="holdHours" label="Hold an unconfirmed slot for (hours)" hint="After this the slot opens again and the team is alerted." value={s.holdHours} />
+        <Field name="confirmWithin" type="text" label="Confirmation promise shown to visitors" hint='For example "4 working hours". Shown on the booking page.' value={s.confirmWithin} />
+      </fieldset>
+      <fieldset className="grid gap-5 sm:grid-cols-2">
+        <legend className="mb-3 text-[17px] font-semibold">Attribution and payouts</legend>
+        <Field name="attributionDays" label="Credit a consultation lead's order within (days)" hint="Orders by a visitor this long after their call go to the expert." value={s.attributionDays} />
+        <Field name="payoutDay" label="Payout day of the month" hint="Shown to experts; prepare the batch a few days before." value={s.payoutDay} />
+        <Field name="tdsPercent" label="TDS rate (%)" hint="Section 194H. Confirm with your CA." value={s.tdsPercent} />
+        <Field name="tdsThreshold" label="TDS threshold per financial year (₹)" hint="TDS starts once an expert's commission in the year passes this, with catch-up on the earlier amount." value={s.tdsThreshold} />
+      </fieldset>
+      <fieldset className="grid gap-5 sm:grid-cols-2">
+        <legend className="mb-3 text-[17px] font-semibold">Team alerts</legend>
+        <Field name="adminAlertEmail" type="email" label="Alert email" hint="New requests, expired holds and new applications." value={s.adminAlertEmail} />
+        <Field name="adminAlertPhone" type="text" label="Alert WhatsApp number" hint="Optional. Gets the same alerts on WhatsApp." value={s.adminAlertPhone?.replace(/^\+91/, "")} />
+      </fieldset>
+      <Button type="submit" disabled={pending}>
+        Save settings
+      </Button>
+    </form>
+  );
+}

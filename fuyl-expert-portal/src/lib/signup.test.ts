@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { toE164, maskPhone } from "./phone";
+import { missing, requiredDocs } from "./signup";
+
+const expert = {
+  fullName: "Ananya Rao",
+  email: "a@example.com",
+  emailVerifiedAt: "2026-12-01T00:00:00.000Z",
+  city: "Kochi",
+  qualification: "M.Sc. Clinical Nutrition",
+  shortBio: "Clinical dietitian.",
+  languages: ["English"],
+  profession: "dietitian" as const,
+  registrationNumber: "",
+  agreementVersion: "v1.0",
+};
+
+describe("requiredDocs", () => {
+  it("asks doctors for registration proof", () => {
+    expect(requiredDocs("doctor")).toEqual(["degree", "registration", "pan"]);
+    expect(requiredDocs("dietitian")).toEqual(["degree", "pan"]);
+  });
+  it("adds a cancelled cheque for bank payouts", () => {
+    expect(requiredDocs("yoga_instructor", "bank")).toContain("cheque");
+    expect(requiredDocs("yoga_instructor", "upi")).not.toContain("cheque");
+  });
+});
+
+describe("missing", () => {
+  const docs = [{ type: "degree" as const }, { type: "pan" as const }];
+  it("is complete when every step is done", () => {
+    expect(missing({ expert, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" }).complete).toBe(true);
+  });
+  it("lists what each step still needs", () => {
+    const m = missing({ expert: { ...expert, email: "", agreementVersion: "v0.9" }, documents: docs, payoutMethod: "bank", agreementVersion: "v1.0" });
+    expect(m.profile).toEqual(["email"]);
+    expect(m.documents).toEqual(["cancelled cheque"]);
+    expect(m.agreement).toHaveLength(1);
+    expect(m.complete).toBe(false);
+  });
+  it("needs the email confirmed", () => {
+    const m = missing({ expert: { ...expert, emailVerifiedAt: undefined }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" });
+    expect(m.profile).toEqual(["confirm your email (use the link we sent)"]);
+  });
+  it("needs a registration number from doctors", () => {
+    const m = missing({ expert: { ...expert, profession: "doctor" }, documents: [...docs, { type: "registration" }], payoutMethod: "upi", agreementVersion: "v1.0" });
+    expect(m.profile).toEqual(["medical council registration number"]);
+  });
+});
+
+describe("phone", () => {
+  it("normalises Indian mobile numbers", () => {
+    expect(toE164("98765 00001")).toBe("+919876500001");
+    expect(toE164("+91-98765-00001")).toBe("+919876500001");
+    expect(toE164("09876500001")).toBe("+919876500001");
+    expect(toE164("12345")).toBeNull();
+    expect(toE164("5876500001")).toBeNull();
+  });
+  it("masks all but the edges", () => {
+    expect(maskPhone("+919876500001")).toBe("+91 98XXX X0001");
+  });
+});

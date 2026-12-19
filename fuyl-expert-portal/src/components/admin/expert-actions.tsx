@@ -1,0 +1,175 @@
+"use client";
+
+import { X } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { useAction } from "@/components/use-action";
+import { ProfileForm, type ProfileInitial } from "@/components/join/profile-step";
+import type { CommissionPlan, Expert } from "@/lib/domain/types";
+import {
+  addExtraCode,
+  adminSaveProfile,
+  approveExpert,
+  assignPlan,
+  removeExtraCode,
+  requestChanges,
+  setDocumentVerified,
+  setExpertStatus,
+} from "@/server/admin-actions";
+import { ActButton, AskButton } from "./ui";
+
+const selectCls = "w-full [&_select]:h-11 [&_select]:rounded-xl [&_select]:bg-white [&_select]:pl-4 [&_select]:text-[15px]";
+
+export function ReviewActions({ expert, plans, defaultPlanId, canApprove }: { expert: Expert; plans: CommissionPlan[]; defaultPlanId?: string; canApprove: boolean }) {
+  const [planId, setPlanId] = useState(defaultPlanId ?? plans[0]?.id ?? "");
+  const [code, setCode] = useState("");
+  const { pending, run } = useAction();
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="approve-plan">Commission plan</Label>
+          <NativeSelect id="approve-plan" value={planId} onChange={(e) => setPlanId(e.target.value)} className={selectCls}>
+            {plans.map((p) => (
+              <NativeSelectOption key={p.id} value={p.id}>
+                {p.name} (v{p.version ?? 1})
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="approve-code">Discount code (optional)</Label>
+          <Input id="approve-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Generated from their name" className="h-11 bg-white/70 font-mono" />
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={pending || !canApprove || !planId} onClick={() => run(() => approveExpert(expert.id, { planId, code }))}>
+          Approve
+        </Button>
+        <AskButton
+          label="Request changes"
+          title={`Send ${expert.fullName}'s profile back`}
+          description="They see this note in their signup and get it on WhatsApp and email."
+          field="What needs to change"
+          multiline
+          submitLabel="Send back"
+          onSubmit={(note) => requestChanges(expert.id, note)}
+        />
+        <AskButton
+          label="Reject"
+          variant="destructive"
+          title={`Reject ${expert.fullName}'s application`}
+          description="Their account is closed and they're emailed the reason."
+          field="Reason"
+          multiline
+          submitLabel="Reject"
+          onSubmit={(note) => setExpertStatus(expert.id, "suspended", note)}
+        />
+      </div>
+      {!canApprove ? <p className="text-sm text-ember-ink">Their signup isn&apos;t complete yet (see the checklist), so it can&apos;t be approved.</p> : null}
+    </div>
+  );
+}
+
+export function StatusActions({ expert }: { expert: Expert }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {expert.status !== "active" && expert.code ? <ActButton action={() => setExpertStatus(expert.id, "active", "")}>Reactivate</ActButton> : null}
+      {expert.status === "active" ? (
+        <AskButton
+          label="Pause"
+          title={`Pause ${expert.fullName}`}
+          description="Paused experts keep their code and earnings but get no new consultation leads."
+          field="Reason"
+          submitLabel="Pause"
+          onSubmit={(note) => setExpertStatus(expert.id, "paused", note)}
+        />
+      ) : null}
+      {expert.status !== "suspended" ? (
+        <AskButton
+          label="Suspend"
+          variant="destructive"
+          title={`Suspend ${expert.fullName}`}
+          description="They're signed out and can't sign in. Earned commission is kept for payout."
+          field="Reason"
+          multiline
+          submitLabel="Suspend"
+          onSubmit={(note) => setExpertStatus(expert.id, "suspended", note)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function PlanAndCodes({ expert, plans }: { expert: Expert; plans: CommissionPlan[] }) {
+  const [planId, setPlanId] = useState(expert.commissionPlanId ?? "");
+  const { pending, run } = useAction();
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-60 flex-1 space-y-1.5">
+          <Label htmlFor="plan">Commission plan</Label>
+          <NativeSelect id="plan" value={planId} onChange={(e) => setPlanId(e.target.value)} className={selectCls}>
+            {plans.map((p) => (
+              <NativeSelectOption key={p.id} value={p.id}>
+                {p.name} (v{p.version ?? 1})
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <Button variant="outline" disabled={pending || planId === expert.commissionPlanId} onClick={() => run(() => assignPlan(expert.id, planId))}>
+          Assign
+        </Button>
+      </div>
+      <div>
+        <p className="mb-2 text-[15px] font-semibold">Codes</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {expert.code ? <span className="rounded-full bg-forest px-3 py-1 font-mono text-sm text-white">{expert.code}</span> : null}
+          {(expert.extraCodes ?? []).map((c) => (
+            <span key={c} className="inline-flex items-center gap-1 rounded-full bg-mint px-3 py-1 font-mono text-sm text-mint-ink">
+              {c}
+              <button type="button" aria-label={`Remove ${c}`} onClick={() => run(() => removeExtraCode(expert.id, c))}>
+                <X className="size-3.5" />
+              </button>
+            </span>
+          ))}
+          {expert.code ? (
+            <AskButton
+              label="+ Campaign code"
+              title="Add a campaign code"
+              description="Orders using it credit this expert. Create the same code in the store too."
+              field="Code"
+              placeholder="e.g. ANANYADIWALI"
+              submitLabel="Add code"
+              onSubmit={(c) => addExtraCode(expert.id, c)}
+            />
+          ) : (
+            <span className="text-sm text-muted-foreground">Created when approved.</span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function VerifyToggle({ id, verified }: { id: string; verified: boolean }) {
+  return (
+    <ActButton action={() => setDocumentVerified(id, !verified)} variant={verified ? "ghost" : "outline"}>
+      {verified ? "Unverify" : "Mark verified"}
+    </ActButton>
+  );
+}
+
+export function AdminProfileEditor({ expert }: { expert: ProfileInitial & { id: string } }) {
+  const [open, setOpen] = useState(false);
+  if (!open)
+    return (
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        Edit profile
+      </Button>
+    );
+  return <ProfileForm initial={expert} mode="admin" save={(fd) => adminSaveProfile(expert.id, fd)} onSaved={() => setOpen(false)} />;
+}

@@ -1,0 +1,33 @@
+import { ingestOrderEvent } from "@/server/orders";
+import { env } from "@/server/env";
+import { firstDelivery, forgetDelivery, hmacMatches } from "@/server/webhooks/verify";
+import { fromShopify } from "@/server/webhooks/shopify";
+
+/** Shopify order webhooks, signed with X-Shopify-Hmac-Sha256 (base64 HMAC of the raw body). */
+export async function POST(req: Request) {
+  const secret = env().SHOPIFY_WEBHOOK_SECRET;
+  if (!secret) return Response.json({ error: "Shopify webhooks are not configured" }, { status: 503 });
+  const raw = await req.text();
+  if (!hmacMatches(raw, secret, req.headers.get("x-shopify-hmac-sha256"), "base64")) return Response.json({ error: "Bad signature" }, { status: 401 });
+
+  const topic = req.headers.get("x-shopify-topic") ?? "";
+  const id = req.headers.get("x-shopify-webhook-id") ?? req.headers.get("x-shopify-event-id") ?? "";
+  if (id && !(await firstDelivery(id, "shopify", topic))) return Response.json({ ok: true, duplicate: true });
+
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return Response.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const ev = fromShopify(topic, body);
+  if (!ev) return Response.json({ ok: true, ignored: topic });
+  try {
+    return Response.json({ ok: true, ...(await ingestOrderEvent(ev, "shopify")) });
+  } catch (err) {
+    // Let Shopify retry: forget this delivery so the retry is processed.
+    if (id) await forgetDelivery(id, "shopify");
+    console.error("[webhook:shopify]", err);
+    return Response.json({ error: "Could not process" }, { status: 500 });
+  }
+}

@@ -1,0 +1,374 @@
+"use client";
+
+import { Dumbbell, HeartPulse, MessageSquareText, PersonStanding, Soup, Stethoscope, type LucideIcon } from "lucide-react";
+import { useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import type { Expert, Profession } from "@/lib/domain/types";
+import { PROFESSION_LABEL } from "@/lib/format";
+import { YEARS } from "@/lib/signup";
+import { cn } from "@/lib/utils";
+import type { ActionResult } from "@/server/actions";
+import { saveProfile } from "@/server/signup-actions";
+
+interface ProfessionInfo {
+  icon: LucideIcon;
+  blurb: string;
+  verify: string;
+  consults: string;
+  qualifications: string[];
+  regLabel: string;
+  regHint: string;
+  regPlaceholder: string;
+  practiceLabel: string;
+  specialisations: string[];
+}
+
+const NUTRITION_SPECS = ["Diabetes care", "Sports nutrition", "Weight management", "Gut health", "PCOS", "Pregnancy and postpartum", "Healthy ageing"];
+
+export const PROFESSIONS: Record<Profession, ProfessionInfo> = {
+  nutritionist: {
+    icon: HeartPulse, blurb: "Nutrition degree or certification", verify: "Degree or certificate", consults: "Yes",
+    qualifications: ["B.Sc. Nutrition and Dietetics", "M.Sc. Clinical Nutrition", "M.Sc. Food Science and Nutrition", "Certified nutritionist", "Other"],
+    regLabel: "Registration number", regHint: "(if any)", regPlaceholder: "Optional", practiceLabel: "Clinic or practice name", specialisations: NUTRITION_SPECS,
+  },
+  dietitian: {
+    icon: Soup, blurb: "Registered dietitian, clinical or sports", verify: "Degree; IDA number if any", consults: "Yes",
+    qualifications: ["B.Sc. Nutrition and Dietetics", "M.Sc. Food Science and Nutrition", "M.Sc. Clinical Nutrition", "PG Diploma in Dietetics", "Other"],
+    regLabel: "Registration number", regHint: "(IDA, if registered)", regPlaceholder: "e.g. IDA-XXXXX", practiceLabel: "Clinic, hospital or practice name", specialisations: NUTRITION_SPECS,
+  },
+  doctor: {
+    icon: Stethoscope, blurb: "MBBS, MD, BAMS, BHMS and others", verify: "Medical council registration", consults: "Yes, separate terms",
+    qualifications: ["MBBS", "MD", "BAMS", "BHMS", "Other"],
+    regLabel: "Medical council registration number", regHint: "", regPlaceholder: "e.g. MCI-XXXXXX", practiceLabel: "Clinic or hospital name",
+    specialisations: ["General medicine", "Diabetes care", "Gut health", "Women's health", "Lifestyle medicine", "Healthy ageing"],
+  },
+  gym_trainer: {
+    icon: Dumbbell, blurb: "Certified fitness or strength coach", verify: "Certification or gym letter", consults: "No",
+    qualifications: ["ACE", "K11", "REPS", "NASM", "Gym letter", "Other"],
+    regLabel: "Certificate number", regHint: "(if any)", regPlaceholder: "Optional", practiceLabel: "Gym or studio name",
+    specialisations: ["Strength", "Weight loss", "Fitness recovery", "Sports performance", "Mobility"],
+  },
+  yoga_instructor: {
+    icon: PersonStanding, blurb: "YCB, RYT or equivalent certification", verify: "Certification", consults: "No",
+    qualifications: ["YCB", "RYT 200", "RYT 500", "Other"],
+    regLabel: "Certificate number", regHint: "(if any)", regPlaceholder: "Optional", practiceLabel: "Studio name",
+    specialisations: ["Hatha", "Vinyasa", "Prenatal", "Stress and sleep", "Therapeutic yoga"],
+  },
+  life_coach: {
+    icon: MessageSquareText, blurb: "Wellness or life coaching practice", verify: "Certification or portfolio", consults: "No",
+    qualifications: ["ICF certified", "Other certification", "Portfolio"],
+    regLabel: "Certificate number", regHint: "(if any)", regPlaceholder: "Optional", practiceLabel: "Practice name",
+    specialisations: ["Stress and sleep", "Habits", "Mindset", "Work-life balance"],
+  },
+};
+
+export const PROFESSION_ORDER: Profession[] = ["nutritionist", "dietitian", "doctor", "gym_trainer", "yoga_instructor", "life_coach"];
+const LANGS = ["English", "Hindi", "Malayalam", "Tamil", "Gujarati", "Marathi", "Bengali", "Kannada", "Telugu"];
+const SHOWN_AS: Record<Profession, string> = {
+  nutritionist: "Nutritionist",
+  dietitian: "Dietitian",
+  doctor: "Doctor",
+  gym_trainer: "Fitness coach",
+  yoga_instructor: "Yoga instructor",
+  life_coach: "Wellness coach",
+};
+
+const inputCls = "h-14 rounded-xl bg-white/70 px-4 text-[17px]";
+const selectCls = "w-full [&_select]:h-14 [&_select]:rounded-xl [&_select]:bg-white [&_select]:pl-5 [&_select]:text-[17px]";
+
+function Chips({ options, value, onChange, label, disabled }: { options: string[]; value: string[]; onChange: (v: string[]) => void; label: string; disabled?: boolean }) {
+  const all = [...options, ...value.filter((v) => !options.includes(v))];
+  return (
+    <fieldset disabled={disabled}>
+      <legend className="mb-3 text-[16px] font-semibold">{label}</legend>
+      <div className="flex flex-wrap gap-2.5">
+        {all.map((o) => {
+          const on = value.includes(o);
+          return (
+            <button
+              key={o}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}
+              className={cn("rounded-full border px-4 py-2.5 text-[16px] font-medium disabled:opacity-60", on ? "border-pine bg-mint" : "border-line bg-white/70 hover:border-sage")}
+            >
+              {o}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => {
+            const v = window.prompt(`Add ${label.toLowerCase()}`)?.trim().slice(0, 40);
+            if (v && !all.includes(v)) onChange([...value, v]);
+          }}
+          className="rounded-full border border-line bg-white/70 px-4 py-2.5 text-[16px] font-medium hover:border-sage disabled:opacity-60"
+        >
+          + Add
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
+export function ProfessionTable({ current }: { current: Profession }) {
+  return (
+    <aside className="h-fit glass rounded-[20px] p-6 sm:p-7">
+      <h2 className="mb-4 text-[20px] font-semibold">What each profession needs</h2>
+      <table className="w-full text-[15px]">
+        <thead className="text-left text-muted-foreground">
+          <tr className="border-b border-line">
+            <th className="py-3 pr-3 font-semibold">Profession</th>
+            <th className="py-3 pr-3 font-semibold">We verify</th>
+            <th className="py-3 font-semibold">Free Consultations</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {PROFESSION_ORDER.map((p) => (
+            <tr key={p} className={cn(p === current && "bg-muted/70")}>
+              <td className="py-3 pr-3 pl-1 font-semibold">{PROFESSION_LABEL[p]}</td>
+              <td className="py-3 pr-3">{PROFESSIONS[p].verify}</td>
+              <td className="py-3">{PROFESSIONS[p].consults}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-5 text-[15px] text-muted-foreground">
+        All professions get a discount code, referral link, earnings dashboard and content uploads. PAN and bank or UPI details are needed for payouts.
+      </p>
+    </aside>
+  );
+}
+
+export type ProfileInitial = Pick<
+  Expert,
+  | "profession"
+  | "fullName"
+  | "email"
+  | "city"
+  | "qualification"
+  | "registrationNumber"
+  | "yearsOfPractice"
+  | "practiceName"
+  | "specialisations"
+  | "languages"
+  | "shortBio"
+  | "instagram"
+  | "website"
+  | "consultationsOptIn"
+  | "status"
+>;
+
+/**
+ * The profile form. `mode="join"` is signup step 1 (profession can change);
+ * `mode="edit"` is an approved expert editing (profession locked).
+ */
+export function ProfileForm({
+  initial,
+  mode,
+  locked = false,
+  onSaved,
+  onProfessionChange,
+  save,
+}: {
+  initial: ProfileInitial;
+  /** join: signup step 1. edit: an approved expert (profession locked). admin: FUYL editing on the expert's behalf. */
+  mode: "join" | "edit" | "admin";
+  save?: (form: FormData) => Promise<ActionResult>;
+  locked?: boolean;
+  onSaved?: (andContinue: boolean) => void;
+  onProfessionChange?: (p: Profession) => void;
+}) {
+  const fresh = initial.status === "draft" && !initial.fullName;
+  const [profession, setProfession] = useState<Profession>(initial.profession);
+  const [specs, setSpecs] = useState<string[]>(initial.specialisations ?? []);
+  const [langs, setLangs] = useState<string[]>(initial.languages?.length ? initial.languages : ["English"]);
+  const [bio, setBio] = useState(initial.shortBio ?? "");
+  const [consults, setConsults] = useState(fresh ? true : initial.consultationsOptIn);
+  const [pending, start] = useTransition();
+  const form = useRef<HTMLFormElement>(null);
+  const info = PROFESSIONS[profession];
+  const canConsult = info.consults !== "No";
+  const professionLocked = locked || mode === "edit";
+
+  // Submitted by hand: a form `action` would make React reset every field afterwards.
+  const submit = (andContinue: boolean) => {
+    if (!form.current) return;
+    const fd = new FormData(form.current);
+    start(async () => {
+      const r = save ? await save(fd) : await saveProfile(null, fd);
+      if (!r.ok) return void toast.error(r.error);
+      toast.success(andContinue ? "Saved" : (r.message ?? "Saved"));
+      onSaved?.(andContinue);
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="glass rounded-[20px] p-6 sm:p-7">
+        <h2 className="mb-5 text-[21px] font-semibold">{mode === "edit" ? "Your profession" : "What is your profession?"}</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Profession">
+          {PROFESSION_ORDER.map((p) => {
+            const P = PROFESSIONS[p];
+            const on = p === profession;
+            return (
+              <button
+                key={p}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                disabled={professionLocked && !on}
+                onClick={() => {
+                  if (p === profession) return;
+                  setProfession(p);
+                  setSpecs([]);
+                  onProfessionChange?.(p);
+                }}
+                className={cn(
+                  "relative rounded-2xl border p-5 text-left transition-colors disabled:opacity-45",
+                  on ? "border border-forest/25 bg-muted/60" : "border-line bg-white/70 hover:border-sage",
+                )}
+              >
+                <span className={cn("absolute top-4 right-4 grid size-6 place-items-center rounded-full border-2", on ? "border-forest" : "border-muted-foreground/40")}>
+                  {on ? <span className="size-3 rounded-full bg-forest" /> : null}
+                </span>
+                <P.icon className="size-7 text-pine" strokeWidth={1.6} aria-hidden />
+                <span className="mt-3 block text-[18px] font-semibold">{PROFESSION_LABEL[p]}</span>
+                <span className="mt-1 block text-[15px] text-muted-foreground">{P.blurb}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-5 text-[15px] text-muted-foreground">
+          Shown on your public profile as <strong className="text-foreground">{SHOWN_AS[profession]}</strong>.{" "}
+          {mode === "edit" ? "To change your profession, contact FUYL; it needs a new review." : "Practise more than one? Choose your main profession and add the others under specialisations."}
+        </p>
+        {profession === "doctor" ? (
+          <p className="mt-3 rounded-xl bg-ember-wash p-4 text-[15px] text-ember-ink">
+            Doctors join on separate terms (consultation fee or content honorarium, no per-order commission) because of NMC conduct rules. FUYL will contact you before approval.
+          </p>
+        ) : null}
+      </section>
+
+      <form
+        ref={form}
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit(false);
+        }}
+        className="glass rounded-[20px] p-6 sm:p-7"
+      >
+        <fieldset disabled={locked} className="contents">
+          <h2 className="mb-5 text-[21px] font-semibold">Your {PROFESSION_LABEL[profession].toLowerCase()} profile</h2>
+          <input type="hidden" name="profession" value={profession} />
+          <input type="hidden" name="specialisations" value={specs.join("|")} />
+          <input type="hidden" name="languages" value={langs.join("|")} />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="fullName" className="text-[16px] font-semibold">Full name</Label>
+              <Input id="fullName" name="fullName" autoComplete="name" required maxLength={80} defaultValue={initial.fullName} className={inputCls} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email" className="text-[16px] font-semibold">Email</Label>
+              <Input id="email" name="email" type="email" autoComplete="email" maxLength={120} defaultValue={initial.email} placeholder="you@example.com" className={inputCls} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="city" className="text-[16px] font-semibold">City</Label>
+              <Input id="city" name="city" autoComplete="address-level2" maxLength={60} defaultValue={initial.city} className={inputCls} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="qualification" className="text-[16px] font-semibold">Highest qualification</Label>
+              <NativeSelect
+                id="qualification"
+                name="qualification"
+                key={profession}
+                defaultValue={info.qualifications.includes(initial.qualification) ? initial.qualification : ""}
+                className={selectCls}
+              >
+                <NativeSelectOption value="" disabled>Choose…</NativeSelectOption>
+                {info.qualifications.map((q) => (
+                  <NativeSelectOption key={q} value={q}>{q}</NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="registrationNumber" className="text-[16px] font-semibold">
+                {info.regLabel} {info.regHint ? <span className="font-normal text-muted-foreground">{info.regHint}</span> : null}
+              </Label>
+              <Input id="registrationNumber" name="registrationNumber" maxLength={40} defaultValue={initial.registrationNumber} placeholder={info.regPlaceholder} className={inputCls} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="yearsOfPractice" className="text-[16px] font-semibold">Years of practice</Label>
+              <NativeSelect id="yearsOfPractice" name="yearsOfPractice" defaultValue={initial.yearsOfPractice || "1 – 3 years"} className={selectCls}>
+                {YEARS.map((y) => (
+                  <NativeSelectOption key={y} value={y}>{y}</NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="practiceName" className="text-[16px] font-semibold">{info.practiceLabel}</Label>
+              <Input id="practiceName" name="practiceName" maxLength={80} defaultValue={initial.practiceName} placeholder="Optional" className={inputCls} />
+            </div>
+          </div>
+
+          <div className="mt-6 space-y-6">
+            <Chips label="Specialisations" options={info.specialisations} value={specs} onChange={setSpecs} disabled={locked} />
+            <Chips label="Languages you consult in" options={LANGS.slice(0, 5)} value={langs} onChange={setLangs} disabled={locked} />
+            <div className="space-y-2">
+              <Label htmlFor="shortBio" className="text-[16px] font-semibold">
+                Short bio <span className="font-normal text-muted-foreground">(300 characters, shown on your FUYL profile)</span>
+              </Label>
+              <Textarea id="shortBio" name="shortBio" rows={4} maxLength={300} value={bio} onChange={(e) => setBio(e.target.value)} className="rounded-xl bg-white/70 p-4 text-[17px]" />
+              <p className="text-right text-sm text-muted-foreground tabular">{bio.length}/300</p>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="instagram" className="text-[16px] font-semibold">Instagram</Label>
+                <Input id="instagram" name="instagram" maxLength={40} defaultValue={initial.instagram} placeholder="@handle" className={inputCls} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="website" className="text-[16px] font-semibold">LinkedIn or website</Label>
+                <Input id="website" name="website" type="url" maxLength={200} defaultValue={initial.website} placeholder="https://" className={inputCls} />
+              </div>
+            </div>
+            {canConsult ? (
+              <label className="flex items-start gap-4 rounded-xl bg-muted/70 p-5">
+                <Checkbox className="mt-0.5 size-6 rounded-md" checked={consults} disabled={locked} onCheckedChange={(v) => setConsults(Boolean(v))} />
+                <input type="hidden" name="consultationsOptIn" value={consults ? "on" : ""} />
+                <span>
+                  <span className="block text-[17px] font-semibold">I&apos;d like to take FUYL Free Consultations</span>
+                  <span className="block text-[15px] text-muted-foreground">20-minute calls with leads FUYL assigns to you. You set your hours after approval.</span>
+                </span>
+              </label>
+            ) : null}
+          </div>
+
+          {locked ? null : (
+            <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
+              {mode === "join" ? (
+                <>
+                  <Button type="submit" variant="outline" size="xl" disabled={pending} className="h-14 rounded-xl border border-forest/25 px-6 text-[17px]">
+                    Save draft
+                  </Button>
+                  <Button type="button" size="xl" disabled={pending} className="h-14 rounded-xl px-7 text-[17px]" onClick={() => submit(true)}>
+                    Continue to documents
+                  </Button>
+                </>
+              ) : (
+                <Button type="submit" size="xl" disabled={pending} className="ml-auto h-14 rounded-xl px-7 text-[17px]">
+                  {pending ? "Saving…" : "Save changes"}
+                </Button>
+              )}
+            </div>
+          )}
+        </fieldset>
+      </form>
+    </div>
+  );
+}

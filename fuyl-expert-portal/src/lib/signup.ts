@@ -1,0 +1,44 @@
+import type { DocumentType, Expert, ExpertDocument, Profession } from "./domain/types";
+
+export const DOC_LABEL: Record<DocumentType, string> = {
+  degree: "Degree or certificate",
+  registration: "Registration proof",
+  pan: "PAN card",
+  cheque: "Cancelled cheque",
+  other: "Other document",
+};
+
+/** Documents each profession must upload (spec "Expert categories"). */
+export function requiredDocs(profession: Profession, payoutMethod?: "upi" | "bank"): DocumentType[] {
+  const base: DocumentType[] = profession === "doctor" ? ["degree", "registration", "pan"] : ["degree", "pan"];
+  return payoutMethod === "bank" ? [...base, "cheque"] : base;
+}
+
+export const YEARS = ["Less than 1 year", "1 – 3 years", "3 – 5 years", "5 – 10 years", "10+ years"] as const;
+
+export interface SignupState {
+  expert: Pick<Expert, "fullName" | "city" | "qualification" | "shortBio" | "languages" | "profession" | "registrationNumber" | "email" | "emailVerifiedAt" | "agreementVersion">;
+  documents: Pick<ExpertDocument, "type">[];
+  payoutMethod?: "upi" | "bank";
+  agreementVersion: string;
+}
+
+/** What's still missing before the profile can go to FUYL review, per step. */
+export function missing(s: SignupState) {
+  const e = s.expert;
+  const profile: string[] = [];
+  if (!e.fullName) profile.push("full name");
+  if (!e.email) profile.push("email");
+  else if (!e.emailVerifiedAt) profile.push("confirm your email (use the link we sent)");
+  if (!e.city) profile.push("city");
+  if (!e.qualification) profile.push("qualification");
+  if (!e.languages?.length) profile.push("languages");
+  if (!e.shortBio) profile.push("short bio");
+  if (e.profession === "doctor" && !e.registrationNumber) profile.push("medical council registration number");
+
+  const have = new Set(s.documents.map((d) => d.type));
+  const documents = requiredDocs(e.profession, s.payoutMethod).filter((t) => !have.has(t)).map((t) => DOC_LABEL[t].toLowerCase());
+  const agreement = e.agreementVersion === s.agreementVersion ? [] : ["accept the current agreement"];
+  const payout = s.payoutMethod ? [] : ["payout details"];
+  return { profile, documents, agreement, payout, complete: !profile.length && !documents.length && !agreement.length && !payout.length };
+}

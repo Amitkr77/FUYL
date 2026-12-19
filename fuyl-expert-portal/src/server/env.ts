@@ -1,0 +1,69 @@
+import "server-only";
+import { z } from "zod";
+
+const schema = z.object({
+  MONGODB_URI: z.string().min(1, "MONGODB_URI is required (run `npm run dev:db` locally)"),
+  MONGODB_DB: z.string().default("fuyl_expert_portal"),
+  /** Signs nothing directly; keys OTP hashes. 32+ random characters. */
+  SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
+  /** 32 bytes, base64. Encrypts PAN and bank account numbers at rest. */
+  PII_ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "PII_ENCRYPTION_KEY must be 32 bytes, base64-encoded"),
+  APP_URL: z.string().url().default("http://localhost:3005"),
+  /**
+   * "meta" sends through the WhatsApp Business Cloud API, which every partner
+   * (Interakt, AiSensy, Gupshup, WATI) is built on; "log" prints messages in development.
+   */
+  WHATSAPP_PROVIDER: z.enum(["log", "meta"]).default("log"),
+  WHATSAPP_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_API_VERSION: z.string().default("v21.0"),
+  /** smtp://user:pass@host:587 (Amazon SES, SendGrid and Zoho ZeptoMail all offer SMTP). Unset: emails are logged in development. */
+  EMAIL_SMTP_URL: z.string().optional(),
+  EMAIL_FROM: z.string().default("FUYL Experts <experts@fuyl.in>"),
+  /** Google service account key (JSON, or base64 of it) with Calendar access, for Meet links and invites. */
+  GOOGLE_SERVICE_ACCOUNT_KEY: z.string().optional(),
+  GOOGLE_CALENDAR_ID: z.string().default("primary"),
+  /** Workspace user the service account acts as (domain-wide delegation); needed to invite guests and create Meet links. */
+  GOOGLE_CALENDAR_SUBJECT: z.string().optional(),
+  /** Store order webhooks. */
+  STORE_WEBHOOK_SECRET: z.string().optional(),
+  SHOPIFY_WEBHOOK_SECRET: z.string().optional(),
+  /** Bearer token for /api/cron (hold expiry, reminders, retries). */
+  CRON_SECRET: z.string().optional(),
+  /** Where the store's product page lives; recommendation links point here with the code applied. */
+  STORE_URL: z.string().url().default("https://fuyl.in"),
+  /** "true": demo mode (see isDemo). DEMO_PASSWORD puts the whole site behind a browser password prompt. */
+  DEMO_MODE: z.string().optional(),
+  DEMO_PASSWORD: z.string().optional(),
+});
+
+export type Env = z.infer<typeof schema>;
+
+let cached: Env | null = null;
+
+export function env(): Env {
+  if (cached) return cached;
+  const parsed = schema.safeParse(process.env);
+  if (!parsed.success) {
+    const msg = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new Error(`Invalid environment: ${msg}. See .env.example.`);
+  }
+  cached = parsed.data;
+  return cached;
+}
+
+/** Development conveniences (OTP shown on screen). Never true in production. */
+export const isDev = () => process.env.NODE_ENV !== "production";
+
+/**
+ * Demo mode: a production build (e.g. on Vercel) that still behaves like
+ * development for sign-in and messages: login codes appear on screen and
+ * WhatsApp/email messages are only recorded. Anyone can sign in as any number,
+ * so keep demo deployments behind DEMO_PASSWORD and never put real data in them.
+ */
+export const isDemo = () => /^(1|true|yes)$/i.test(process.env.DEMO_MODE ?? "");
+
+/** Show login codes on screen and allow the "log" message provider. */
+export const showCodes = () => isDev() || isDemo();

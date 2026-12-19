@@ -1,0 +1,182 @@
+"use client";
+
+import { CheckCircle2, Circle, Clock } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import type { Profession } from "@/lib/domain/types";
+import { maskPhone } from "@/lib/phone";
+import { missing } from "@/lib/signup";
+import { ResendVerification } from "@/components/portal/resend-verify";
+import { cn } from "@/lib/utils";
+import type { getSignup } from "@/server/queries";
+import { submitForReview } from "@/server/signup-actions";
+import { ProfessionTable, ProfileForm } from "./profile-step";
+import { AgreementStep, DocumentsStep, PayoutStep, StepCard } from "./steps";
+
+export type SignupData = Awaited<ReturnType<typeof getSignup>>;
+
+const STEPS = ["Profession and profile", "Documents", "Agreement and commercials", "Payout details", "FUYL review"];
+
+export function JoinWizard({ data }: { data: SignupData }) {
+  const { expert, documents, payout, agreement, plan, acceptance } = data;
+  const router = useRouter();
+  const locked = expert.status === "under_review" || expert.status === "suspended";
+  const m = missing({ expert, documents, payoutMethod: payout?.method, agreementVersion: agreement.version });
+  const stepDone = [!m.profile.length, !m.documents.length, !m.agreement.length, !m.payout.length, expert.status === "under_review"];
+  const firstOpen = locked ? 4 : Math.max(0, stepDone.findIndex((d) => !d));
+  const [step, setStep] = useState(firstOpen === -1 ? 4 : firstOpen);
+  const [profession, setProfession] = useState<Profession>(expert.profession);
+  const [pending, start] = useTransition();
+
+  const go = (i: number) => {
+    setStep(i);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const submit = () =>
+    start(async () => {
+      const r = await submitForReview();
+      if (!r.ok) return void toast.error(r.error);
+      toast.success("Sent to FUYL for review");
+      router.refresh();
+    });
+
+  return (
+    <>
+      {expert.status === "changes_requested" ? (
+        <div className="mt-6 rounded-2xl border border-ember bg-ember-wash p-5 text-[16px] text-ember-ink">
+          <p className="font-semibold">FUYL asked for changes</p>
+          <p className="mt-1 whitespace-pre-line">{expert.reviewNote || "Please review your details and send them again."}</p>
+        </div>
+      ) : null}
+      {expert.status === "under_review" ? (
+        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-line bg-mint p-5 text-[16px] text-mint-ink">
+          <Clock className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <p>
+            <span className="font-semibold">Your profile is with FUYL for review.</span> We verify documents within 2 working days and message you on WhatsApp. You can look through your details below; they&apos;re locked until review is done.
+          </p>
+        </div>
+      ) : null}
+
+      <ol className="my-8 grid gap-3 sm:grid-cols-5">
+        {STEPS.map((s, i) => {
+          const on = i === step;
+          const done = stepDone[i];
+          return (
+            <li key={s}>
+              <button
+                type="button"
+                onClick={() => go(i)}
+                aria-current={on ? "step" : undefined}
+                className={cn(
+                  "flex h-full min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left text-[16px]",
+                  on ? "border-forest bg-forest font-semibold text-white" : "border-line bg-white/70 text-muted-foreground hover:border-sage",
+                  done && !on && "text-foreground",
+                )}
+              >
+                <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold", on ? "bg-ember text-forest" : done ? "bg-mint text-mint-ink" : "bg-sand")}>
+                  {done && !on ? "✓" : i + 1}
+                </span>
+                {s}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      {step === 0 ? (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+          <ProfileForm
+            initial={expert}
+            mode="join"
+            locked={locked}
+            onProfessionChange={setProfession}
+            onSaved={(next) => {
+              router.refresh();
+              if (next) go(1);
+            }}
+          />
+          <ProfessionTable current={profession} />
+        </div>
+      ) : null}
+
+      {step === 1 ? <DocumentsStep profession={expert.profession} payoutMethod={payout?.method} documents={documents} locked={locked} /> : null}
+
+      {step === 2 ? (
+        <AgreementStep
+          agreement={agreement}
+          plan={plan}
+          acceptedVersion={expert.agreementVersion}
+          acceptedAt={acceptance?.acceptedAt}
+          fullName={expert.fullName}
+          phoneMasked={maskPhone(expert.phone)}
+          locked={locked}
+          onAccepted={() => router.refresh()}
+        />
+      ) : null}
+
+      {step === 3 ? (
+        <PayoutStep
+          payout={payout}
+          locked={locked}
+          onSaved={() => {
+            router.refresh();
+            go(4);
+          }}
+        />
+      ) : null}
+
+      {step === 4 ? (
+        <StepCard
+          title="FUYL review"
+          intro="FUYL verifies your documents and confirms your commission plan. Once approved, your discount code and referral link are created and we send a welcome on WhatsApp and email."
+        >
+          <ul className="space-y-3">
+            {(
+              [
+                ["Profile", m.profile, 0],
+                ["Documents", m.documents, 1],
+                ["Agreement", m.agreement, 2],
+                ["Payout details", m.payout, 3],
+              ] as const
+            ).map(([label, todo, i]) => (
+              <li key={label} className="flex flex-wrap items-center gap-3 rounded-xl bg-white/70 p-4 text-[16px] ring-1 ring-line">
+                {todo.length ? <Circle className="size-5 text-muted-foreground" aria-hidden /> : <CheckCircle2 className="size-5 text-pine" aria-hidden />}
+                <span className="font-semibold">{label}</span>
+                <span className="text-muted-foreground">{todo.length ? `Still needed: ${todo.join(", ")}` : "Done"}</span>
+                {todo.length && !locked ? (
+                  <button type="button" onClick={() => go(i)} className="ml-auto font-medium text-pine hover:underline">
+                    Go to step {i + 1}
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          {expert.email && !expert.emailVerifiedAt ? (
+            <p className="mt-4">
+              <ResendVerification />
+            </p>
+          ) : null}
+          {locked ? null : (
+            <Button size="xl" className="mt-6 h-14 rounded-xl px-7 text-[17px]" disabled={!m.complete || pending} onClick={submit}>
+              {pending ? "Sending…" : expert.status === "changes_requested" ? "Send to FUYL again" : "Send to FUYL for review"}
+            </Button>
+          )}
+        </StepCard>
+      ) : null}
+
+      {step > 0 && step < 4 ? (
+        <div className="mt-6 flex justify-between gap-3">
+          <Button variant="outline" size="xl" onClick={() => go(step - 1)} className="rounded-xl">
+            Back
+          </Button>
+          <Button size="xl" onClick={() => go(step + 1)} className="rounded-xl">
+            Next
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}

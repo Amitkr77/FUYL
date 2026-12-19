@@ -1,0 +1,602 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { commissionFor } from "@/lib/commission";
+import type { AdminUser, CommissionPlan, ContentStatus, Expert, ExpertStatus, Settings } from "@/lib/domain/types";
+import { CLAIMS_CHECKLIST } from "@/lib/content";
+import { toE164 } from "@/lib/phone";
+import { variablesOf } from "@/lib/templates";
+import type { ActionResult } from "./actions";
+import { adminFor } from "./admin-session";
+import { audit } from "./audit";
+import { assignExpert, cancelRequest, confirmRequest, onCompleted, proposeTime } from "./consultations";
+import { newId } from "./crypto";
+import { connectDB } from "./db";
+import { env } from "./env";
+import { notify, retryFailed, templateById } from "./messaging";
+import {
+  AdminModel,
+  AgreementModel,
+  ContentModel,
+  DocumentModel,
+  ExpertModel,
+  OrderModel,
+  PlanModel,
+  PlanVersionModel,
+  RequestModel,
+  SettingsModel,
+  TemplateModel,
+} from "./models";
+import { approveBatch, discardBatch, generateBatch, markFailed, markPaid, markPaidBulk } from "./payouts";
+import { CONSULTING, PROFILE_FIELDS, profileSchema } from "./profile-schema";
+import { requestMeta } from "./rate-limit";
+import { plain } from "./serialize";
+import { DEFAULT_SETTINGS } from "./settings";
+import { defaultTemplate } from "./template-defaults";
+
+/** Admin server actions. Every one checks the admin session and role itself and writes the audit log. */
+
+const ok = (message?: string): ActionResult => {
+  revalidatePath("/", "layout");
+  return { ok: true, message };
+};
+const fail = (error: string): ActionResult => ({ ok: false, error });
+type Role = AdminUser["role"];
+
+async function guard(role: Role = "admin"): Promise<AdminUser | ActionResult> {
+  const a = await adminFor(role);
+  if ("error" in a) return fail(a.error);
+  await connectDB();
+  return a;
+}
+const isAdmin = (a: AdminUser | ActionResult): a is AdminUser => "role" in a;
+const appUrl = (p: string) => new URL(p, env().APP_URL).toString();
+
+async function expertById(id: string): Promise<Expert | null> {
+  const e = await ExpertModel.findById(id).lean();
+  return e ? plain<Expert>(e) : null;
+}
+
+/* ----------------------------- Applications ------------------------------ */
+
+async function codeTaken(code: string, exceptId?: string) {
+  return Boolean(await ExpertModel.exists({ _id: { $ne: exceptId }, $or: [{ code }, { extraCodes: code }] }));
+}
+
+async function suggestCode(e: Expert, discount: number): Promise<string> {
+  const [first, ...rest] = e.fullName.toUpperCase().replace(/[^A-Z ]/g, "").split(/\s+/).filter(Boolean);
+  const base = (first || "EXPERT").slice(0, 10);
+  const initial = rest.at(-1)?.[0] ?? "";
+  const tries = [`${base}${discount}`, `${base}${initial}${discount}`, ...Array.from({ length: 50 }, (_, i) => `${base}${initial}${i + 2}`)];
+  for (const c of tries) if (!(await codeTaken(c, e.id))) return c;
+  return `${base}${Date.now() % 100000}`;
+}
+
+async function suggestSlug(e: Expert): Promise<string> {
+  const base = (e.fullName.split(/\s+/)[0] || "expert").toLowerCase().replace(/[^a-z]/g, "") || "expert";
+  const last = (e.fullName.split(/\s+/).at(-1) ?? "").toLowerCase().replace(/[^a-z]/g, "");
+  for (const s of [base, `${base}${last}`, ...Array.from({ length: 50 }, (_, i) => `${base}${i + 2}`)]) {
+    if (!(await ExpertModel.exists({ refSlug: s, _id: { $ne: e.id } }))) return s;
+  }
+  return `${base}${Date.now() % 100000}`;
+}
+
+const CODE = /^[A-Z0-9]{4,20}$/;
+
+export async function approveExpert(id: string, input: { planId: string; code?: string }): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const e = await expertById(id);
+  if (!e) return fail("Expert not found.");
+  if (e.status !== "under_review") return fail(`${e.fullName} is ${e.status.replace("_", " ")}, not under review.`);
+  const planDoc = await PlanModel.findById(input.planId).lean();
+  if (!planDoc) return fail("Choose a commission plan.");
+  const plan = plain<CommissionPlan>(planDoc);
+  const code = input.code?.trim().toUpperCase() || e.code || (await suggestCode(e, plan.customerDiscountPercent));
+  if (!CODE.test(code)) return fail("Codes are 4–20 letters and digits.");
+  if (await codeTaken(code, e.id)) return fail(`The code ${code} is taken.`);
+  const refSlug = e.refSlug ?? (await suggestSlug(e));
+  const res = await ExpertModel.updateOne(
+    { _id: id, status: "under_review" },
+    { $set: { status: "active", commissionPlanId: plan.id, code, refSlug, approvedAt: new Date() }, $unset: { reviewNote: 1, statusNote: 1 } },
+  );
+  if (!res.modifiedCount) return fail("Someone else just changed this application.");
+  await DocumentModel.updateMany({ expertId: id, verifiedAt: { $exists: false } }, { $set: { verifiedAt: new Date(), verifiedBy: a.id } });
+  await audit({ actor: a.id, action: "expert.approved", object: id, after: { plan: plan.id, code, refSlug } });
+
+  const link = `${env().STORE_URL.replace(/^https?:\/\//, "")}/?ref=${refSlug}`;
+  const v = { name: e.fullName.split(" ")[0], code, link, portalLink: appUrl("/dashboard"), discount: plan.customerDiscountPercent, planName: plan.name };
+  await notify("expert.welcome.whatsapp", e.phone, v, { expertId: id });
+  await notify("expert.welcome.email", e.email, v, { expertId: id });
+  return ok(`${e.fullName} approved with code ${code}. Welcome messages sent.`);
+}
+
+export async function requestChanges(id: string, note: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const clean = note.trim().slice(0, 1000);
+  if (clean.length < 5) return fail("Tell the expert what to change.");
+  const e = await expertById(id);
+  if (!e || !["under_review", "changes_requested"].includes(e.status)) return fail("Only an application under review can be sent back.");
+  await ExpertModel.updateOne({ _id: id }, { $set: { status: "changes_requested", reviewNote: clean } });
+  await audit({ actor: a.id, action: "expert.changes_requested", object: id, after: { note: clean } });
+  const v = { name: e.fullName.split(" ")[0], note: clean, portalLink: appUrl("/join") };
+  await notify("expert.changes_requested.whatsapp", e.phone, v, { expertId: id });
+  await notify("expert.changes_requested.email", e.email, v, { expertId: id });
+  return ok("Sent back to the expert with your note.");
+}
+
+/** Pause, suspend, reactivate, or reject an application (recorded as suspended with the note). */
+export async function setExpertStatus(id: string, status: Extract<ExpertStatus, "active" | "paused" | "suspended">, note: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const e = await expertById(id);
+  if (!e) return fail("Expert not found.");
+  const clean = note.trim().slice(0, 500);
+  if (status !== "active" && clean.length < 3) return fail("Add a reason; the expert sees it.");
+  if (status === "active" && (!e.code || !e.commissionPlanId)) return fail("Approve the application first; it has no code or plan yet.");
+  const before = e.status;
+  await ExpertModel.updateOne({ _id: id }, status === "active" ? { $set: { status }, $unset: { statusNote: 1 } } : { $set: { status, statusNote: clean } });
+  if (status === "suspended") {
+    const { SessionModel } = await import("./models");
+    await SessionModel.deleteMany({ expertId: id });
+  }
+  await audit({ actor: a.id, action: `expert.${status === "active" ? "reactivated" : status}`, object: id, before: { status: before }, after: { status, note: clean } });
+  const label = before === "under_review" && status === "suspended" ? "not approved" : status === "active" ? "active again" : status;
+  await notify("expert.status.email", e.email, { name: e.fullName.split(" ")[0], status: label, note: clean }, { expertId: id });
+  return ok(`${e.fullName} is now ${label}.`);
+}
+
+export async function assignPlan(expertId: string, planId: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const e = await expertById(expertId);
+  const plan = await PlanModel.findById(planId).lean<{ _id: string; name: string }>();
+  if (!e || !plan) return fail("Expert or plan not found.");
+  await ExpertModel.updateOne({ _id: expertId }, { $set: { commissionPlanId: planId } });
+  await audit({ actor: a.id, action: "expert.plan_assigned", object: expertId, before: { plan: e.commissionPlanId }, after: { plan: planId } });
+  return ok(`${plan.name} applies to ${e.fullName}'s new orders. Earlier orders keep their commission.`);
+}
+
+export async function addExtraCode(expertId: string, raw: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const code = raw.trim().toUpperCase();
+  if (!CODE.test(code)) return fail("Codes are 4–20 letters and digits.");
+  if (await codeTaken(code)) return fail(`The code ${code} is taken.`);
+  const res = await ExpertModel.updateOne({ _id: expertId, code: { $exists: true } }, { $addToSet: { extraCodes: code } });
+  if (!res.matchedCount) return fail("Approve the expert before adding campaign codes.");
+  await audit({ actor: a.id, action: "expert.code_added", object: expertId, after: { code } });
+  return ok(`${code} added. Create the same code in the store so customers can use it.`);
+}
+
+export async function removeExtraCode(expertId: string, code: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  await ExpertModel.updateOne({ _id: expertId }, { $pull: { extraCodes: code } });
+  await audit({ actor: a.id, action: "expert.code_removed", object: expertId, before: { code } });
+  return ok(`${code} removed.`);
+}
+
+export async function setDocumentVerified(docId: string, verified: boolean): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const res = await DocumentModel.updateOne({ _id: docId }, verified ? { $set: { verifiedAt: new Date(), verifiedBy: a.id } } : { $unset: { verifiedAt: 1, verifiedBy: 1 } });
+  if (!res.matchedCount) return fail("Document not found.");
+  await audit({ actor: a.id, action: verified ? "document.verified" : "document.unverified", object: docId });
+  return ok(verified ? "Marked verified" : "Verification removed");
+}
+
+export async function adminSaveProfile(expertId: string, form: FormData): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const e = await expertById(expertId);
+  if (!e) return fail("Expert not found.");
+  const p = profileSchema.safeParse(Object.fromEntries(PROFILE_FIELDS.map((k) => [k, form.get(k) ?? ""])));
+  if (!p.success) return fail(p.error.issues[0]?.message ?? "Check the form.");
+  const v = p.data;
+  const update = {
+    ...v,
+    displayName: v.fullName,
+    instagram: v.instagram ? `@${v.instagram.replace(/^@/, "")}` : "",
+    consultationsOptIn: CONSULTING.includes(v.profession) && v.consultationsOptIn,
+  };
+  await ExpertModel.updateOne({ _id: expertId }, v.email !== e.email ? { $set: update, $unset: { emailVerifiedAt: 1 } } : { $set: update });
+  await audit({ actor: a.id, action: "expert.profile_edited_by_admin", object: expertId, after: update });
+  return ok("Profile saved");
+}
+
+/* -------------------------------- Queue ----------------------------------- */
+
+const result = (r: { ok: boolean; message?: string; error?: string }): ActionResult => (r.ok ? ok(r.message) : fail(r.error ?? "Failed"));
+
+export async function queueAssign(id: string, expertId: string, force: boolean): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  return result(await assignExpert(id, expertId, a.id, force));
+}
+
+export async function queueConfirm(id: string, meetLink: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  return result(await confirmRequest(id, a.id, meetLink));
+}
+
+/** `local` is "YYYY-MM-DDTHH:mm" in IST from a datetime-local input. */
+export async function queuePropose(id: string, local: string, expertId?: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return fail("Pick a date and time.");
+  const r = await RequestModel.findById(id, { expertId: 1 }).lean<{ expertId?: string }>();
+  if (!r) return fail("Request not found.");
+  if (expertId && expertId !== r.expertId) {
+    const as = await assignExpert(id, expertId, a.id, true);
+    if (!as.ok) return result(as);
+  }
+  return result(await proposeTime(id, a.id, new Date(`${local}:00+05:30`)));
+}
+
+export async function queueCancel(id: string, reason: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  return result(await cancelRequest(id, a.id, reason));
+}
+
+export async function queueOutcome(id: string, outcome: "completed" | "no_show"): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const r = await RequestModel.findById(id, { status: 1, slotStart: 1 }).lean<{ status: string; slotStart: Date }>();
+  if (!r) return fail("Request not found.");
+  if (r.slotStart.getTime() > Date.now()) return fail("The call hasn't happened yet.");
+  if (!["confirmed", "completed", "no_show"].includes(r.status)) return fail("Only confirmed consultations can be marked.");
+  await RequestModel.updateOne({ _id: id }, { $set: { status: outcome, outcomeAt: new Date() } });
+  if (outcome === "completed" && r.status !== "completed") await onCompleted(id);
+  await audit({ actor: a.id, action: `consultation.${outcome}`, object: id, before: { status: r.status } });
+  return ok(outcome === "completed" ? "Marked completed" : "Marked no-show");
+}
+
+/* ------------------------------- Content ---------------------------------- */
+
+const CHECKS: string[] = CLAIMS_CHECKLIST.map((c) => c.id);
+
+export async function reviewContent(
+  id: string,
+  action: "start" | "changes" | "approve" | "publish" | "archive",
+  input: { comment?: string; checklist?: string[]; where?: string },
+): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const item = await ContentModel.findById(id).lean<{ _id: string; status: ContentStatus; expertId: string; title: string; publishedWhere?: string }>();
+  if (!item) return fail("Content not found.");
+  const allowed: Record<typeof action, ContentStatus[]> = {
+    start: ["submitted"],
+    changes: ["submitted", "in_review", "approved"],
+    approve: ["submitted", "in_review"],
+    publish: ["approved", "published"],
+    archive: ["approved", "published", "changes_requested", "submitted", "in_review"],
+  };
+  if (!allowed[action].includes(item.status)) return fail(`Can't ${action} content that is ${item.status.replace("_", " ")}.`);
+  const set: Record<string, unknown> = { reviewedBy: a.id, reviewedAt: new Date() };
+  const comment = input.comment?.trim().slice(0, 1000);
+  let next: ContentStatus;
+  if (action === "start") next = "in_review";
+  else if (action === "changes") {
+    if (!comment || comment.length < 5) return fail("Tell the expert what to change.");
+    next = "changes_requested";
+    set.adminComment = comment;
+  } else if (action === "approve") {
+    const ticked = (input.checklist ?? []).filter((c) => CHECKS.includes(c));
+    if (ticked.length !== CHECKS.length) return fail("Tick every claims check before approving.");
+    next = "approved";
+    set.checklist = ticked;
+    if (comment) set.adminComment = comment;
+  } else if (action === "publish") {
+    const where = input.where?.trim().slice(0, 300);
+    if (!where) return fail("Record where it was published (page, post link or ad).");
+    next = "published";
+    set.publishedWhere = item.status === "published" && item.publishedWhere ? `${item.publishedWhere}; ${where}`.slice(0, 1000) : where;
+    set.publishedAt = new Date();
+  } else next = "archived";
+  set.status = next;
+  await ContentModel.updateOne({ _id: id }, { $set: set });
+  await audit({ actor: a.id, action: `content.${next}`, object: id, before: { status: item.status }, after: { comment, where: set.publishedWhere } });
+  if (next !== "in_review") {
+    const e = await expertById(item.expertId);
+    if (e)
+      await notify(
+        "expert.content_reviewed.email",
+        e.email,
+        { name: e.fullName.split(" ")[0], title: item.title, status: next.replace("_", " "), comment: comment ?? (set.publishedWhere ? `Published: ${set.publishedWhere}` : ""), portalLink: appUrl("/content") },
+        { expertId: e.id },
+      );
+  }
+  return ok(`Content ${next.replace("_", " ")}.`);
+}
+
+/* ------------------------------- Plans ------------------------------------ */
+
+const planSchema = z
+  .object({
+    id: z.string().optional(),
+    name: z.string().trim().min(3).max(60),
+    categories: z.array(z.enum(["nutritionist", "dietitian", "doctor", "gym_trainer", "yoga_instructor", "life_coach"])),
+    note: z.string().trim().max(300).optional(),
+    feeType: z.enum(["flat", "percent", "flat_plus_percent"]),
+    flatFee: z.coerce.number().min(0).max(10000),
+    ownPercent: z.coerce.number().min(0).max(50),
+    fuylLeadPercent: z.coerce.number().min(0).max(50),
+    repeatKind: z.enum(["same", "reduced", "none_after"]),
+    repeatValue: z.coerce.number().min(0).max(60),
+    customerDiscountPercent: z.coerce.number().min(0).max(50),
+    holdDays: z.coerce.number().int().min(0).max(60),
+    minPayout: z.coerce.number().min(0).max(100000),
+  })
+  .refine((v) => v.feeType !== "flat_plus_percent" || v.flatFee > 0, { message: "A flat + % plan needs a flat fee." });
+
+export async function savePlan(form: FormData): Promise<ActionResult> {
+  const a = await guard("super_admin");
+  if (!isAdmin(a)) return a;
+  const raw = Object.fromEntries(form) as Record<string, string>;
+  const p = planSchema.safeParse({ ...raw, categories: form.getAll("categories"), id: raw.id || undefined, note: raw.note || undefined });
+  if (!p.success) return fail(p.error.issues[0]?.message ?? "Check the plan.");
+  const v = p.data;
+  const repeat: CommissionPlan["repeat"] =
+    v.repeatKind === "same" ? { kind: "same" } : v.repeatKind === "reduced" ? { kind: "reduced", percent: v.repeatValue } : { kind: "none_after", months: Math.max(1, Math.round(v.repeatValue)) };
+  const body = {
+    name: v.name,
+    categories: v.categories,
+    note: v.note,
+    feeType: v.feeType,
+    flatFee: v.feeType === "percent" ? 0 : v.flatFee,
+    ownPercent: v.feeType === "flat" ? 0 : v.ownPercent,
+    fuylLeadPercent: v.feeType === "flat" ? 0 : v.fuylLeadPercent,
+    repeat,
+    customerDiscountPercent: v.customerDiscountPercent,
+    holdDays: v.holdDays,
+    minPayout: v.minPayout,
+  };
+  // A profession's default plan is unique: take the categories off other plans.
+  if (v.categories.length) await PlanModel.updateMany({ _id: { $ne: v.id }, categories: { $in: v.categories } }, { $pull: { categories: { $in: v.categories } } });
+  if (v.id) {
+    const before = await PlanModel.findById(v.id).lean<Record<string, unknown> & { version?: number }>();
+    if (!before) return fail("Plan not found.");
+    const version = (before.version ?? 1) + 1;
+    await PlanVersionModel.create({ _id: newId("plv"), planId: v.id, version: before.version ?? 1, plan: before, changedBy: a.id, changedAt: new Date() });
+    await PlanModel.updateOne({ _id: v.id }, { $set: { ...body, version } });
+    await audit({ actor: a.id, action: "plan.updated", object: v.id, before, after: { ...body, version } });
+    return ok(`${v.name} saved as version ${version}. It applies to new orders; earlier orders keep their commission.`);
+  }
+  const id = newId("plan");
+  await PlanModel.create({ _id: id, ...body, version: 1 });
+  await audit({ actor: a.id, action: "plan.created", object: id, after: body });
+  return ok(`${v.name} created.`);
+}
+
+/** Move every approved expert in the plan's professions onto it. */
+export async function applyPlanToCategories(planId: string): Promise<ActionResult> {
+  const a = await guard("super_admin");
+  if (!isAdmin(a)) return a;
+  const plan = await PlanModel.findById(planId).lean<{ name: string; categories: string[] }>();
+  if (!plan?.categories.length) return fail("Give the plan at least one profession first.");
+  const res = await ExpertModel.updateMany({ profession: { $in: plan.categories }, code: { $exists: true }, commissionPlanId: { $ne: planId } }, { $set: { commissionPlanId: planId } });
+  await audit({ actor: a.id, action: "plan.applied_to_categories", object: planId, after: { categories: plan.categories, experts: res.modifiedCount } });
+  return ok(`${plan.name} now applies to ${res.modifiedCount} more experts' new orders.`);
+}
+
+/* ------------------------------ Agreements -------------------------------- */
+
+export async function publishAgreement(form: FormData): Promise<ActionResult> {
+  const a = await guard("super_admin");
+  if (!isAdmin(a)) return a;
+  const version = String(form.get("version") ?? "").trim();
+  const title = String(form.get("title") ?? "").trim();
+  const body = String(form.get("body") ?? "").trim();
+  const clauses = String(form.get("clauses") ?? "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l, i) => {
+      const m = l.match(/^([a-z0-9_]{2,30}):\s*(.+)$/i);
+      return m ? { id: m[1].toLowerCase(), label: m[2] } : { id: `clause_${i + 1}`, label: l };
+    });
+  if (!/^v\d+(\.\d+)?$/.test(version)) return fail('Use a version like "v1.1".');
+  if (title.length < 5 || body.length < 200) return fail("Add the title and the full agreement text.");
+  if (clauses.length < 2) return fail("List the key clauses the expert ticks, one per line.");
+  if (await AgreementModel.exists({ _id: version })) return fail(`${version} already exists.`);
+  await AgreementModel.create({ _id: version, title, body, clauses, publishedAt: new Date() });
+  await audit({ actor: a.id, action: "agreement.published", object: version, after: { title, clauses: clauses.map((c) => c.id) } });
+  const experts = await ExpertModel.find({ status: { $in: ["active", "paused"] } }, { fullName: 1, email: 1 }).lean<{ _id: string; fullName: string; email?: string }[]>();
+  for (const e of experts) await notify("expert.new_agreement.email", e.email, { name: e.fullName.split(" ")[0], version, portalLink: appUrl("/profile") }, { expertId: e._id });
+  return ok(`${version} published. ${experts.length} experts were asked to accept it; their payouts wait until they do.`);
+}
+
+/* -------------------------------- Orders ---------------------------------- */
+
+export async function reassignOrder(orderId: string, expertId: string, source: "code" | "link" | "fuyl_lead", reason: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const clean = reason.trim().slice(0, 300);
+  if (clean.length < 5) return fail("Give a reason; it's logged.");
+  const o = await OrderModel.findById(orderId).lean<Record<string, unknown> & { expertId?: string; paidOutIn?: string; payoutId?: string; netValue: number; isRepeat: boolean }>();
+  if (!o) return fail("Order not found.");
+  if (o.paidOutIn || o.payoutId) return fail("This order is in a payout. Fix it in the next cycle with a manual adjustment.");
+  let set: Record<string, unknown>;
+  if (expertId === "none") {
+    set = { rule: "manual" };
+    await OrderModel.updateOne({ _id: orderId }, { $set: set, $unset: { expertId: 1, source: 1, commission: 1, planId: 1, planVersion: 1 } });
+  } else {
+    const e = await expertById(expertId);
+    if (!e?.commissionPlanId) return fail("Choose an approved expert.");
+    const plan = plain<CommissionPlan>(await PlanModel.findById(e.commissionPlanId).lean());
+    set = {
+      expertId,
+      source,
+      rule: "manual",
+      commission: commissionFor(plan, { source, isRepeat: o.isRepeat, netValue: o.netValue }),
+      planId: plan.id,
+      planVersion: plan.version ?? 1,
+    };
+    await OrderModel.updateOne({ _id: orderId }, { $set: set });
+  }
+  await audit({ actor: a.id, action: "order.reassigned", object: orderId, before: { expertId: o.expertId, source: o.source, commission: o.commission }, after: { ...set, reason: clean } });
+  return ok("Attribution changed and logged.");
+}
+
+/* -------------------------------- Payouts --------------------------------- */
+
+export async function generateBatchAction(): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  return result(await generateBatch(a.id));
+}
+export async function approveBatchAction(batchId: string): Promise<ActionResult> {
+  const a = await guard("super_admin");
+  if (!isAdmin(a)) return a;
+  return result(await approveBatch(batchId, a.id));
+}
+export async function discardBatchAction(batchId: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  return result(await discardBatch(batchId, a.id));
+}
+export async function markPaidAction(payoutId: string, utr: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  return result(await markPaid(payoutId, utr, a.id));
+}
+export async function markFailedAction(payoutId: string, reason: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  return result(await markFailed(payoutId, reason, a.id));
+}
+export async function bulkUtrAction(batchId: string, text: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  return result(await markPaidBulk(text, batchId, a.id));
+}
+
+/* ------------------------------- Templates -------------------------------- */
+
+export async function saveTemplate(id: string, form: FormData): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const d = defaultTemplate(id);
+  if (!d) return fail("Unknown template.");
+  const body = String(form.get("body") ?? "").trim();
+  const subject = String(form.get("subject") ?? "").trim();
+  const providerName = String(form.get("providerName") ?? "").trim();
+  const language = String(form.get("language") ?? "").trim() || "en";
+  if (body.length < 5) return fail("The message can't be empty.");
+  const known = new Set(variablesOf(`${d.subject ?? ""} ${d.body}`));
+  const unknown = variablesOf(`${subject} ${body}`).filter((v) => !known.has(v));
+  if (unknown.length) return fail(`Unknown variables: ${unknown.map((v) => `{{${v}}}`).join(", ")}. Available: ${[...known].map((v) => `{{${v}}}`).join(", ")}.`);
+  let params = d.params;
+  if (d.channel === "whatsapp") {
+    params = String(form.get("params") ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const bad = params.filter((p) => !known.has(p));
+    if (bad.length) return fail(`Unknown parameters: ${bad.join(", ")}.`);
+    if (!/^[a-z0-9_]{1,512}$/.test(providerName)) return fail("The approved WhatsApp template name uses lowercase letters, digits and underscores.");
+  }
+  const before = await templateById(id);
+  await TemplateModel.updateOne(
+    { _id: id },
+    { $set: { channel: d.channel, description: d.description, body, subject: d.channel === "email" ? subject : undefined, providerName: d.channel === "whatsapp" ? providerName : undefined, language, params, updatedAt: new Date(), updatedBy: a.id } },
+    { upsert: true },
+  );
+  await audit({ actor: a.id, action: "template.updated", object: id, before: { body: before?.body, subject: before?.subject }, after: { body, subject } });
+  return ok("Template saved.");
+}
+
+export async function resetTemplate(id: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  await TemplateModel.deleteOne({ _id: id });
+  await audit({ actor: a.id, action: "template.reset", object: id });
+  return ok("Back to the default text.");
+}
+
+export async function testTemplate(id: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const t = await templateById(id);
+  if (!t) return fail("Unknown template.");
+  const to = t.channel === "whatsapp" ? a.phone : a.email;
+  if (!to) return fail("Add your email in Team to receive test emails.");
+  const sample = Object.fromEntries(variablesOf(`${t.subject ?? ""} ${t.body}`).map((v) => [v, `[${v}]`]));
+  const r = await notify(id, to, sample);
+  return r.status === "failed" ? fail(`Not sent: ${r.error}`) : ok(r.status === "logged" ? "Test printed to the server console (development)." : `Test sent to ${to}.`);
+}
+
+export async function retryMessages(): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const n = await retryFailed(200);
+  return ok(`${n} messages sent on retry.`);
+}
+
+/* --------------------------------- Team ----------------------------------- */
+
+export async function addAdmin(form: FormData): Promise<ActionResult> {
+  const a = await guard("super_admin");
+  if (!isAdmin(a)) return a;
+  const name = String(form.get("name") ?? "").trim();
+  const phone = toE164(String(form.get("phone") ?? ""));
+  const email = String(form.get("email") ?? "").trim();
+  const role = form.get("role") === "super_admin" ? "super_admin" : "admin";
+  if (name.length < 2) return fail("Enter their name.");
+  if (!phone) return fail("Enter a 10-digit Indian mobile number.");
+  if (email && !z.email().safeParse(email).success) return fail("Enter a valid email.");
+  if (await AdminModel.exists({ phone })) return fail("That number is already on the team.");
+  const id = newId("adm");
+  await AdminModel.create({ _id: id, name, phone, email: email || undefined, role, active: true });
+  await audit({ actor: a.id, action: "admin.added", object: id, after: { name, role } });
+  return ok(`${name} can now sign in at /admin with ${phone}.`);
+}
+
+export async function updateAdmin(id: string, patch: { role?: Role; active?: boolean }): Promise<ActionResult> {
+  const a = await guard("super_admin");
+  if (!isAdmin(a)) return a;
+  if (id === a.id) return fail("You can't change your own access.");
+  const set: Record<string, unknown> = {};
+  if (patch.role) set.role = patch.role === "super_admin" ? "super_admin" : "admin";
+  if (patch.active !== undefined) set.active = patch.active;
+  await AdminModel.updateOne({ _id: id }, { $set: set });
+  if (patch.active === false) {
+    const { AdminSessionModel } = await import("./models");
+    await AdminSessionModel.deleteMany({ adminId: id });
+  }
+  await audit({ actor: a.id, action: "admin.updated", object: id, after: set });
+  return ok("Team member updated.");
+}
+
+/* ------------------------------- Settings --------------------------------- */
+
+const settingsSchema = z.object({
+  holdHours: z.coerce.number().min(1).max(72),
+  confirmWithin: z.string().trim().min(3).max(60),
+  attributionDays: z.coerce.number().int().min(1).max(180),
+  tdsPercent: z.coerce.number().min(0).max(30),
+  tdsThreshold: z.coerce.number().min(0).max(10_000_000),
+  payoutDay: z.coerce.number().int().min(1).max(28),
+  adminAlertEmail: z.union([z.literal(""), z.email()]),
+  adminAlertPhone: z.string().trim(),
+});
+
+export async function saveSettings(form: FormData): Promise<ActionResult> {
+  const a = await guard("super_admin");
+  if (!isAdmin(a)) return a;
+  const p = settingsSchema.safeParse(Object.fromEntries(form));
+  if (!p.success) return fail(`${p.error.issues[0]?.path.join(".")}: ${p.error.issues[0]?.message}`);
+  const phone = p.data.adminAlertPhone ? toE164(p.data.adminAlertPhone) : "";
+  if (phone === null) return fail("The alert phone must be a 10-digit Indian mobile number.");
+  const value: Settings = { ...DEFAULT_SETTINGS, ...p.data, adminAlertEmail: p.data.adminAlertEmail || undefined, adminAlertPhone: phone || undefined };
+  const before = await SettingsModel.findById("programme").lean();
+  await SettingsModel.updateOne({ _id: "programme" }, { $set: { value, updatedAt: new Date(), updatedBy: a.id } }, { upsert: true });
+  const { ip } = await requestMeta();
+  await audit({ actor: a.id, action: "settings.updated", object: "programme", before: before?.value, after: value, ip });
+  return ok("Settings saved.");
+}

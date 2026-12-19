@@ -1,0 +1,375 @@
+/**
+ * Core domain types for the FUYL Expert Partner Portal.
+ * Mirrors the "Core data model" section of the Product Spec v1.
+ */
+
+export type Profession =
+  | "nutritionist"
+  | "dietitian"
+  | "doctor"
+  | "gym_trainer"
+  | "yoga_instructor"
+  | "life_coach";
+
+export type ExpertStatus =
+  | "draft"
+  | "under_review"
+  | "changes_requested"
+  | "active"
+  | "paused"
+  | "suspended";
+
+/** "HH:MM", 24-hour, IST. */
+export type ClockTime = string;
+/** "YYYY-MM-DD", a calendar date in IST. */
+export type IsoDate = string;
+
+export interface TimeWindow {
+  start: ClockTime;
+  end: ClockTime;
+}
+
+/** 0 = Sunday … 6 = Saturday, as Date#getUTCDay. */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export type WeeklySchedule = Record<Weekday, TimeWindow[]>;
+
+export type DateOverride =
+  | { id: string; from: IsoDate; to: IsoDate; kind: "blocked"; note?: string }
+  | { id: string; from: IsoDate; to: IsoDate; kind: "extra"; windows: TimeWindow[]; note?: string };
+
+export interface BookingRules {
+  /** Free Consultations are always 20 minutes. */
+  slotMinutes: number;
+  bufferMinutes: 0 | 5 | 10;
+  maxPerDay: number;
+  minNoticeHours: number;
+  horizonDays: number;
+}
+
+export interface Availability {
+  acceptingConsultations: boolean;
+  weekly: WeeklySchedule;
+  overrides: DateOverride[];
+  rules: BookingRules;
+}
+
+export type FeeType = "flat" | "percent" | "flat_plus_percent";
+export type RepeatRule =
+  | { kind: "same" }
+  | { kind: "reduced"; percent: number }
+  | { kind: "none_after"; months: number };
+
+export interface CommissionPlan {
+  id: string;
+  name: string;
+  /** Bumped on every edit. Orders keep the version their commission was worked out with. */
+  version: number;
+  /** Professions this plan is the default for at signup. */
+  categories: Profession[];
+  /** Shown instead of rates when the plan isn't a per-order commission (doctors). */
+  note?: string;
+  feeType: FeeType;
+  flatFee: number;
+  /** % on expert-sourced orders (own clients via code or link). */
+  ownPercent: number;
+  /** % on FUYL-sourced orders (Free Consultation leads). */
+  fuylLeadPercent: number;
+  repeat: RepeatRule;
+  customerDiscountPercent: number;
+  holdDays: number;
+  minPayout: number;
+}
+
+export interface Expert {
+  id: string;
+  fullName: string;
+  displayName: string;
+  profession: Profession;
+  status: ExpertStatus;
+  city: string;
+  languages: string[];
+  specialisations: string[];
+  qualification: string;
+  registrationNumber?: string;
+  yearsOfPractice: string;
+  practiceName?: string;
+  shortBio: string;
+  instagram?: string;
+  website?: string;
+  /** E.164, verified by OTP at login. */
+  phone: string;
+  email: string;
+  /** Masked payout destination for display, e.g. "UPI ananya@okbank" or "Bank ••••4321". */
+  payoutLabel?: string;
+  /** Assigned when FUYL approves the expert. */
+  commissionPlanId?: string;
+  code?: string;
+  /** Extra campaign codes FUYL created for this expert; all credit them. */
+  extraCodes?: string[];
+  refSlug?: string;
+  emailVerifiedAt?: string;
+  /** FUYL's reason when paused or suspended. */
+  statusNote?: string;
+  approvedAt?: string;
+  agreementVersion?: string;
+  agreementAcceptedAt?: string;
+  consultationsOptIn: boolean;
+  submittedAt?: string;
+  /** FUYL's note when status is changes_requested. */
+  reviewNote?: string;
+  availability: Availability;
+}
+
+/** An expert who has been approved: code, link and plan exist. */
+export type ActiveExpert = Expert & { commissionPlanId: string; code: string; refSlug: string };
+
+export type DocumentType = "degree" | "registration" | "pan" | "cheque" | "other";
+
+export interface ExpertDocument {
+  id: string;
+  expertId: string;
+  type: DocumentType;
+  filename: string;
+  contentType: string;
+  size: number;
+  uploadedAt: string;
+  verifiedAt?: string;
+  verifiedBy?: string;
+}
+
+export type ConsultationStatus =
+  | "requested"
+  | "confirmed"
+  | "rescheduled"
+  | "reassigned"
+  | "cancelled"
+  | "completed"
+  | "no_show";
+
+export type Goal =
+  | "energy"
+  | "gut_health"
+  | "weight"
+  | "fitness_recovery"
+  | "immunity"
+  | "skin_hair"
+  | "stress_sleep"
+  | "general_wellness";
+
+export interface ConsultationRequest {
+  id: string;
+  visitor: {
+    name: string;
+    email: string;
+    phone: string;
+    gender: "female" | "male" | "unspecified";
+    goals: Goal[];
+    language: string;
+  };
+  /** ISO instant (UTC) the 20-minute slot starts. */
+  slotStart: string;
+  mode: "video" | "phone";
+  expertId?: string;
+  status: ConsultationStatus;
+  createdAt: string;
+  meetLink?: string;
+  notes?: string;
+  recommendedAt?: string;
+  /** Set when the visitor ordered within the attribution window. */
+  convertedOrderId?: string;
+  cancelReason?: string;
+  /** Unconfirmed requests hold their slot until then; after it the slot is released and admin alerted. */
+  holdUntil?: string;
+  holdReleasedAt?: string;
+  assignedAt?: string;
+  confirmedAt?: string;
+  outcomeAt?: string;
+  /** A new time FUYL offered; the visitor accepts it from a link. */
+  proposedSlotStart?: string;
+  calendarEventId?: string;
+  remindersSent?: string[];
+  /** The visitor's rating after a completed call. */
+  feedback?: { rating: number; comment?: string; at: string };
+}
+
+export type OrderSource = "code" | "link" | "fuyl_lead";
+export type OrderState = "placed" | "delivered" | "returned";
+
+export interface Order {
+  id: string;
+  storeOrderId: string;
+  expertId: string;
+  customerFirstName: string;
+  customerCity: string;
+  product: string;
+  units: number;
+  /** Commission base: order value after discount, excluding GST and shipping. */
+  netValue: number;
+  source: OrderSource;
+  isRepeat: boolean;
+  placedAt: string;
+  deliveredAt?: string;
+  state: OrderState;
+  /** Payout id once paid. */
+  paidOutIn?: string;
+  /** Payout id the order is reserved for while a batch is in progress. */
+  payoutId?: string;
+  /** Returned after it was paid: the commission is deducted in this payout. */
+  clawedBackIn?: string;
+  /** Commission frozen at attribution with the plan version then in force. */
+  commission?: number;
+  planId?: string;
+  planVersion?: number;
+  /** Which attribution rule credited the expert (code, link, consultation_lead, repeat, manual). */
+  rule?: AttributionRule;
+  code?: string;
+  ref?: string;
+}
+
+export type AttributionRule = "code" | "link" | "consultation_lead" | "repeat" | "manual" | "self_order_blocked" | "none";
+
+/* ------------------------------- Payouts --------------------------------- */
+
+export type PayoutStatus = "draft" | "approved" | "paid" | "failed";
+
+export interface Payout {
+  id: string;
+  batchId: string;
+  /** "YYYY-MM": the month the batch was run. */
+  period: string;
+  expertId: string;
+  expertName: string;
+  orderIds: string[];
+  gross: number;
+  tds: number;
+  net: number;
+  method?: "upi" | "bank";
+  payoutLabel?: string;
+  status: PayoutStatus;
+  utr?: string;
+  paidAt?: string;
+  failureReason?: string;
+}
+
+export type BatchStatus = "draft" | "approved" | "paid";
+
+export interface PayoutBatch {
+  id: string;
+  period: string;
+  status: BatchStatus;
+  createdAt: string;
+  createdBy: string;
+  approvedAt?: string;
+  approvedBy?: string;
+  gross: number;
+  tds: number;
+  net: number;
+  count: number;
+  /** Experts left out of this batch and why (below minimum, agreement outdated, no payout details). */
+  skipped: { expertId: string; name: string; reason: string; amount: number }[];
+}
+
+/* ------------------------------- Admin ----------------------------------- */
+
+export type AdminRole = "admin" | "super_admin";
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  role: AdminRole;
+  active: boolean;
+}
+
+export type Channel = "whatsapp" | "email";
+
+/** A message template. WhatsApp ones name a template pre-approved with Meta. */
+export interface MessageTemplate {
+  id: string;
+  channel: Channel;
+  description: string;
+  /** WhatsApp: approved template name and language at the provider. */
+  providerName?: string;
+  language?: string;
+  subject?: string;
+  /** Body with {{variables}}. For WhatsApp, `params` lists the variables in template order. */
+  body: string;
+  params: string[];
+  updatedAt?: string;
+}
+
+export type NotificationStatus = "queued" | "sent" | "logged" | "failed";
+
+export interface NotificationRecord {
+  id: string;
+  templateId: string;
+  channel: Channel;
+  recipient: string;
+  requestId?: string;
+  expertId?: string;
+  status: NotificationStatus;
+  error?: string;
+  attempts: number;
+  createdAt: string;
+  sentAt?: string;
+}
+
+/** Programme settings FUYL can change without a release (the spec's open decisions). */
+export interface Settings {
+  holdHours: number;
+  confirmWithin: string;
+  attributionDays: number;
+  tdsPercent: number;
+  /** TDS applies once an expert's commission in the financial year passes this. */
+  tdsThreshold: number;
+  payoutDay: number;
+  adminAlertEmail?: string;
+  adminAlertPhone?: string;
+}
+
+export type CommissionStatus = "pending" | "approved" | "reversed" | "paid";
+
+export type RecommendationStatus = "sent" | "opened" | "ordered";
+
+export interface Recommendation {
+  id: string;
+  expertId: string;
+  clientName: string;
+  phone: string;
+  product: string;
+  note?: string;
+  sentAt: string;
+  status: RecommendationStatus;
+}
+
+export type ContentType = "video" | "image" | "carousel" | "article" | "tip" | "testimonial";
+export type ContentStatus =
+  | "submitted"
+  | "in_review"
+  | "changes_requested"
+  | "approved"
+  | "published"
+  | "archived";
+
+export interface ContentItem {
+  id: string;
+  expertId: string;
+  type: ContentType;
+  title: string;
+  caption: string;
+  tags: string[];
+  permissions: { website: boolean; instagram: boolean; ads: boolean };
+  link?: string;
+  status: ContentStatus;
+  adminComment?: string;
+  publishedWhere?: string;
+  submittedAt: string;
+  file?: { filename: string; contentType: string; size: number };
+  /** Claims checklist items the reviewer ticked. */
+  checklist?: string[];
+  reviewedBy?: string;
+  reviewedAt?: string;
+  publishedAt?: string;
+}

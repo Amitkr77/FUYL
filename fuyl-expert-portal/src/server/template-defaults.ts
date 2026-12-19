@@ -1,0 +1,237 @@
+import type { MessageTemplate } from "@/lib/domain/types";
+import { variablesOf } from "@/lib/templates";
+
+/**
+ * Default message templates (spec "Notifications"). FUYL edits them in
+ * Admin → Templates; these are used until then. WhatsApp templates must be
+ * pre-approved with Meta under `providerName`, with body variables in the
+ * order of `params`.
+ */
+type Def = Omit<MessageTemplate, "id" | "params" | "channel"> & { params?: string[] };
+
+const wa = (d: Def) => ({ ...d, channel: "whatsapp" as const, language: d.language ?? "en" });
+const em = (d: Def) => ({ ...d, channel: "email" as const });
+
+const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
+  /* ---------------------------- Codes and links --------------------------- */
+  "otp.whatsapp": wa({
+    description: "One-time code for sign-in, agreement acceptance and booking (authentication template)",
+    providerName: "fuyl_otp",
+    body: "{{code}} is your FUYL verification code. It expires in 10 minutes. Do not share it.",
+    params: ["code"],
+  }),
+  "expert.verify_email.email": em({
+    description: "Expert: confirm email address",
+    subject: "Confirm your email for FUYL Experts",
+    body: "Hi {{name}},\n\nPlease confirm this is your email address by opening the link below. It works for 48 hours.\n\n{{verifyLink}}\n\nIf you didn't sign up as a FUYL expert, ignore this email.\n\nTeam FUYL",
+  }),
+
+  /* ------------------------------- Visitor -------------------------------- */
+  "visitor.request_received.whatsapp": wa({
+    description: "Visitor: request received, pending confirmation",
+    providerName: "fuyl_consult_received",
+    body: "Hi {{name}}, we've received your Free Consultation request for {{date}} at {{time}} IST. We'll confirm your expert within {{confirmWithin}}. Team FUYL",
+    params: ["name", "date", "time", "confirmWithin"],
+  }),
+  "visitor.request_received.email": em({
+    description: "Visitor: request received, pending confirmation",
+    subject: "We've received your FUYL Free Consultation request",
+    body: "Hi {{name}},\n\nThanks for booking a Free Consultation for {{date}} at {{time}} IST. We're matching you with an expert and will confirm within {{confirmWithin}}.\n\nTeam FUYL",
+  }),
+  "visitor.confirmed.whatsapp": wa({
+    description: "Visitor: consultation confirmed with expert and link",
+    providerName: "fuyl_consult_confirmed",
+    body: "Hi {{name}}, your Free Consultation with {{expertName}} is confirmed for {{date}} at {{time}} IST. Join here: {{meetLink}}",
+    params: ["name", "expertName", "date", "time", "meetLink"],
+  }),
+  "visitor.confirmed.email": em({
+    description: "Visitor: consultation confirmed with expert and link",
+    subject: "Confirmed: your FUYL Free Consultation on {{date}}",
+    body: "Hi {{name}},\n\nYour 20-minute Free Consultation with {{expertName}} is confirmed for {{date}} at {{time}} IST.\n\nJoin: {{meetLink}}\n\nA calendar invite is on its way. Team FUYL",
+  }),
+  "visitor.new_time.whatsapp": wa({
+    description: "Visitor: FUYL proposes a new time, with accept link",
+    providerName: "fuyl_consult_new_time",
+    body: "Hi {{name}}, your expert can't make {{oldTime}}. Can you do {{date}} at {{time}} IST instead? Accept or decline here: {{acceptLink}}",
+    params: ["name", "oldTime", "date", "time", "acceptLink"],
+  }),
+  "visitor.reminder_24h.whatsapp": wa({
+    description: "Visitor: reminder 24 hours before",
+    providerName: "fuyl_consult_reminder_day",
+    body: "Hi {{name}}, a reminder: your Free Consultation with {{expertName}} is tomorrow, {{date}} at {{time}} IST. Link: {{meetLink}}",
+    params: ["name", "expertName", "date", "time", "meetLink"],
+  }),
+  "visitor.reminder_1h.whatsapp": wa({
+    description: "Visitor: reminder 1 hour before",
+    providerName: "fuyl_consult_reminder_hour",
+    body: "Hi {{name}}, your Free Consultation with {{expertName}} starts at {{time}} IST, in about an hour. Link: {{meetLink}}",
+    params: ["name", "expertName", "time", "meetLink"],
+  }),
+  "visitor.reminder_1h.email": em({
+    description: "Visitor: reminder 1 hour before",
+    subject: "Starting soon: your FUYL Free Consultation at {{time}}",
+    body: "Hi {{name}},\n\nYour Free Consultation with {{expertName}} starts at {{time}} IST.\n\nJoin: {{meetLink}}\n\nTeam FUYL",
+  }),
+  "visitor.cancelled.whatsapp": wa({
+    description: "Visitor: consultation cancelled",
+    providerName: "fuyl_consult_cancelled",
+    body: "Hi {{name}}, sorry, we couldn't arrange your Free Consultation on {{date}} at {{time}} IST. {{reason}} You can book another time at {{bookLink}}",
+    params: ["name", "date", "time", "reason", "bookLink"],
+  }),
+  "visitor.cancelled.email": em({
+    description: "Visitor: consultation cancelled",
+    subject: "Your FUYL Free Consultation on {{date}} is cancelled",
+    body: "Hi {{name}},\n\nSorry, we couldn't arrange your Free Consultation on {{date}} at {{time}} IST. {{reason}}\n\nBook another time: {{bookLink}}\n\nTeam FUYL",
+  }),
+  "visitor.feedback.whatsapp": wa({
+    description: "Visitor: after the consultation, feedback and the expert's code and link",
+    providerName: "fuyl_consult_feedback",
+    body: "Thanks for speaking with {{expertName}}, {{name}}! Tell us how it went: {{feedbackLink}}. Use code {{code}} for {{discount}}% off FUYL Complete+: {{link}}",
+    params: ["expertName", "name", "feedbackLink", "code", "discount", "link"],
+  }),
+
+  /* ------------------------------- Expert --------------------------------- */
+  "expert.confirmed.whatsapp": wa({
+    description: "Expert: consultation confirmed",
+    providerName: "fuyl_expert_consult_confirmed",
+    body: "Hi {{name}}, confirmed: Free Consultation with {{visitorName}} ({{goals}}, {{language}}) on {{date}} at {{time}} IST. Link: {{meetLink}}",
+    params: ["name", "visitorName", "goals", "language", "date", "time", "meetLink"],
+  }),
+  "expert.confirmed.email": em({
+    description: "Expert: consultation confirmed",
+    subject: "Confirmed: Free Consultation with {{visitorName}} on {{date}}",
+    body: "Hi {{name}},\n\nYou have a Free Consultation with {{visitorName}} on {{date}} at {{time}} IST.\nGoals: {{goals}}. Language: {{language}}.\nJoin: {{meetLink}}\n\nAfter the call, log the outcome in your portal: {{portalLink}}\n\nTeam FUYL",
+  }),
+  "expert.reminder_24h.whatsapp": wa({
+    description: "Expert: reminder 24 hours before",
+    providerName: "fuyl_expert_reminder_day",
+    body: "Hi {{name}}, tomorrow at {{time}} IST you have a Free Consultation with {{visitorName}}. Link: {{meetLink}}",
+    params: ["name", "time", "visitorName", "meetLink"],
+  }),
+  "expert.reminder_1h.whatsapp": wa({
+    description: "Expert: reminder 1 hour before",
+    providerName: "fuyl_expert_reminder_hour",
+    body: "Hi {{name}}, your Free Consultation with {{visitorName}} starts at {{time}} IST. Link: {{meetLink}}",
+    params: ["name", "visitorName", "time", "meetLink"],
+  }),
+  "expert.cancelled.whatsapp": wa({
+    description: "Expert: consultation cancelled or moved to another expert",
+    providerName: "fuyl_expert_consult_cancelled",
+    body: "Hi {{name}}, the Free Consultation with {{visitorName}} on {{date}} at {{time}} IST is off your schedule. {{reason}}",
+    params: ["name", "visitorName", "date", "time", "reason"],
+  }),
+  "expert.cancelled.email": em({
+    description: "Expert: consultation cancelled or moved to another expert",
+    subject: "Off your schedule: {{visitorName}} on {{date}}",
+    body: "Hi {{name}},\n\nThe Free Consultation with {{visitorName}} on {{date}} at {{time}} IST is no longer on your schedule. {{reason}}\n\nTeam FUYL",
+  }),
+  "expert.log_outcome.whatsapp": wa({
+    description: "Expert: prompt to log the outcome after a call",
+    providerName: "fuyl_expert_log_outcome",
+    body: "Hi {{name}}, how did your call with {{visitorName}} go? Mark it completed or no-show and recommend FUYL if it suits them: {{portalLink}}",
+    params: ["name", "visitorName", "portalLink"],
+  }),
+  "expert.welcome.whatsapp": wa({
+    description: "Expert: approved, with code and link",
+    providerName: "fuyl_expert_welcome",
+    body: "Welcome to FUYL Experts, {{name}}! Your code is {{code}} and your link is {{link}}. Sign in to your portal: {{portalLink}}",
+    params: ["name", "code", "link", "portalLink"],
+  }),
+  "expert.welcome.email": em({
+    description: "Expert: approved, with code and link",
+    subject: "Welcome to FUYL Experts, {{name}}",
+    body: "Hi {{name}},\n\nYou're approved. Your clients get {{discount}}% off FUYL Complete+ with your code {{code}}, or through your link {{link}}.\n\nYour commission plan: {{planName}}.\n\nSign in to your portal: {{portalLink}}\n\nTeam FUYL",
+  }),
+  "expert.changes_requested.whatsapp": wa({
+    description: "Expert: FUYL asks for changes to the application",
+    providerName: "fuyl_expert_changes",
+    body: "Hi {{name}}, FUYL reviewed your expert profile and needs a change: {{note}} Update it here: {{portalLink}}",
+    params: ["name", "note", "portalLink"],
+  }),
+  "expert.changes_requested.email": em({
+    description: "Expert: FUYL asks for changes to the application",
+    subject: "A change is needed on your FUYL expert profile",
+    body: "Hi {{name}},\n\nWe reviewed your profile and need a change before approving it:\n\n{{note}}\n\nUpdate it here: {{portalLink}}\n\nTeam FUYL",
+  }),
+  "expert.status.email": em({
+    description: "Expert: account paused, suspended, reactivated or application rejected",
+    subject: "Your FUYL expert account: {{status}}",
+    body: "Hi {{name}},\n\nYour FUYL expert account is now {{status}}.\n\n{{note}}\n\nQuestions? Reply to this email.\n\nTeam FUYL",
+  }),
+  "expert.new_agreement.email": em({
+    description: "Expert: a new agreement version needs accepting",
+    subject: "Please accept the updated FUYL partner agreement",
+    body: "Hi {{name}},\n\nFUYL has published version {{version}} of the partner agreement. Your earnings keep accruing, but payouts wait until you accept it.\n\nRead and accept: {{portalLink}}\n\nTeam FUYL",
+  }),
+  "expert.payout_paid.whatsapp": wa({
+    description: "Expert: payout sent, with statement",
+    providerName: "fuyl_expert_payout",
+    body: "Hi {{name}}, FUYL has paid ₹{{net}} for {{period}} (₹{{gross}} less ₹{{tds}} TDS), reference {{utr}}. Statement: {{statementLink}}",
+    params: ["name", "net", "period", "gross", "tds", "utr", "statementLink"],
+  }),
+  "expert.payout_paid.email": em({
+    description: "Expert: payout sent, with statement",
+    subject: "FUYL payout for {{period}}: ₹{{net}}",
+    body: "Hi {{name}},\n\nWe've paid ₹{{net}} to {{payoutLabel}} for {{period}}.\n\nCommission: ₹{{gross}}\nTDS: ₹{{tds}}\nPaid: ₹{{net}}\nReference (UTR): {{utr}}\n\nYour statement: {{statementLink}}\n\nTeam FUYL",
+  }),
+  "expert.content_reviewed.email": em({
+    description: "Expert: content approved, published or sent back",
+    subject: "Your content \"{{title}}\": {{status}}",
+    body: "Hi {{name}},\n\nYour content \"{{title}}\" is now {{status}}.\n\n{{comment}}\n\nSee it in your portal: {{portalLink}}\n\nTeam FUYL",
+  }),
+
+  /* ------------------------------- Client --------------------------------- */
+  "client.recommendation.whatsapp": wa({
+    description: "Client: an expert recommends FUYL (code applied)",
+    providerName: "fuyl_recommendation",
+    body: "Hi {{clientName}}, {{expertName}} recommends {{product}} for you. {{note}} Order with {{discount}}% off (code {{code}} applied): {{link}}. {{expertName}} is a paid FUYL partner.",
+    params: ["clientName", "expertName", "product", "note", "discount", "code", "link"],
+  }),
+
+  /* -------------------------------- Admin --------------------------------- */
+  "admin.new_request.whatsapp": wa({
+    description: "Admin: new consultation request",
+    providerName: "fuyl_admin_new_request",
+    body: "New Free Consultation request: {{visitorName}}, {{date}} at {{time}} IST ({{goals}}, {{language}}). Confirm by {{holdUntil}}: {{queueLink}}",
+    params: ["visitorName", "date", "time", "goals", "language", "holdUntil", "queueLink"],
+  }),
+  "admin.new_request.email": em({
+    description: "Admin: new consultation request",
+    subject: "New consultation request: {{visitorName}}, {{date}} {{time}}",
+    body: "{{visitorName}} requested {{date}} at {{time}} IST.\nGoals: {{goals}}. Language: {{language}}.\nThe slot is held until {{holdUntil}}.\n\nOpen the queue: {{queueLink}}",
+  }),
+  "admin.confirmed.email": em({
+    description: "Admin: consultation confirmed",
+    subject: "Confirmed: {{visitorName}} with {{expertName}}, {{date}} {{time}}",
+    body: "{{visitorName}} is confirmed with {{expertName}} on {{date}} at {{time}} IST.\n\n{{queueLink}}",
+  }),
+  "admin.cancelled.email": em({
+    description: "Admin: consultation cancelled",
+    subject: "Cancelled: {{visitorName}}, {{date}} {{time}}",
+    body: "The consultation for {{visitorName}} on {{date}} at {{time}} IST was cancelled. {{reason}}\n\n{{queueLink}}",
+  }),
+  "admin.hold_expired.whatsapp": wa({
+    description: "Admin: hold time passed with no action; slot released",
+    providerName: "fuyl_admin_hold_expired",
+    body: "Hold time passed for {{visitorName}} ({{date}} {{time}} IST). The slot is released; please confirm, offer a new time or cancel: {{queueLink}}",
+    params: ["visitorName", "date", "time", "queueLink"],
+  }),
+  "admin.hold_expired.email": em({
+    description: "Admin: hold time passed with no action; slot released",
+    subject: "Hold time passed: {{visitorName}}, {{date}} {{time}}",
+    body: "Nobody acted on {{visitorName}}'s request for {{date}} at {{time}} IST within the hold time, so the slot is released.\n\nPlease confirm, offer a new time or cancel: {{queueLink}}",
+  }),
+  "admin.application.email": em({
+    description: "Admin: an expert sent their profile for review",
+    subject: "New expert application: {{name}} ({{profession}})",
+    body: "{{name}} ({{profession}}, {{city}}) sent their profile for review.\n\nReview: {{link}}",
+  }),
+};
+
+export const DEFAULT_TEMPLATES: MessageTemplate[] = Object.entries(DEFS).map(([id, d]) => ({
+  id,
+  ...d,
+  params: d.channel === "whatsapp" ? (d.params ?? variablesOf(d.body)) : variablesOf(`${d.subject ?? ""} ${d.body}`),
+}));
+
+export const defaultTemplate = (id: string) => DEFAULT_TEMPLATES.find((t) => t.id === id);

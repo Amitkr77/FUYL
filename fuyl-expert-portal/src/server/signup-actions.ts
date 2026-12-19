@@ -1,0 +1,253 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import type { DocumentType, Expert } from "@/lib/domain/types";
+import { missing } from "@/lib/signup";
+import { CONSULTING, PROFILE_FIELDS, profileSchema } from "./profile-schema";
+import type { ActionResult } from "./actions";
+import { audit } from "./audit";
+import { sendVerification } from "./email-verify";
+import { env } from "./env";
+import { notify } from "./messaging";
+import { getSettings } from "./settings";
+import { PROFESSION_LABEL } from "@/lib/format";
+import { encrypt, newId } from "./crypto";
+import { connectDB } from "./db";
+import { DOC_LIMIT_MB } from "@/lib/limits";
+import { deleteFile, MAX_FILE_BYTES, putFile, sniffType } from "./files";
+import { AcceptanceModel, AdminModel, DocumentModel, ExpertModel, type PayoutDoc } from "./models";
+import { issueOtp, verifyOtp } from "./otp";
+import { currentAgreement } from "./queries";
+import { rateLimit, requestMeta } from "./rate-limit";
+import { requireExpert } from "./session";
+
+const EDITABLE: Expert["status"][] = ["draft", "changes_requested"];
+const LOCKED = "Your profile is with FUYL for review. You can edit it again if FUYL asks for changes.";
+
+const done = (message?: string): ActionResult => {
+  revalidatePath("/", "layout");
+  return { ok: true, message };
+};
+
+/** Signed-in expert whose signup is still open (draft or changes requested). */
+async function draftExpert(): Promise<Expert | { error: string }> {
+  const e = await requireExpert();
+  return EDITABLE.includes(e.status) ? e : { error: LOCKED };
+}
+
+/* ------------------------------- Profile --------------------------------- */
+
+
+
+/** Save the profile form. Used by signup step 1 and by approved experts editing their profile. */
+export async function saveProfile(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const e = await requireExpert();
+  const editingLive = e.status === "active" || e.status === "paused";
+  if (!editingLive && !EDITABLE.includes(e.status)) return { ok: false, error: LOCKED };
+
+  const raw = Object.fromEntries(PROFILE_FIELDS.map((k) => [k, form.get(k) ?? ""]));
+  const p = profileSchema.safeParse(raw);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the form." };
+  const v = p.data;
+  if (editingLive && v.profession !== e.profession) return { ok: false, error: "To change your profession, please contact FUYL. It needs a new review." };
+  if (editingLive && (!v.city || !v.qualification || !v.shortBio || !v.languages.length || !v.email)) {
+    return { ok: false, error: "City, qualification, email, languages and short bio can't be empty on a live profile." };
+  }
+
+  const update = {
+    ...v,
+    displayName: v.fullName,
+    instagram: v.instagram ? `@${v.instagram.replace(/^@/, "")}` : "",
+    consultationsOptIn: CONSULTING.includes(v.profession) && v.consultationsOptIn,
+  };
+  await connectDB();
+  const emailChanged = v.email !== e.email;
+  await ExpertModel.updateOne({ _id: e.id }, emailChanged ? { $set: update, $unset: { emailVerifiedAt: 1 } } : { $set: update });
+  if (emailChanged && v.email) await sendVerification({ id: e.id, fullName: v.fullName, email: v.email });
+  if (editingLive) {
+    const { ip } = await requestMeta();
+    await audit({ actor: e.id, action: "expert.profile_updated", object: e.id, before: pick(e, Object.keys(update)), after: update, ip });
+  }
+  const saved = editingLive ? "Profile saved" : "Draft saved";
+  return done(emailChanged && v.email ? `${saved}. Check ${v.email} for a link to confirm it.` : saved);
+}
+
+const pick = (o: object, keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => keys.includes(k)));
+
+/* ------------------------------ Documents -------------------------------- */
+
+const DOC_TYPES = ["degree", "registration", "pan", "cheque", "other"] as const;
+
+export async function uploadDocument(form: FormData): Promise<ActionResult> {
+  const e = await draftExpert();
+  if ("error" in e) return { ok: false, error: e.error };
+  if (!rateLimit(`upload:${e.id}`, 30, 60 * 60_000).ok) return { ok: false, error: "Too many uploads. Please try again later." };
+
+  const type = z.enum(DOC_TYPES).safeParse(form.get("type"));
+  const file = form.get("file");
+  if (!type.success) return { ok: false, error: "Choose what this document is." };
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a file to upload." };
+  if (file.size > MAX_FILE_BYTES) return { ok: false, error: `Files can be up to ${DOC_LIMIT_MB} MB.` };
+
+  const data = Buffer.from(await file.arrayBuffer());
+  const contentType = sniffType(data.subarray(0, 16));
+  if (!contentType) return { ok: false, error: "Upload a PDF, JPG, PNG or WebP file." };
+
+  await connectDB();
+  if ((await DocumentModel.countDocuments({ expertId: e.id })) >= 12) return { ok: false, error: "You've uploaded the maximum number of documents. Remove one first." };
+
+  const filename = file.name.replace(/[^\w.\- ]+/g, "_").slice(0, 100) || "document";
+  const fileId = await putFile(data, filename, contentType, { expertId: e.id, type: type.data });
+  const id = newId("doc");
+  await DocumentModel.create({ _id: id, expertId: e.id, type: type.data, filename, contentType, size: file.size, fileId, uploadedAt: new Date() });
+  const { ip } = await requestMeta();
+  await audit({ actor: e.id, action: "document.uploaded", object: id, after: { type: type.data, filename, size: file.size }, ip });
+  return done("Uploaded");
+}
+
+export async function deleteDocument(id: string): Promise<ActionResult> {
+  const e = await draftExpert();
+  if ("error" in e) return { ok: false, error: e.error };
+  await connectDB();
+  const doc = await DocumentModel.findOneAndDelete({ _id: id, expertId: e.id }).lean<{ fileId: import("mongoose").Types.ObjectId; type: DocumentType }>();
+  if (!doc) return { ok: false, error: "Document not found." };
+  await deleteFile(doc.fileId);
+  await audit({ actor: e.id, action: "document.deleted", object: id, before: { type: doc.type } });
+  return done("Removed");
+}
+
+/* ------------------------------ Agreement -------------------------------- */
+
+export async function sendAgreementOtp(): Promise<ActionResult> {
+  const e = await requireExpert();
+  const { ip } = await requestMeta();
+  const r = await issueOtp("agreement", e.phone, ip);
+  return r.ok ? { ok: true, message: "Code sent on WhatsApp", devCode: r.devCode } : r;
+}
+
+/**
+ * E-accept the partner agreement: every key clause ticked plus an OTP to the
+ * expert's phone. Stores name, time, IP, device and version (spec Module 2).
+ * Also used by active experts re-accepting a new version.
+ */
+export async function acceptAgreement(input: { version: string; clauses: string[]; code: string }): Promise<ActionResult> {
+  const e = await requireExpert();
+  if (!(EDITABLE.includes(e.status) || e.status === "active" || e.status === "paused")) return { ok: false, error: LOCKED };
+  if (!e.fullName) return { ok: false, error: "Add your full name in step 1 first. It goes on the agreement." };
+  const agreement = await currentAgreement();
+  if (input.version !== agreement.version) return { ok: false, error: "A newer agreement was just published. Please reload and read it." };
+  const required = agreement.clauses.map((c) => c.id);
+  if (!required.every((id) => input.clauses.includes(id))) return { ok: false, error: "Tick every clause to accept." };
+
+  const otp = await verifyOtp("agreement", e.phone, input.code.trim());
+  if (!otp.ok) return otp;
+
+  const meta = await requestMeta();
+  const acceptedAt = new Date();
+  const id = newId("acc");
+  await connectDB();
+  await AcceptanceModel.create({ _id: id, expertId: e.id, version: agreement.version, name: e.fullName, clauses: required, acceptedAt, ...meta });
+  await ExpertModel.updateOne({ _id: e.id }, { $set: { agreementVersion: agreement.version, agreementAcceptedAt: acceptedAt } });
+  await audit({ actor: e.id, action: "agreement.accepted", object: id, after: { version: agreement.version }, ip: meta.ip });
+  return done("Agreement accepted");
+}
+
+/* ------------------------------- Payout ---------------------------------- */
+
+const payoutSchema = z
+  .object({
+    method: z.enum(["upi", "bank"]),
+    pan: z.string().trim().toUpperCase().regex(/^[A-Z]{5}\d{4}[A-Z]$/, "Enter a valid 10-character PAN, like ABCDE1234F"),
+    upiId: z.string().trim().max(60).optional(),
+    accountName: z.string().trim().max(80).optional(),
+    accountNumber: z.string().trim().optional(),
+    ifsc: z.string().trim().toUpperCase().optional(),
+    gstin: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine((v) => !v || /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(v), "Enter a valid 15-character GSTIN, or leave it empty"),
+    billingAddress: z.string().trim().min(10, "Enter your billing address").max(300),
+  })
+  .superRefine((v, ctx) => {
+    if (v.method === "upi" && !/^[\w.\-]{2,}@[A-Za-z]{2,}$/.test(v.upiId ?? "")) ctx.addIssue({ code: "custom", message: "Enter a UPI ID like name@okbank" });
+    if (v.method === "bank") {
+      if (!v.accountName || v.accountName.length < 2) ctx.addIssue({ code: "custom", message: "Enter the account holder's name" });
+      if (!/^\d{9,18}$/.test(v.accountNumber ?? "")) ctx.addIssue({ code: "custom", message: "Enter a 9 to 18 digit account number" });
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v.ifsc ?? "")) ctx.addIssue({ code: "custom", message: "Enter a valid IFSC, like HDFC0001234" });
+    }
+  });
+
+/**
+ * PAN and bank account number are stored AES-256-GCM encrypted; only the
+ * last four characters are kept in the clear for display.
+ */
+export async function savePayout(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const e = await requireExpert();
+  if (!(EDITABLE.includes(e.status) || e.status === "active" || e.status === "paused")) return { ok: false, error: LOCKED };
+  const raw = Object.fromEntries(["method", "pan", "upiId", "accountName", "accountNumber", "ifsc", "gstin", "billingAddress"].map((k) => [k, String(form.get(k) ?? "")]));
+  const p = payoutSchema.safeParse(raw);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the form." };
+  const v = p.data;
+
+  await connectDB();
+  const before = await ExpertModel.findById(e.id).select("+payout").lean<{ payout?: PayoutDoc }>();
+  // PAN and account number are re-entered on every save; nothing is decrypted for display.
+  const payout: PayoutDoc = {
+    method: v.method,
+    panEnc: encrypt(v.pan),
+    panLast4: v.pan.slice(-4),
+    gstin: v.gstin || undefined,
+    billingAddress: v.billingAddress,
+    updatedAt: new Date(),
+    ...(v.method === "upi"
+      ? { upiId: v.upiId }
+      : { accountName: v.accountName, bankAccountEnc: encrypt(v.accountNumber!), bankLast4: v.accountNumber!.slice(-4), ifsc: v.ifsc }),
+  };
+  const payoutLabel = v.method === "upi" ? `UPI ${v.upiId}` : `Bank ••••${payout.bankLast4}`;
+  await ExpertModel.updateOne({ _id: e.id }, { $set: { payout, payoutLabel } });
+
+  const masked = (d?: PayoutDoc) => d && { method: d.method, upiId: d.upiId, bankLast4: d.bankLast4, ifsc: d.ifsc, panLast4: d.panLast4, gstin: d.gstin };
+  const { ip } = await requestMeta();
+  await audit({ actor: e.id, action: "payout.updated", object: e.id, before: masked(before?.payout), after: masked(payout), ip });
+  return done("Payout details saved");
+}
+
+/* --------------------------- Submit for review --------------------------- */
+
+export async function submitForReview(): Promise<ActionResult> {
+  const e = await draftExpert();
+  if ("error" in e) return { ok: false, error: e.error };
+  await connectDB();
+  const [docs, withPayout, agreement] = await Promise.all([
+    DocumentModel.find({ expertId: e.id }, { type: 1 }).lean<{ type: DocumentType }[]>(),
+    ExpertModel.findById(e.id).select("+payout").lean<{ payout?: PayoutDoc }>(),
+    currentAgreement(),
+  ]);
+  const m = missing({ expert: e, documents: docs, payoutMethod: withPayout?.payout?.method, agreementVersion: agreement.version });
+  if (!m.complete) {
+    const all = [...m.profile, ...m.documents, ...m.agreement, ...m.payout];
+    return { ok: false, error: `Still needed: ${all.join(", ")}.` };
+  }
+  const res = await ExpertModel.updateOne({ _id: e.id, status: { $in: EDITABLE } }, { $set: { status: "under_review", submittedAt: new Date() }, $unset: { reviewNote: 1 } });
+  if (!res.modifiedCount) return { ok: false, error: LOCKED };
+  const { ip } = await requestMeta();
+  await audit({ actor: e.id, action: "expert.submitted", object: e.id, before: { status: e.status }, after: { status: "under_review" }, ip });
+  const link = new URL(`/admin/experts/${e.id}`, env().APP_URL).toString();
+  const s = await getSettings();
+  const emails = s.adminAlertEmail ? [s.adminAlertEmail] : (await AdminModel.find({ active: true }).lean<{ email?: string }[]>()).map((a) => a.email).filter(Boolean);
+  for (const to of emails) await notify("admin.application.email", to as string, { name: e.fullName, profession: PROFESSION_LABEL[e.profession], city: e.city, link });
+  return done("Sent to FUYL for review");
+}
+
+
+/** Send the email verification link again. */
+export async function resendVerification(): Promise<ActionResult> {
+  const e = await requireExpert();
+  if (!e.email) return { ok: false, error: "Add your email in your profile first." };
+  if (e.emailVerifiedAt) return { ok: true, message: "Your email is already confirmed." };
+  if (!rateLimit(`verify:${e.id}`, 5, 60 * 60_000).ok) return { ok: false, error: "Please wait a while before asking again." };
+  await sendVerification(e);
+  return { ok: true, message: `Link sent to ${e.email}` };
+}
