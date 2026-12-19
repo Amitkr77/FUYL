@@ -594,8 +594,21 @@ function Supp({ x }: { x: ReportSupplement }) {
         <span className="text-[16px] font-semibold" style={{ color: T.forest }}>
           {x.name}
         </span>
-        <Badge evidence={x.evidence} />
+        {!x.byConcern && <Badge evidence={x.evidence} />}
       </div>
+      {x.byConcern && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[14px]" style={{ color: T.forest }}>
+          {x.byConcern.map((c, i) => (
+            <span key={c.concern} className="inline-flex items-center gap-1.5">
+              <Badge evidence={c.evidence} />
+              <span>
+                for {c.concern}
+                {i < x.byConcern!.length - 1 ? "," : ""}
+              </span>
+            </span>
+          ))}
+        </p>
+      )}
       <p className="mt-0.5 text-[14px]" style={{ color: T.muted }}>
         {x.note}
       </p>

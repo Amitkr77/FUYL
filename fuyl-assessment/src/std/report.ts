@@ -12,10 +12,11 @@
 import { z } from "zod";
 import { BANNED, CONCERN, DISCOUNT, INGREDIENTS, LINES, SUPPLEMENTS, WORKBOOK, type AreaId, type Evidence } from "./rules";
 import { dietViolation } from "./rules/diet";
-import type { Facts, SupplementItem } from "./facts";
+import { evidenceLabel, shortConcern, type Facts, type SupplementItem } from "./facts";
 import type { Band, BmiBand } from "./score";
 
-export const PROMPT_VERSION = 1;
+/** 2: Change list 2 (19 Dec 2026), new FACTS and WORDING lines. */
+export const PROMPT_VERSION = 2;
 
 const Str = z.string();
 export const WriterOutputSchema = z.object({
@@ -138,7 +139,7 @@ export function fallbackOutput(f: Facts): WriterOutput {
         area: a.name,
         items: [...a.shared, ...a.concerns.flatMap((c) => c.items)].map((s) => ({
           name: s.name,
-          evidence: s.evidence,
+          evidence: evidenceLabel(s),
           for_concerns: s.forConcerns,
           note: FB.note(s),
         })),
@@ -161,8 +162,13 @@ export function fallbackOutput(f: Facts): WriterOutput {
 export interface Failure {
   rule: number;
   field: string;
+  /** The whole text that was replaced. */
   text: string;
   reason: string;
+  /** The exact word or number that failed (Change list 2). */
+  match?: string;
+  /** The model that wrote the text (added by the writer). */
+  model?: string;
 }
 
 export type CheckerResult = "passed" | "fallback_fields" | "all_fallback";
@@ -176,13 +182,64 @@ const BANNED_RE = BANNED.map((b) => ({
   re: new RegExp(`(^|[^a-z0-9])${esc(b.phrase.toLowerCase()).replace(/e?$/, (e) => `${e}(?:s|es|d|ed|ing|r|rs)?`)}(?![a-z0-9])`, "i"),
 }));
 
-export function bannedIn(text: string): string | null {
-  for (const b of BANNED_RE) if (b.re.test(text)) return b.phrase;
+/** Rule 1: the banned phrase and the exact word form found ("cure" / "Cures"). */
+export function bannedMatch(text: string): { phrase: string; match: string } | null {
+  for (const b of BANNED_RE) {
+    const m = text.match(b.re);
+    if (m) return { phrase: b.phrase, match: m[0].slice(m[1].length) };
+  }
+  return null;
+}
+export const bannedIn = (text: string): string | null => bannedMatch(text)?.phrase ?? null;
+
+/** Rule 2: no dose, anywhere: a number followed by mg, mcg, µg, IU, g or grams. */
+export const DOSE_RE = /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ug|iu|g|gm|grams?)(?![a-z])/i;
+/** Rule 2: no percentage, anywhere: a number followed by % or "percent". */
+export const PERCENT_RE = /\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)/i;
+
+/** Rule 2 on one text: the dose or percentage found, if any. */
+export function doseOrPercent(text: string): { reason: string; match: string } | null {
+  const d = text.match(DOSE_RE);
+  if (d) return { reason: "dose", match: d[0] };
+  const p = text.match(PERCENT_RE);
+  if (p) return { reason: "percentage", match: p[0] };
   return null;
 }
 
-/** Rule 2: no number followed by a dose unit. */
-export const DOSE_RE = /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ug|iu|g|gm|grams?)\b/i;
+/**
+ * Rule 6: a number given as the Wellness Score, a pillar score or BMI must
+ * equal the calculated value. Other numbers ("7–8 hours", "1–2 litres") are
+ * allowed. A score claim is a number right after "score"/"scored" (or "BMI"),
+ * or a number followed by "/100" or "out of 100"; it is checked against the
+ * pillar or Wellness Score named just before it, else against any of them.
+ */
+export function scoreMismatch(f: Facts, text: string): { reason: string; match: string } | null {
+  const num = String.raw`(\d+(?:\.\d+)?)`;
+  const bmiRe = new RegExp(String.raw`\bBMI\b[^.\d]{0,25}?` + num, "gi");
+  for (const m of text.matchAll(bmiRe)) {
+    if (!f.bmi || Math.abs(Number(m[1]) - f.bmi.value) > 0.05) return { reason: `BMI does not match${f.bmi ? ` (${f.bmi.value})` : " (not shown)"}`, match: m[0] };
+  }
+  const scoreRe = new RegExp(
+    String.raw`\bscor(?:e|es|ed|ing)\b(?:\s+(?:is|was|of|at|stands at|sits at|now|now at|=))*\s*:?\s*` + num + String.raw`|` + num + String.raw`\s*(?:\/\s*100|out of 100)`,
+    "gi",
+  );
+  const pillars = f.scores.pillars;
+  for (const m of text.matchAll(scoreRe)) {
+    const n = Number(m[1] ?? m[2]);
+    const before = text.slice(Math.max(0, (m.index ?? 0) - 40), (m.index ?? 0) + m[0].length).toLowerCase();
+    const named = /wellness/.test(before)
+      ? { name: "Wellness Score", value: f.scores.wellness }
+      : [...pillars]
+          .map((p) => ({ p, at: before.lastIndexOf(p.name.toLowerCase()) }))
+          .filter((x) => x.at >= 0)
+          .sort((a, b) => b.at - a.at)
+          .map((x) => ({ name: x.p.name, value: x.p.score }))[0];
+    if (named ? n !== named.value : n !== f.scores.wellness && !pillars.some((p) => p.score === n)) {
+      return { reason: `score does not match${named ? ` (${named.name} is ${named.value})` : ""}`, match: m[0].trim() };
+    }
+  }
+  return null;
+}
 
 /** Supplement and ingredient names that aren't also everyday foods in the habits (rule 8). */
 const PRODUCT_NAMES = (() => {
@@ -198,8 +255,6 @@ const namesProduct = (text: string) => {
   return PRODUCT_NAMES.find((n) => new RegExp(`(^|[^a-z])${esc(n)}([^a-z]|$)`).test(t)) ?? null;
 };
 
-const NUM_RE = /\d+(?:\.\d+)?/g;
-
 export function checkOutput(f: Facts, llm: unknown): { output: WriterOutput; failures: Failure[]; result: CheckerResult } {
   const fb = fallbackOutput(f);
   const parsed = WriterOutputSchema.safeParse(llm);
@@ -208,26 +263,26 @@ export function checkOutput(f: Facts, llm: unknown): { output: WriterOutput; fai
   }
   const out = parsed.data;
   const failures: Failure[] = [];
-  const allowedNumbers = new Set(JSON.stringify(f).match(NUM_RE) ?? []);
   const hiddenNames = f.safety.pregnant;
 
   /** Rules 1, 2, 3, 6 and 8 on one LLM text; returns the text to show. */
   const text = (field: string, value: string | undefined, limit: number, fallback: string, opts: { noProducts?: boolean } = {}): string => {
     const v = (value ?? "").trim();
-    const fail = (rule: number, reason: string) => {
-      failures.push({ rule, field, text: v, reason });
+    const fail = (rule: number, reason: string, match?: string) => {
+      failures.push({ rule, field, text: v, reason, ...(match ? { match } : {}) });
       return fallback;
     };
     if (!v) return fail(3, "missing");
-    if (words(v) > limit) return fail(3, `over ${limit} words`);
-    const banned = bannedIn(v);
-    if (banned) return fail(1, `banned: ${banned}`);
-    if (DOSE_RE.test(v)) return fail(2, "dose or amount");
-    const stray = (v.match(NUM_RE) ?? []).find((n) => !allowedNumbers.has(n));
-    if (stray) return fail(6, `number not in the input: ${stray}`);
+    if (words(v) > limit) return fail(3, `over ${limit} words`, `${words(v)} words`);
+    const banned = bannedMatch(v);
+    if (banned) return fail(1, `banned: ${banned.phrase}`, banned.match);
+    const amount = doseOrPercent(v);
+    if (amount) return fail(2, amount.reason, amount.match);
+    const wrong = scoreMismatch(f, v);
+    if (wrong) return fail(6, wrong.reason, wrong.match);
     if (opts.noProducts) {
       const name = namesProduct(v);
-      if (name) return fail(8, `names a supplement or ingredient where none may show: ${name}`);
+      if (name) return fail(8, `names a supplement or ingredient where none may show: ${name}`, name);
     }
     return v;
   };
@@ -262,13 +317,24 @@ export function checkOutput(f: Facts, llm: unknown): { output: WriterOutput; fai
                 return fc[kind];
               }
               for (const it of items) {
-                const reason =
-                  (words(it) > LIMITS.item && `over ${LIMITS.item} words`) ||
-                  (bannedIn(it) && `banned: ${bannedIn(it)}`) ||
-                  (DOSE_RE.test(it) && "dose or amount") ||
-                  (kind === "food" && dietViolation(it, f.user.diet) && `not ${f.user.dietLabel.toLowerCase()}: ${dietViolation(it, f.user.diet)}`);
-                if (reason) {
-                  failures.push({ rule: kind === "food" && reason.startsWith("not ") ? 8 : 1, field, text: it, reason });
+                const banned = bannedMatch(it);
+                const amount = doseOrPercent(it);
+                const wrong = scoreMismatch(f, it);
+                const diet = kind === "food" ? dietViolation(it, f.user.diet) : null;
+                const hit: Omit<Failure, "field" | "text"> | null =
+                  words(it) > LIMITS.item
+                    ? { rule: 3, reason: `over ${LIMITS.item} words`, match: `${words(it)} words` }
+                    : banned
+                      ? { rule: 1, reason: `banned: ${banned.phrase}`, match: banned.match }
+                      : amount
+                        ? { rule: 2, reason: amount.reason, match: amount.match }
+                        : wrong
+                          ? { rule: 6, reason: wrong.reason, match: wrong.match }
+                          : diet
+                            ? { rule: 8, reason: `not ${f.user.dietLabel.toLowerCase()}: ${diet}`, match: diet }
+                            : null;
+                if (hit) {
+                  failures.push({ field, text: it, ...hit });
                   return fc[kind];
                 }
               }
@@ -288,9 +354,20 @@ export function checkOutput(f: Facts, llm: unknown): { output: WriterOutput; fai
       areas: fb.s4.areas.map((fa) => {
         const got = out.s4.areas.find((a) => a.area.toLowerCase() === fa.area.toLowerCase());
         // Rule 4: only supplements linked to this area's concerns, with the table's evidence level.
-        const stray = got?.items.find((it) => !fa.items.some((x) => sameName(x.name, it.name) && x.evidence.toLowerCase() === it.evidence.toLowerCase()));
+        // A shared item whose levels differ may be given as the combined label or any one of its levels.
+        const areaFacts = f.supplements.find((a) => a.name.toLowerCase() === fa.area.toLowerCase());
+        const levels = (name: string) => {
+          const s = areaFacts?.shared.find((x) => sameName(x.name, name));
+          return [evidenceLabel(s ?? { evidence: "Strong" }), ...(s?.byConcern?.map((c) => c.evidence) ?? [])].map((l) => l.toLowerCase());
+        };
+        const stray = got?.items.find(
+          (it) =>
+            !fa.items.some(
+              (x) => sameName(x.name, it.name) && (x.evidence.toLowerCase() === it.evidence.toLowerCase() || (x.evidence.includes(" for ") && levels(x.name).includes(it.evidence.toLowerCase()))),
+            ),
+        );
         if (stray) {
-          failures.push({ rule: 4, field: `s4.${fa.area}`, text: `${stray.name} (${stray.evidence})`, reason: "supplement or evidence not in the table for these concerns" });
+          failures.push({ rule: 4, field: `s4.${fa.area}`, text: `${stray.name} (${stray.evidence})`, reason: "supplement or evidence not in the table for these concerns", match: `${stray.name} (${stray.evidence})` });
           return fa;
         }
         return {
@@ -311,7 +388,7 @@ export function checkOutput(f: Facts, llm: unknown): { output: WriterOutput; fai
         // Rule 5: only ingredients from the FUYL mapping for these concerns.
         const stray = [...(got?.shared.ingredients ?? []), ...(got?.concerns.flatMap((c) => c.ingredients) ?? [])].find((i) => !allowed.has(norm(i)));
         if (stray) {
-          failures.push({ rule: 5, field: `s5.${fa.area}`, text: stray, reason: "ingredient not in the FUYL mapping for these concerns" });
+          failures.push({ rule: 5, field: `s5.${fa.area}`, text: stray, reason: "ingredient not in the FUYL mapping for these concerns", match: stray });
           return fa;
         }
         return {
@@ -405,6 +482,8 @@ export interface Report {
 export interface ReportSupplement {
   name: string;
   evidence: Evidence;
+  /** Shared item whose evidence differs by concern: "Strong for constipation, Moderate for irregular bowel timing". */
+  byConcern?: { concern: string; evidence: Evidence }[];
   note: string;
   alreadyTaking: boolean;
 }
@@ -418,6 +497,7 @@ export function assemble(f: Facts, o: WriterOutput, model: string, shopUrl = DIS
   const supp = (area: string, s: SupplementItem): ReportSupplement => ({
     name: s.name,
     evidence: s.evidence,
+    ...(s.byConcern ? { byConcern: s.byConcern.map((c) => ({ concern: shortConcern(c.name), evidence: c.evidence })) } : {}),
     note: notes.get(`${area}|${norm(s.name)}`) ?? s.note,
     alreadyTaking: s.alreadyTaking,
   });

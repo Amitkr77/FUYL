@@ -39,17 +39,30 @@ export interface ConcernFacts {
 export interface SupplementItem {
   id: string;
   name: string;
+  /** The level shown; for a shared item with different levels, the strongest (used for ordering). */
   evidence: Evidence;
+  /** Shared item whose evidence differs by concern: each concern's level, strongest first. */
+  byConcern?: { id: string; name: string; evidence: Evidence }[];
   note: string;
   concernNote?: string;
   forConcerns: string[];
   alreadyTaking: boolean;
 }
 
+/** "Constipation (hard or infrequent stools)" → "constipation", for "Strong for constipation". */
+export const shortConcern = (name: string) => {
+  const n = name.replace(/\s*\(.*\)\s*$/, "").trim();
+  return /^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n;
+};
+
+/** "Strong" or, when levels differ by concern, "Strong for constipation, Moderate for irregular bowel timing". */
+export const evidenceLabel = (s: Pick<SupplementItem, "evidence" | "byConcern">) =>
+  s.byConcern ? s.byConcern.map((c) => `${c.evidence} for ${shortConcern(c.name)}`).join(", ") : s.evidence;
+
 export interface AreaSupplements {
   area: AreaId;
   name: string;
-  /** Linked to both concerns in this area with the same evidence level. */
+  /** Linked to both concerns in this area (merged by supplement; levels may differ, see byConcern). */
   shared: SupplementItem[];
   concerns: { id: string; name: string; items: SupplementItem[] }[];
 }
@@ -169,7 +182,8 @@ export function buildFacts(a: Answers, contact: { name: string }): Facts {
 
   const visible = (p: (typeof prioritiesOut)[number]) => p.concerns.filter((c) => !c.hidden && CONCERN[c.id].fuyl.status !== "free_text");
 
-  // Section 4: per area, supplements linked to both concerns (same evidence) once under "For both", then each concern's own.
+  // Section 4: per area, supplements linked to both concerns once under "For both" (merged by
+  // supplement; when the evidence differs, each concern's level is kept), then each concern's own.
   const supplements: AreaSupplements[] = pregnant
     ? []
     : prioritiesOut.flatMap((p) => {
@@ -188,7 +202,24 @@ export function buildFacts(a: Answers, contact: { name: string }): Facts {
         if (cs.length === 2) {
           const [x, y] = cs.map((c) => CONCERN[c.id].supplements);
           shared = byEvidence(
-            x.filter((l) => y.some((m) => m.id === l.id && m.evidence === l.evidence)).map((l) => ({ ...item(cs[0].id, l), forConcerns: [cs[0].id, cs[1].id] })),
+            x.flatMap((l): SupplementItem[] => {
+              const m = y.find((k) => k.id === l.id);
+              if (!m) return [];
+              const base = { ...item(cs[0].id, l), forConcerns: [cs[0].id, cs[1].id] };
+              if (!base.concernNote && m.concernNote) base.concernNote = m.concernNote;
+              if (m.evidence === l.evidence) return [base];
+              return [
+                {
+                  ...base,
+                  evidence: EVIDENCE_RANK[l.evidence] <= EVIDENCE_RANK[m.evidence] ? l.evidence : m.evidence,
+                  // Strongest level first: "Strong for constipation, Moderate for irregular bowel timing".
+                  byConcern: byEvidence([
+                    { id: cs[0].id, name: cs[0].name, evidence: l.evidence },
+                    { id: cs[1].id, name: cs[1].name, evidence: m.evidence },
+                  ]),
+                },
+              ];
+            }),
           );
         }
         const sharedIds = new Set(shared.map((s) => s.id));

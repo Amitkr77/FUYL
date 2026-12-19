@@ -235,16 +235,39 @@ export default async function StandardDashboard({ searchParams }: { searchParams
         <Card title="Versions">
           <Bars rows={q.versions} total={q.reports} />
         </Card>
-        <Card title="Example failed lines (replaced by templates)" className="lg:col-span-3">
+        <Card title="Failed fields (replaced by templates), newest first" className="lg:col-span-3">
           {q.examples.length ? (
-            <ul className="space-y-2 text-sm">
-              {q.examples.map((x, i) => (
-                <li key={i}>
-                  <Badge tone="warn">Rule {x.rule}</Badge> <span className="font-mono text-[11px] text-muted">{x.field}</span> <span className="text-forest">“{x.text}”</span>{" "}
-                  <span className="text-xs text-muted">· {x.reason}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs text-muted">
+                  <tr className="border-b border-line/60">
+                    <th className="py-2 pr-3 font-medium">Rule</th>
+                    <th className="py-2 pr-3 font-medium">Field</th>
+                    <th className="py-2 pr-3 font-medium">Failed on</th>
+                    <th className="py-2 pr-3 font-medium">Text replaced</th>
+                    <th className="py-2 pr-3 font-medium">Model</th>
+                    <th className="py-2 font-medium">When</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {q.examples.map((x, i) => (
+                    <tr key={i} className="border-b border-line/40 align-top last:border-0">
+                      <td className="py-2 pr-3">
+                        <Badge tone="warn">Rule {x.rule}</Badge>
+                      </td>
+                      <td className="py-2 pr-3 font-mono text-[11px] text-muted">{x.field}</td>
+                      <td className="py-2 pr-3">
+                        {x.match ? <span className="rounded bg-[#fbe9e4] px-1.5 py-0.5 font-medium text-[#a3301e]">{x.match}</span> : null}
+                        <div className="mt-0.5 text-xs text-muted">{x.reason}</div>
+                      </td>
+                      <td className="py-2 pr-3 text-forest">{x.text ? `“${x.text}”` : "—"}</td>
+                      <td className="py-2 pr-3 font-mono text-[11px] text-muted">{x.model ?? "—"}</td>
+                      <td className="py-2 text-xs text-muted">{x.at ? new Date(x.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <Empty>No failed lines.</Empty>
           )}

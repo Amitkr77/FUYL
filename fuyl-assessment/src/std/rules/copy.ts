@@ -50,9 +50,9 @@ export const RETAKE_LINE = "Retake your assessment in 6–8 weeks at myfuel.fuyl
 export const countLine = (n: number) => `One sachet of FUYL Complete+ brings together ${n} ingredients linked to your priority areas.`;
 
 /** Short notice above the contact ticks (Data, Consent and Delivery v1). DRAFT: for the lawyer's review. */
-export const CONTACT_NOTICE_VERSION = "std-notice-v1";
+export const CONTACT_NOTICE_VERSION = "std-notice-v2";
 export const CONTACT_NOTICE =
-  "We collect your contact details and your answers to create your report and send it to you. With your OK, we also send health tips and offers. Without that OK, we keep your answers and report for 12 months, then delete them. You can withdraw or ask us to delete your data at any time.";
+  "We use your contact details and health answers to create and send your report and, if you agree, to send tips and offers. You can withdraw anytime.";
 export const TICK_REPORT = "Create my report and send it to my WhatsApp and email.";
 export const TICK_MARKETING = "Send me health tips and offers from FUYL.";
 export const EMPLOYER_NOTE = "Your employer sees only group totals, never your answers or report.";

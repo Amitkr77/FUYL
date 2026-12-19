@@ -40,7 +40,7 @@ export async function writeReport(f: Facts, opts: { allowLlm: boolean }): Promis
   const templates = (kind: Written["kind"], failures: Failure[] = []): Written => ({
     output: fallbackOutput(f),
     llmOutput: null,
-    failures,
+    failures: failures.map((x) => ({ ...x, model: STD_REPORT_MODEL })),
     result: "all_fallback",
     kind,
     model: kind === "no_llm" ? "templates" : STD_REPORT_MODEL,
@@ -64,8 +64,15 @@ export async function writeReport(f: Facts, opts: { allowLlm: boolean }): Promis
       { timeoutMs: TIMEOUT_MS, temperature: TEMPERATURE, reasoningEffort: REASONING },
     );
     const checked = checkOutput(f, data);
+    // Change list 2: every replaced field is logged with the rule, the field,
+    // the exact word or number that failed, and the model.
+    const failures = checked.failures.map((x) => ({ ...x, model: STD_REPORT_MODEL }));
+    for (const x of failures) {
+      console.warn(`[std-report] checker rule ${x.rule} · ${x.field} · failed on "${x.match ?? x.reason}" · ${x.model}`);
+    }
     return {
       ...checked,
+      failures,
       llmOutput: data,
       ...(checked.result === "all_fallback" ? { kind: "unreadable" as const } : {}),
       model: STD_REPORT_MODEL,

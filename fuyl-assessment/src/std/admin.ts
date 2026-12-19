@@ -205,20 +205,24 @@ export async function dashboard(f: Filters) {
 
   // 5. Report quality
   const reports = list.length
-    ? await StdReport.find({ assessmentId: { $in: list.map((a) => a._id) } }, { checker: 1, promptVersion: 1, rulesVersion: 1, model: 1, status: 1 }).lean()
+    ? await StdReport.find({ assessmentId: { $in: list.map((a) => a._id) } }, { checker: 1, promptVersion: 1, rulesVersion: 1, model: 1, status: 1, createdAt: 1 })
+        .sort({ createdAt: -1 })
+        .lean()
     : [];
   const failByRule = new Map<string, number>();
   const failByField = new Map<string, number>();
-  const examples: { rule: number; field: string; text: string; reason: string }[] = [];
+  type FailureLog = { rule: number; field: string; text: string; reason: string; match?: string; model?: string; at?: Date };
+  const examples: FailureLog[] = [];
   const versions = new Map<string, number>();
   let withFailure = 0;
   for (const r of reports) {
-    const fl = (r.checker?.failures ?? []) as { rule: number; field: string; text: string; reason: string }[];
+    const fl = (r.checker?.failures ?? []) as FailureLog[];
     if (fl.length) withFailure++;
     for (const x of fl) {
       bump(failByRule, `Rule ${x.rule}`);
       bump(failByField, x.field.replace(/\.[A-Z]{3}-\d{2}/, ".*").replace(/pillars\.\w+/, "pillars.*"));
-      if (examples.length < 15 && x.text) examples.push(x);
+      // Newest first. Older logs have no model on the failure; the report's model is the same.
+      if (examples.length < 25 && (x.text || x.field === "*")) examples.push({ ...x, model: x.model ?? r.model ?? undefined, at: r.createdAt });
     }
     bump(versions, `rules v${r.rulesVersion ?? "?"} · prompt v${r.promptVersion ?? "?"} · ${r.model ?? "?"}`);
   }

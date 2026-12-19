@@ -73,3 +73,6 @@ This plan is based on the materials in `fuyl-standard-assesment/`:
 - The grievance contact's email address.
 - Nutritionist approval of evidence levels and FUYL mapping. Doctor or nutritionist approval of the medication wording.
 - Sources column in the Supplements tab.
+
+## Change lists
+- [Change list 2, 19 Dec 2026](change-list-2.md): banned words in the prompt, the dose/percentage/score number rule, failure logging in Report quality, merged shared supplements, contact page and AGE-04 wording.

@@ -1,5 +1,5 @@
 {
- "source": "FUYL Priority Areas and Concerns v1.xlsx",
+ "source": "FUYL Priority Areas and Concerns v1.1.xlsx",
  "concerns": [
   {
    "id": "GUT-01",
@@ -454,7 +454,7 @@
   {
    "id": "AGE-04",
    "area": "Healthy ageing",
-   "label": "Long-term cell protection (antioxidants)",
+   "label": "Long-term cell protection",
    "coverage": "Limited",
    "flag": "",
    "scoringRole": "",
@@ -5903,6 +5903,11 @@
     "phrase": "Competitor brand names",
     "why": "Not part of the report",
     "instead": "generic supplement name"
+   },
+   {
+    "phrase": "Percentages or statistics (e.g. 'lowers by 20%', '70% of Indians')",
+    "why": "Unsupported claim",
+    "instead": "(remove)"
    }
   ],
   "checks": [
@@ -5913,7 +5918,7 @@
    },
    {
     "n": "2",
-    "check": "No number followed by mg, mcg, IU, g or grams in sections 4 and 5.",
+    "check": "No dose (a number followed by mg, mcg, µg, IU, g or grams) and no percentage (a number followed by % or 'percent') anywhere in the report. All other numbers are allowed.",
     "onFail": "Replace the field with its fallback template; log"
    },
    {

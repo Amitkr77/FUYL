@@ -14,7 +14,7 @@
  */
 import raw from "./workbook.json";
 
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;
 
 export type AreaId =
   | "ENE" | "GUT" | "IMM" | "STR" | "SLP" | "FOC" | "SKN" | "FIT" | "AGE"
@@ -203,8 +203,8 @@ export const UNDER_18_MESSAGE = (() => {
 
 /** Banned words and phrases, one entry per phrase (all forms listed in the workbook). */
 export const BANNED: { phrase: string; why: string; instead: string }[] = raw.safety.banned.flatMap((b) =>
-  b.phrase.startsWith("Doses or amounts") || b.phrase.startsWith("Competitor brand")
-    ? [] // handled by checker rule 2 and by only allowing table names
+  b.phrase.startsWith("Doses or amounts") || b.phrase.startsWith("Competitor brand") || b.phrase.startsWith("Percentages or statistics")
+    ? [] // handled by checker rule 2 (doses, percentages) and by only allowing table names
     : b.phrase
         .split(",")
         .map((p) => p.replace(/\(.*?\)/g, "").trim())

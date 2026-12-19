@@ -65,23 +65,34 @@ async function submitContact(page: Page, contact: { name: string; phone: string;
   await page.getByLabel("Your name").fill(contact.name);
   await page.getByLabel("WhatsApp number").fill(contact.phone);
   await page.getByRole("textbox", { name: "Email" }).fill(contact.email);
-  await page.getByText("Create my report and send it").click();
+  // The report box starts ticked.
+  await expect(page.getByRole("checkbox", { name: /Create my report and send it/ })).toBeChecked();
   if (marketing) await page.getByText("Send me health tips and offers").click();
   await page.getByRole("button", { name: /See my report/ }).click();
 }
 
 test("full standard assessment on a phone → report, PDF, share card, shop link and email", async ({ browser }) => {
+  test.slow(); // the whole quiz, the contact checks, then the report, PDF, card, shop link and email
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   const email = "std.full@example.com";
   await answerQuiz(page, "?utm_source=e2e&utm_campaign=stdfull");
 
-  // The consent tick is required.
+  // The report box starts ticked and is marked required; unticking it makes the button inactive and a tap explains why.
+  await expect(page.getByText("+91", { exact: true })).toBeVisible();
+  await expect(page.getByText("(required)")).toBeVisible();
+  await expect(page.getByText("(optional)")).toBeVisible();
   await page.getByLabel("Your name").fill("Meera Iyer");
-  await page.getByLabel("WhatsApp number").fill("9876500001");
+  await page.getByLabel("WhatsApp number").fill("98765");
   await page.getByRole("textbox", { name: "Email" }).fill(email);
   await page.getByRole("button", { name: /See my report/ }).click();
-  await expect(page.getByText(/tick the first box/)).toBeVisible();
+  await expect(page.getByText("Please enter a valid 10-digit mobile number.")).toBeVisible();
+  await page.getByLabel("WhatsApp number").fill("98765 00001");
+  await page.getByText("Create my report and send it").click();
+  await expect(page.getByRole("button", { name: /See my report/ })).toHaveAttribute("aria-disabled", "true");
+  // Playwright won't click an aria-disabled button on its own; a person's tap still reaches it.
+  await page.getByRole("button", { name: /See my report/ }).click({ force: true });
+  await expect(page.getByText("Please tick the first box to get your report.")).toBeVisible();
   await page.getByText("Create my report and send it").click();
   await page.getByRole("button", { name: /See my report/ }).click();
 
@@ -91,7 +102,8 @@ test("full standard assessment on a phone → report, PDF, share card, shop link
   await expect(page.getByText("out of 100").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Popular supplements" })).toBeVisible({ timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Six pillars, one score" })).toBeVisible();
-  await expect(page.getByText("Get FUYL Complete+ · 10% off")).toBeVisible();
+  // One shop button on a phone (the desktop banner copy is hidden).
+  await expect(page.getByText("Get FUYL Complete+ · 10% off").filter({ visible: true })).toHaveCount(1);
 
   const pdf = await page.request.get(`/report/${token}/pdf`);
   expect(pdf.status()).toBe(200);

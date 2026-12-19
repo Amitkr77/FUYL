@@ -1,12 +1,15 @@
 /**
- * The report writer's system prompt, version 1 (Report Generator v1, "The
- * system prompt"), word for word. The banned list is inserted from the
- * workbook at run time, so the two never drift apart.
+ * The report writer's system prompt (Report Generator v1, "The system
+ * prompt"), word for word, with Change list 2 (19 Dec 2026): the FACTS line
+ * now allows numbers other than doses and percentages, and WORDING names the
+ * key banned words, bans percentages and gives the "say instead" wording.
+ * The banned list is inserted from the workbook at run time, so the two never
+ * drift apart.
  */
 import { WORKBOOK } from "./rules";
-import type { Facts } from "./facts";
+import { evidenceLabel, type Facts } from "./facts";
 
-const SYSTEM_PROMPT_V1 = `You write the personal text for a FUYL Wellness Report, read by an urban Indian adult on their phone.
+const SYSTEM_PROMPT = `You write the personal text for a FUYL Wellness Report, read by an urban Indian adult on their phone.
 
 You receive one JSON package (INPUT) with the user's answers, calculated scores, and the only facts you may use. You return one JSON object (OUTPUT) matching the schema below. Return JSON only, no other text.
 
@@ -25,11 +28,14 @@ PERSONALISE
 FACTS
 - Use only names, numbers, evidence levels, habits, supplements and ingredients present in INPUT.
 - Copy supplement names, evidence levels and ingredient lists exactly as given.
-- Never add a supplement, ingredient, condition, dose, amount or number that is not in INPUT.
+- Never add a supplement, ingredient, condition, dose or percentage that is not in INPUT. Other numbers, such as hours or minutes in a habit, are fine.
 - Never calculate or restate scores, bands or BMI; code shows them.
 - If a list in INPUT is empty or hidden, return an empty list for it.
 
 WORDING
+- Never use these words in any form: boost, booster, boosting, cure, treat, prevent, detox, guaranteed, proven.
+- Never write percentages or statistics.
+- If a word you want is on the banned list, use the 'say instead' wording: supports, helps maintain, commonly used for.
 - Never use these words or phrases, in any form: {{BANNED_LIST}}
 - Prefer: supports, helps maintain, commonly used for, may help.
 - In section 5, connect ingredients to a concern with "contains" or "includes". Do not promise results, relief or benefits.
@@ -82,7 +88,7 @@ export const OUTPUT_SCHEMA = (() => {
 
 export const bannedList = () =>
   WORKBOOK.safety.banned
-    .filter((b) => !b.phrase.startsWith("Doses or amounts") && !b.phrase.startsWith("Competitor brand"))
+    .filter((b) => !b.phrase.startsWith("Doses or amounts") && !b.phrase.startsWith("Competitor brand") && !b.phrase.startsWith("Percentages or statistics"))
     .map((b) => b.phrase)
     .join("; ");
 
@@ -146,7 +152,8 @@ export function inputPackage(f: Facts) {
 
 const pkgSupp = (s: Facts["supplements"][number]["shared"][number]) => ({
   name: s.name,
-  evidence: s.evidence,
+  // Shared item with different levels: "Strong for constipation, Moderate for irregular bowel timing".
+  evidence: evidenceLabel(s),
   practical_note: s.note,
   ...(s.concernNote ? { concern_note: s.concernNote } : {}),
   for_concerns: s.forConcerns,
@@ -154,7 +161,7 @@ const pkgSupp = (s: Facts["supplements"][number]["shared"][number]) => ({
 });
 
 export function systemPrompt(f: Facts): string {
-  return SYSTEM_PROMPT_V1.replace("{{BANNED_LIST}}", bannedList())
+  return SYSTEM_PROMPT.replace("{{BANNED_LIST}}", bannedList())
     .replace("{{OUTPUT_SCHEMA}}", JSON.stringify(OUTPUT_SCHEMA))
     .replace("{{INPUT_JSON}}", JSON.stringify(inputPackage(f)));
 }

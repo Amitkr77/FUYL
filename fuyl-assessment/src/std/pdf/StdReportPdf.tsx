@@ -112,8 +112,21 @@ const Supp = ({ x }: { x: ReportSupplement }) => (
   <View style={{ marginTop: 6 }}>
     <View style={[s.row, { justifyContent: "space-between", alignItems: "center" }]}>
       <Text style={{ fontSize: 9.5, fontWeight: 600, color: T.forest, flex: 1 }}>{x.name}</Text>
-      <Text style={[s.badge, { backgroundColor: EVIDENCE_COLOUR[x.evidence].bg, color: EVIDENCE_COLOUR[x.evidence].fg }]}>{x.evidence}</Text>
+      {!x.byConcern && <Text style={[s.badge, { backgroundColor: EVIDENCE_COLOUR[x.evidence].bg, color: EVIDENCE_COLOUR[x.evidence].fg }]}>{x.evidence}</Text>}
     </View>
+    {x.byConcern && (
+      <View style={[s.row, { flexWrap: "wrap", alignItems: "center", marginTop: 3 }]}>
+        {x.byConcern.map((c, i) => (
+          <View key={c.concern} style={[s.row, { alignItems: "center", marginRight: 6, marginBottom: 2 }]}>
+            <Text style={[s.badge, { backgroundColor: EVIDENCE_COLOUR[c.evidence].bg, color: EVIDENCE_COLOUR[c.evidence].fg }]}>{c.evidence}</Text>
+            <Text style={{ fontSize: 8.5, color: T.forest, marginLeft: 3 }}>
+              for {c.concern}
+              {i < x.byConcern!.length - 1 ? "," : ""}
+            </Text>
+          </View>
+        ))}
+      </View>
+    )}
     <Text style={{ fontSize: 8.5, color: T.muted, marginTop: 1 }}>{x.note}</Text>
   </View>
 );

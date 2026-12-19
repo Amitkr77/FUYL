@@ -557,6 +557,14 @@ function Under18({ onBack }: { onBack: () => void }) {
   );
 }
 
+/** The 10-digit Indian mobile number typed next to the fixed +91 (also accepts a pasted +91, 91 or 0 in front). */
+export function indianMobile(raw: string): string | null {
+  let d = raw.replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  return /^[6-9]\d{9}$/.test(d) ? d : null;
+}
+
 type SubmitResult = { ok: true; kind: "created"; token: string } | { ok: true; kind: "limited"; token: string; message: string };
 
 /** "Your report is ready. Where should we send it?" (Frozen Spec), with the two consent ticks (Data, Consent and Delivery v1). */
@@ -565,7 +573,8 @@ function ContactStep({ answers, sid, company, utm, onBack }: { answers: Answers;
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [tick1, setTick1] = useState(false);
+  // Change list: the report tick starts ticked; "See my report" stays inactive while it is unticked.
+  const [tick1, setTick1] = useState(true);
   const [tick2, setTick2] = useState(false);
   const [hp, setHp] = useState("");
   const [busy, setBusy] = useState(false);
@@ -576,16 +585,17 @@ function ContactStep({ answers, sid, company, utm, onBack }: { answers: Answers;
 
   async function submit(e: React.FormEvent, accept?: string) {
     e.preventDefault();
+    if (!tick1) return setError("Please tick the first box to get your report.");
     const address = (accept ?? email).trim();
     if (!name.trim()) return setError("Please enter your name.");
-    if (!/^[+\d\s()-]{8,20}$/.test(phone.trim())) return setError("Please enter your WhatsApp number.");
+    const mobile = indianMobile(phone);
+    if (!mobile) return setError("Please enter a valid 10-digit mobile number.");
     if (!/^\S+@\S+\.\S+$/.test(address)) return setError("Please enter a valid email address.");
     const fix = suggestEmail(address);
     if (fix && !accept && suggestion !== fix) {
       setSuggestion(fix);
       return;
     }
-    if (!tick1) return setError("Please tick the first box so we can create and send your report.");
     if (!human.ready) return setError("Just a moment, we're checking you're human…");
     setBusy(true);
     setError(null);
@@ -594,7 +604,7 @@ function ContactStep({ answers, sid, company, utm, onBack }: { answers: Answers;
         method: "POST",
         body: JSON.stringify({
           answers,
-          contact: { name: name.trim(), phone: phone.trim(), email: address },
+          contact: { name: name.trim(), phone: `+91${mobile}`, email: address },
           consent: { report: true, marketing: tick2 },
           ...(utm ? { utm } : {}),
           ...(company ? { company } : {}),
@@ -649,7 +659,21 @@ function ContactStep({ answers, sid, company, utm, onBack }: { answers: Answers;
       </label>
       <label className="text-sm text-muted">
         WhatsApp number
-        <input className={field} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="98765 43210" maxLength={24} />
+        <span className="mt-1 flex h-12 w-full items-center rounded-2xl bg-white/85 text-[15px] text-forest shadow-[inset_0_0_0_1px_rgba(18,41,31,0.12)] focus-within:shadow-[inset_0_0_0_2px_var(--color-teal)]">
+          <span className="flex h-full items-center border-r border-forest/10 px-4 font-medium text-forest" aria-hidden>
+            +91
+          </span>
+          <input
+            className="h-full min-w-0 flex-1 rounded-r-2xl bg-transparent px-3 outline-none"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value.replace(/[^\d\s+-]/g, ""))}
+            inputMode="numeric"
+            autoComplete="tel-national"
+            placeholder="98765 43210"
+            maxLength={16}
+            aria-label="WhatsApp number, India (+91)"
+          />
+        </span>
       </label>
       <label className="text-sm text-muted">
         Email
@@ -692,8 +716,19 @@ function ContactStep({ answers, sid, company, utm, onBack }: { answers: Answers;
         </a>
       </p>
       <label className="flex cursor-pointer items-start gap-3 text-sm text-forest">
-        <input type="checkbox" checked={tick1} onChange={(e) => setTick1(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#12291f]" required />
-        <span>{TICK_REPORT}</span>
+        <input
+          type="checkbox"
+          checked={tick1}
+          onChange={(e) => {
+            setTick1(e.target.checked);
+            if (e.target.checked) setError(null);
+          }}
+          className="mt-0.5 h-5 w-5 shrink-0 accent-[#12291f]"
+          required
+        />
+        <span>
+          {TICK_REPORT} <span className="text-muted">(required)</span>
+        </span>
       </label>
       <label className="flex cursor-pointer items-start gap-3 text-sm text-forest">
         <input type="checkbox" checked={tick2} onChange={(e) => setTick2(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#12291f]" />
@@ -712,7 +747,8 @@ function ContactStep({ answers, sid, company, utm, onBack }: { answers: Answers;
         <Button type="button" variant="ghost" onClick={onBack}>
           <ArrowLeft className="h-4 w-4" aria-hidden /> Back
         </Button>
-        <Button type="submit" loading={busy}>
+        {/* Looks inactive until the first box is ticked, but a tap still explains why. */}
+        <Button type="submit" loading={busy} aria-disabled={!tick1} className={tick1 ? undefined : "cursor-not-allowed opacity-45"}>
           <Lock className="h-4 w-4" aria-hidden /> See my report
         </Button>
       </div>
