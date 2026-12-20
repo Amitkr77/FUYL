@@ -705,13 +705,11 @@ function NextSteps({ name, pdfHref, detailHref, emailNote }: { name?: string; pd
   );
 }
 
-/** Start a fresh assessment: clears this browser's finished one (the report keeps its own link). */
+/** Take the assessment again (the report keeps its own link). */
 function RetakeButton() {
   return (
-    <form action="/api/retake" method="post">
-      <button type="submit" className="text-sm font-medium text-teal-deep underline-offset-4 hover:underline">
-        Retake
-      </button>
-    </form>
+    <a href="/assessment" className="text-sm font-medium text-teal-deep underline-offset-4 hover:underline">
+      Retake
+    </a>
   );
 }

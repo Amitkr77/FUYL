@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connectDB } from "@/lib/db";
 import { sha256 } from "@/lib/crypto";
-import { SUPPORT } from "@/kb/copy";
+import { SUPPORT } from "@/std/rules/copy";
 import { Company } from "@/models/std";
 import { HR_MIN_COMPLETIONS, HR_MIN_ROW, hrView } from "@/std/admin";
 import { BAND_COLOUR, T } from "@/std/theme";

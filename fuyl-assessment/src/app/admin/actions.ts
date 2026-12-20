@@ -236,12 +236,12 @@ export async function updateUserAction(id: string, change: { role?: AdminRole; a
   });
 }
 
-// ─── Assisted assessment settings ──────────────────────────────────────────
+// ─── AI settings (report writer) ───────────────────────────────────────────
 
-export async function saveAssistedSettingsAction(input: unknown): Promise<ActionResult> {
+export async function saveAiSettingsAction(input: unknown): Promise<ActionResult> {
   return guarded(["admin"], async (actor): Promise<ActionResult> => {
-    const { AssistedSettingsSchema } = await import("@/chat/settings");
-    const parsed = AssistedSettingsSchema.safeParse(input);
+    const { AiSettingsSchema, saveAiSettings } = await import("@/lib/aiSettings");
+    const parsed = AiSettingsSchema.safeParse(input);
     if (!parsed.success) {
       return {
         ok: false,
@@ -249,11 +249,9 @@ export async function saveAssistedSettingsAction(input: unknown): Promise<Action
         issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
       };
     }
-    const { saveAssistedSettings } = await import("@/lib/assisted");
-    await saveAssistedSettings(parsed.data, actor.email);
-    await audit(actor.email, "assisted.settings", "assisted", parsed.data);
-    revalidatePath("/admin/assisted");
-    revalidatePath("/");
+    await saveAiSettings(parsed.data, actor.email);
+    await audit(actor.email, "ai.settings", "ai", parsed.data);
+    revalidatePath("/admin/ai");
     return { ok: true };
   });
 }

@@ -1,12 +1,11 @@
 import "server-only";
-import type { AiPort, AiRequest } from "@/chat/ai";
 import { env } from "@/lib/env";
 
 /**
  * Chat-completions client for the AI providers (both OpenAI-compatible).
- * Returns parsed JSON or throws AiUnavailable — callers treat any throw as
- * "AI unavailable" and fall back (chat: built-in understanding; report:
- * templates), so users never see a provider error.
+ * Returns parsed JSON or throws AiUnavailable — the report writer treats any
+ * throw as "AI unavailable" and uses the templates, so users never see a
+ * provider error.
  *
  * - groq: Groq's API (GROQ_API_KEY).
  * - openrouter: OpenRouter (OPENROUTER_API_KEY). Every request is routed only
@@ -18,6 +17,14 @@ import { env } from "@/lib/env";
  */
 
 export type AiProvider = "groq" | "openrouter";
+
+/** One JSON request: system + user messages and the JSON schema the reply must follow. */
+export interface AiRequest {
+  messages: { role: "system" | "user" | "assistant"; content: string }[];
+  schemaName: string;
+  schema: Record<string, unknown>;
+  maxTokens: number;
+}
 
 export class AiUnavailable extends Error {
   constructor(
@@ -146,34 +153,6 @@ export async function llmJson(
       completionTokens: payload?.usage?.completion_tokens ?? 0,
       ...(typeof payload?.usage?.cost === "number" ? { costUsd: payload.usage.cost } : {}),
       ...(payload?.provider ? { host: payload.provider } : {}),
-    },
-  };
-}
-
-/**
- * An AiPort bound to a provider and model that also enforces the daily cap
- * and records usage. `reserve` returns false when the cap is used up (→ fallback).
- */
-export function llmPort(
-  provider: AiProvider,
-  model: string,
-  hooks: {
-    reserve: () => Promise<boolean>;
-    record: (u: { failure?: boolean; promptTokens?: number; completionTokens?: number; costUsd?: number }) => Promise<void>;
-  },
-): AiPort {
-  return {
-    async json(req) {
-      if (!(await hooks.reserve())) throw new AiUnavailable("rate-limit", "Daily AI cap reached");
-      try {
-        const { data, usage } = await llmJson(provider, model, req);
-        await hooks.record(usage).catch(() => {});
-        return data;
-      } catch (err) {
-        await hooks.record({ failure: true }).catch(() => {});
-        if (err instanceof AiUnavailable && err.kind !== "rate-limit") console.warn(`[ai] ${provider} ${err.kind}: ${err.message}`);
-        throw err;
-      }
     },
   };
 }

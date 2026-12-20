@@ -67,3 +67,8 @@ export const SHARE_LINE: Record<"Strong" | "Good" | "Needs attention" | "Priorit
   "Needs attention": "Room to grow, and a plan to get there.",
   Priority: "A clear starting point, and a plan to move up.",
 };
+
+/** FUYL support contact (HR page's group-order line). */
+export const SUPPORT = {
+  email: "support@fuyl.in",
+} as const;

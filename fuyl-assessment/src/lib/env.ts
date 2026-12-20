@@ -29,16 +29,13 @@ const schema = z.object({
   CRON_SECRET: z.string().optional(),
   /** Cloudflare Turnstile secret. When set, starting an assessment and unlocking a report require the human check. */
   TURNSTILE_SECRET_KEY: optional(z.string()),
-  /** Minutes of inactivity before an unfinished assisted assessment gets its one "continue" reminder. */
-  REMINDER_IDLE_MINUTES: z.preprocess((v) => (v === "" || v === undefined ? 60 : Number(v)), z.number().int().min(0).max(7 * 24 * 60)),
-  // Assisted assessment AI (Groq, OpenAI-compatible). Without a key the chat uses its built-in understanding.
+  // Report writer AI providers (both OpenAI-compatible); chosen in Admin → AI settings.
+  // Without the chosen provider's key, reports use the templates.
   GROQ_API_KEY: optional(z.string()),
   GROQ_BASE_URL: z.preprocess((v) => (v === "" || v === undefined ? "https://api.groq.com/openai/v1" : v), z.string().url()),
-  // OpenRouter (OpenAI-compatible). Used when Admin → Assisted assessment → AI provider is "OpenRouter".
   OPENROUTER_API_KEY: optional(z.string()),
   OPENROUTER_BASE_URL: z.preprocess((v) => (v === "" || v === undefined ? "https://openrouter.ai/api/v1" : v), z.string().url()),
-  // Standard assessment report writer (Report Generator v1). Model id (same on Groq and OpenRouter); sent to the
-  // provider chosen in admin. Without that provider's key every report uses the templates.
+  // Report writer (Report Generator v1): default model id, used until one is saved in Admin → AI settings.
   STD_REPORT_MODEL: z.preprocess((v) => (v === "" || v === undefined ? "openai/gpt-oss-120b" : v), z.string()),
   /** Max LLM-written reports per UTC day (spending cap); above it reports use the templates. */
   /**

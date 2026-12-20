@@ -91,14 +91,26 @@ test.describe("admin", () => {
     await expect(page.getByRole("button", { name: "Publish v2" })).toBeEnabled();
   });
 
-  test("sees submissions and can export a formula-safe CSV", async ({ page }) => {
+  test("submissions page and CSV export load", async ({ page }) => {
     await page.goto("/admin/submissions");
-    await expect(page.getByText("assisted.riya@example.com")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Submissions", exact: true })).toBeVisible();
     const csv = await browserFetch(page, "/admin/export");
     expect(csv.status).toBe(200);
     expect(csv.contentType).toContain("text/csv");
     expect(csv.text.split("\r\n")[0]).toContain('"email"');
-    expect(csv.text).toContain("assisted.riya@example.com");
+  });
+
+  test("AI settings: the report writer's provider can be changed and is audit-logged", async ({ page }) => {
+    await page.goto("/admin/ai");
+    await expect(page.getByRole("heading", { name: "AI settings", exact: true })).toBeVisible();
+    await page.getByRole("radio", { name: /^Groq/ }).check();
+    await page.getByRole("button", { name: "Save settings" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    await page.getByRole("radio", { name: /^OpenRouter/ }).check();
+    await page.getByRole("button", { name: "Save settings" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    await page.goto("/admin/activity");
+    await expect(page.getByText("ai.settings", { exact: true }).first()).toBeVisible();
   });
 
   test("a changed label image raises a dose review, which an admin clears", async ({ page }) => {
@@ -144,118 +156,6 @@ test.describe("admin", () => {
     }
   });
 
-  test("assisted: typed answers are visible to admins; settings switch to built-in / own-words-only and back to AI", async ({ page, browser }) => {
-    await page.goto("/admin/assisted");
-    await expect(page.getByRole("heading", { name: "Assisted assessment", exact: true })).toBeVisible();
-    // The user project's assisted assessment is listed, with its typed answers.
-    await page.getByRole("row", { name: /assisted\.riya@example\.com/ }).getByRole("link").click();
-    await expect(page.getByRole("heading", { name: "Typed answers", exact: true })).toBeVisible();
-    await expect(page.getByText("hi, my name is riya")).toBeVisible();
-
-    await page.goto("/admin/assisted");
-    await page.getByRole("radio", { name: /Built-in \(no AI\)/ }).check();
-    await page.getByRole("radio", { name: /Own words only/ }).check();
-    await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByText("Saved.")).toBeVisible();
-
-    const start = async () => {
-      const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-      const user = await ctx.newPage();
-      await user.goto("/chat");
-      await user.getByLabel("Your email").fill(`assisted.${Date.now()}@example.com`);
-      await user.getByRole("button", { name: "Start my assessment" }).click();
-      await user.waitForURL("**/q**");
-      return { ctx, user };
-    };
-    const calls = async () => ((await (await page.request.get(`http://127.0.0.1:${E2E.storePort}/__ai`)).json()) as { calls: number }).calls;
-
-    // Own words only, no AI: choice questions show just the typing box, and no AI requests are made.
-    const before = await calls();
-    const a = await start();
-    await a.user.locator("main form input:not([inert] *)").first().fill("Dev");
-    await a.user.getByRole("button", { name: "Continue" }).click();
-    await expect(a.user.getByRole("heading", { name: "Nice to meet you, Dev. Which best describes you?" })).toBeVisible();
-    await expect(a.user.getByRole("radio", { name: "Male", exact: true })).toHaveCount(0);
-    await a.user.getByLabel("Answer in your own words").fill("male");
-    await a.user.getByRole("button", { name: "Send answer" }).click();
-    await expect(a.user.getByRole("heading", { name: "How old are you?" })).toBeVisible();
-    expect(await calls()).toBe(before);
-    await a.ctx.close();
-
-    // AI: a typed reply answers only the question on screen — later questions are still asked, never inferred.
-    await page.getByRole("radio", { name: /^Groq/ }).check();
-    await page.getByRole("radio", { name: /Answer options \+ own words/ }).check();
-    // The old "Full AI" mode is gone.
-    await expect(page.getByRole("radio", { name: /Full AI/ })).toHaveCount(0);
-    await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByText("Saved.")).toBeVisible();
-    const b = await start();
-    await b.user.locator("main form input:not([inert] *)").first().fill("Dev");
-    await b.user.getByRole("button", { name: "Continue" }).click();
-    await b.user.getByRole("radio", { name: "Male", exact: true }).click();
-    await b.user.getByRole("radio", { name: "Yes", exact: true }).click();
-    await expect(b.user.getByRole("heading", { name: "How old are you?" })).toBeVisible();
-    await b.user.getByRole("button", { name: "Continue" }).waitFor();
-    await b.user.locator("main form input:not([inert] *)").first().fill("34");
-    await b.user.getByRole("button", { name: "Continue" }).click();
-    await expect(b.user.getByRole("heading", { name: "How tall are you?" })).toBeVisible();
-    await b.user.locator("main form input:not([inert] *)").first().fill("172");
-    await b.user.locator("main form input:not([inert] *)").nth(1).fill("70");
-    await b.user.getByRole("button", { name: "Continue" }).click();
-    await expect(b.user.getByText(/what would you like to improve\?/)).toBeVisible();
-    await b.user.getByLabel("Answer in your own words").fill("energy; vegetarian");
-    await b.user.getByRole("button", { name: "Send answer" }).click();
-    // The health score comes next, and the diet mentioned in passing wasn't taken as its answer.
-    await expect(b.user.getByRole("heading", { name: "How do you usually eat?" })).toBeVisible();
-    await expect(b.user.getByText(/Diet: Vegetarian/)).toHaveCount(0);
-    await b.ctx.close();
-
-    // Save again (logged in the activity feed).
-    await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByText("Saved.")).toBeVisible();
-    await page.goto("/admin/activity");
-    await expect(page.getByText("assisted.settings", { exact: true }).first()).toBeVisible();
-  });
-
-  test("the standard assessment can be switched off, leaving only the assisted one", async ({ page, browser }) => {
-    await page.goto("/admin/assisted");
-    const standard = page.getByRole("checkbox", { name: /Show the standard assessment/ });
-    await expect(standard).toBeChecked();
-    await standard.uncheck();
-    await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByText("Saved.")).toBeVisible();
-
-    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    const visitor = await ctx.newPage();
-    await visitor.goto("/");
-    // The one button now starts the assisted assessment, and the "own words" link goes away.
-    await expect(visitor.getByRole("button", { name: "Try the assisted assessment" })).toHaveCount(0);
-    await visitor.getByRole("button", { name: "Start my free assessment" }).click();
-    await visitor.waitForURL("**/chat");
-    // The quiz page and the submit API are closed too, not just the hidden button.
-    await visitor.goto("/assessment");
-    await expect(visitor).toHaveURL(/\/$/);
-    const res = await visitor.evaluate(async () => {
-      const r = await fetch("/api/std/submit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
-      return { status: r.status, code: ((await r.json()) as { code?: string }).code };
-    });
-    expect(res).toEqual({ status: 403, code: "OFF" });
-    await visitor.goto("/chat");
-    await expect(visitor.getByRole("link", { name: "Prefer the standard assessment?" })).toHaveCount(0);
-    await ctx.close();
-
-    // Both can't be off at once.
-    await page.getByRole("checkbox", { name: /Show “Assisted assessment”/ }).uncheck();
-    await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByText("Keep at least one assessment on the welcome screen.")).toBeVisible();
-
-    // Restore.
-    await page.getByRole("checkbox", { name: /Show “Assisted assessment”/ }).check();
-    await standard.check();
-    await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByText("Saved.")).toBeVisible();
-  });
-
   test("standard assessment dashboard, contacts and companies load", async ({ page }) => {
     await page.goto("/admin/standard");
     await expect(page.getByRole("heading", { name: "Standard assessment", exact: true })).toBeVisible();
@@ -274,9 +174,5 @@ test.describe("admin", () => {
     await expect(page.getByRole("heading", { name: "Drop-off", exact: true })).toBeVisible();
     await expect(page.getByText("Started", { exact: true })).toBeVisible();
     await expect(page.getByText("Got their report", { exact: true })).toBeVisible();
-    // Sessions from the user project appear in the per-question table.
-    await expect(page.getByRole("cell", { name: /What should we call you\?/ })).toBeVisible();
-    await page.getByRole("link", { name: "assisted", exact: true }).click();
-    await expect(page).toHaveURL(/mode=assisted/);
   });
 });

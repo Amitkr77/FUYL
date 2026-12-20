@@ -10,13 +10,6 @@ import { adminLogin } from "./helpers";
  */
 test.describe.configure({ mode: "serial" });
 
-test("the public assessment is closed until something is published", async ({ request }) => {
-  // A request from our own pages (the API refuses cross-site or origin-less writes).
-  const res = await request.post("/api/chat/start", { data: { consent: true, email: "setup.closed@example.com" }, headers: { origin: E2E.baseURL } });
-  expect(res.status()).toBe(503);
-  expect((await res.json()).code).toBe("NOT_LIVE");
-});
-
 test("fuyl.in data syncs from the store (fake fuyl.in in tests)", async ({ request }) => {
   const unauth = await request.post("/api/cron/sync");
   expect(unauth.status()).toBe(401);
@@ -39,7 +32,7 @@ test("reviewer signs in with an emailed code, approves everything, cannot publis
   await expect(page.getByText("Everything is approved")).toBeVisible();
 });
 
-test("admin signs in with an emailed code, publishes v1, and the assessment opens", async ({ page, request }) => {
+test("admin signs in with an emailed code and publishes v1", async ({ page }) => {
   await adminLogin(page, "admin");
   await page.context().storageState({ path: E2E.authFile("admin") });
   await page.goto("/admin/review");
@@ -48,7 +41,4 @@ test("admin signs in with an emailed code, publishes v1, and the assessment open
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Publish v1" }).click();
   await expect(page.getByText("Published v1.")).toBeVisible();
-
-  const res = await request.post("/api/chat/start", { data: { consent: true, email: "setup.closed@example.com" }, headers: { origin: E2E.baseURL } });
-  expect(res.status()).toBe(201);
 });

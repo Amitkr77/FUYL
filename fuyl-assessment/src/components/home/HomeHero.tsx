@@ -2,9 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
 import { ArrowRight, Clock3, Mail, MousePointerClick } from "lucide-react";
-import { api, type StateResponse } from "@/lib/client";
 
 const C = {
   bg: "#f5f3ee",
@@ -26,11 +24,9 @@ const FACTS = [
  * the left, figure on the right. Phone: logo, figure, text, then the button
  * near the bottom of the screen.
  */
-export function HomeHero({ standard, assisted }: { standard: boolean; assisted: boolean }) {
+export function HomeHero() {
   const router = useRouter();
   const params = useSearchParams();
-  const [resume, setResume] = useState<null | { percent: number; done: boolean }>(null);
-  const expiredLink = params.get("resume") === "expired";
 
   // Campaign tags and company codes travel with the visitor into the assessment.
   const withParams = (path: string) => {
@@ -41,19 +37,6 @@ export function HomeHero({ standard, assisted }: { standard: boolean; assisted: 
     const q = keep.toString();
     return q ? `${path}?${q}` : path;
   };
-  // The main button starts the standard assessment; if only the assisted one is on, that one.
-  const start = standard ? "/assessment" : "/chat";
-
-  useEffect(() => {
-    if (!assisted) return;
-    api<StateResponse>("/api/session")
-      .then((r) => {
-        if (!r.state || r.mode !== "assisted") return;
-        const v = r.state.view;
-        setResume({ percent: v.kind === "question" ? Math.round(v.progress * 100) : 100, done: v.kind === "complete" });
-      })
-      .catch(() => {});
-  }, [assisted]);
 
   return (
     <div className="relative z-10 flex min-h-dvh flex-col" style={{ background: C.bg, color: C.forest }}>
@@ -64,32 +47,6 @@ export function HomeHero({ standard, assisted }: { standard: boolean; assisted: 
             <img src="/logo.webp" alt="FUYL" className="h-[28px] w-auto lg:h-[36px]" />
           </Link>
         </header>
-
-        {(resume || expiredLink) && (
-          <div className="mx-auto mt-8 w-full max-w-xl lg:mx-0">
-            {resume ? (
-              <div className="flex flex-col items-center gap-3 rounded-2xl bg-white p-4 text-center shadow-sm sm:flex-row sm:justify-between sm:text-left">
-                <div>
-                  <p className="font-semibold">Welcome back! Your answers are saved.</p>
-                  <p className="mt-0.5 text-sm" style={{ color: C.muted }}>
-                    {resume.done ? "Your report is one step away." : `You're ${resume.percent}% through. Pick up where you left off.`}
-                  </p>
-                </div>
-                <button
-                  onClick={() => router.push(resume.done ? "/summary" : "/q")}
-                  className="inline-flex shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white"
-                  style={{ background: C.forest }}
-                >
-                  Continue <ArrowRight className="h-4 w-4" aria-hidden />
-                </button>
-              </div>
-            ) : (
-              <p role="status" className="rounded-2xl bg-[#fdf0e3] px-4 py-3 text-center text-sm text-[#7a4a12]">
-                That continue link has expired or was already used up. Start again below; it only takes a few minutes.
-              </p>
-            )}
-          </div>
-        )}
 
         <main className="flex flex-1 flex-col items-center justify-center py-8 sm:py-12 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-16 lg:py-6">
           {/* Figure: first on the phone, on the right on desktop. Sized to the screen height on laptops. */}
@@ -119,7 +76,7 @@ export function HomeHero({ standard, assisted }: { standard: boolean; assisted: 
 
             <div className="home-rise mt-9 flex w-full flex-col items-center lg:mt-10 lg:items-start" style={{ animationDelay: "0.2s" }}>
               <button
-                onClick={() => router.push(withParams(start))}
+                onClick={() => router.push(withParams("/assessment"))}
                 className="inline-flex h-14 w-full max-w-[400px] items-center justify-center gap-2.5 whitespace-nowrap rounded-full px-6 text-[16px] font-bold text-white shadow-[0_10px_24px_-12px_rgba(31,58,46,0.55)] transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-[#2a4a3b] active:translate-y-0 min-[380px]:text-[17px] lg:h-[60px] lg:w-auto lg:px-9 lg:text-[18px]"
                 style={{ background: C.forest }}
               >
@@ -139,18 +96,6 @@ export function HomeHero({ standard, assisted }: { standard: boolean; assisted: 
                 ))}
               </ul>
 
-              {standard && assisted && (
-                <p className="mt-7 text-balance text-[13.5px] lg:mt-8 lg:text-[14px]" style={{ color: C.muted }}>
-                  Prefer to answer in your own words?{" "}
-                  <button
-                    onClick={() => router.push(withParams("/chat"))}
-                    className="mx-auto mt-1 flex items-center gap-1 font-semibold underline-offset-4 hover:underline sm:mx-0 sm:mt-0 sm:inline-flex"
-                    style={{ color: C.forest }}
-                  >
-                    Try the assisted assessment <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                  </button>
-                </p>
-              )}
             </div>
           </div>
         </main>

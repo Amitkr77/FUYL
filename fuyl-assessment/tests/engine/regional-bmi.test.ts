@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { buildBody, buildResult, renderQuestionByKey, type Answers } from "@/engine";
-import { convertUnits } from "@/chat/understand";
 import { legacyKnowledgeBase as seedKnowledgeBase } from "../fixtures/legacyKb";
 
 const kb = seedKnowledgeBase();
@@ -50,16 +49,5 @@ describe("BMI", () => {
     const r = buildResult(kb, { ...base, country: { values: ["in"] }, pregnancy: { values: ["no"] }, priorities: { values: ["energy"] }, height: { number: 160 }, weight: { number: 58 } });
     expect(r.body).toMatchObject({ bmi: 22.7, label: "Healthy range" });
     expect(r.findings!.points.find((p) => p.kind === "body")!.text).toMatch(/Your BMI is 22\.7 — in the healthy range \(18\.5–22\.9 for Indian adults\)/);
-  });
-
-  it("understands feet, metres, pounds and decimals in typed answers", () => {
-    const height = kb.questions.find((q) => q.key === "height")!;
-    const weight = kb.questions.find((q) => q.key === "weight")!;
-    expect(convertUnits(height, "5 ft 6")).toBe(168);
-    expect(convertUnits(height, `5'4"`)).toBe(163);
-    expect(convertUnits(height, "1.7 m")).toBe(170);
-    expect(convertUnits(weight, "140 lbs")).toBe(64);
-    expect(convertUnits(weight, "62.5 kg")).toBe(63);
-    expect(convertUnits(height, "165")).toBeUndefined();
   });
 });

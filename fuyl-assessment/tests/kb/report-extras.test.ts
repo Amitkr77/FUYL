@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildResult, type Answers } from "@/engine";
 import { isConcernReport } from "@/engine/concernReport";
-import { otherMatchRequest, parseOtherMatch, wordMatch } from "@/chat/otherMatch";
 import { frontierView, reportSoFar } from "@/flow/state";
 import { seedKnowledgeBase } from "@/kb";
 import { concernsFor } from "@/kb/concerns";
@@ -57,25 +56,8 @@ describe("supplements already taken", () => {
 });
 
 describe('"Something else"', () => {
-  it("asks the AI to pick only from the concern list, and keeps only real keys", () => {
-    const req = otherMatchRequest(concerns, "less hair fall");
-    const schema = req.schema as { properties: { concerns: { items: { enum: string[] } } } };
-    expect(schema.properties.concerns.items.enum).toEqual(concerns.map((c) => c.key));
-    expect(parseOtherMatch(concerns, { concerns: ["made_up", concerns[0].key, concerns[0].key, concerns[1].key, concerns[2].key] })).toEqual([concerns[0].key, concerns[1].key]);
-    expect(parseOtherMatch(concerns, "nonsense")).toEqual([]);
-  });
-
-  it("falls back to a word match without AI", () => {
-    const hair = wordMatch(concerns, "I want less hair fall");
-    expect(hair.length).toBeGreaterThan(0);
-    expect(concerns.find((c) => c.key === hair[0])!.title.toLowerCase()).toContain("hair");
-    expect(wordMatch(concerns, "help me please")).toEqual([]);
-    // Only the best matches: "fall" alone mustn't pull in "falls ill".
-    expect(wordMatch(concerns, "less hair fall").map((k) => concerns.find((c) => c.key === k)!.title)).toEqual(["Hair fall"]);
-  });
-
   it("matched concerns join the report, marked as from what they told us", () => {
-    const hairKey = wordMatch(concerns, "hair fall")[0];
+    const hairKey = concerns.find((c) => c.title === "Hair fall")!.key;
     const answers: Answers = { ...base, priorities: { values: ["sleep", "other"] }, priorities_other: { text: "hair fall" }, concern_sleep: { values: [concernsFor("sleep")[0].key] }, sleep_hours: { values: ["7_8"] }, ...tail };
     const r = buildResult(kb, answers, { otherConcerns: [hairKey] });
     expect(r.concerns!.map((c) => c.key)).toEqual([concernsFor("sleep")[0].key, hairKey]);

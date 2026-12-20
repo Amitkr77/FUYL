@@ -113,7 +113,7 @@ export const AdminOtpRequest = model<InferSchemaType<typeof AdminOtpRequestSchem
 
 // ─── App settings (key → value) ────────────────────────────────────────────
 
-/** Small runtime settings edited in /admin that apply without a KB publish (e.g. the Assisted assessment). */
+/** Small runtime settings edited in /admin that apply without a KB publish (e.g. the report writer's AI provider). */
 const AppSettingSchema = new Schema(
   {
     _id: { type: String, required: true },
@@ -123,26 +123,7 @@ const AppSettingSchema = new Schema(
   { timestamps: true, collection: "app_settings", minimize: false },
 );
 
-/** AI usage per UTC day — enforces the daily AI request cap and feeds the admin dashboard. */
-const AiUsageSchema = new Schema(
-  {
-    _id: { type: String, required: true }, // YYYY-MM-DD
-    calls: { type: Number, default: 0 },
-    failures: { type: Number, default: 0 },
-    /** Turns answered by the built-in understanding because AI was unavailable / over the cap. */
-    fallbacks: { type: Number, default: 0 },
-    promptTokens: { type: Number, default: 0 },
-    completionTokens: { type: Number, default: 0 },
-    /** US dollars reported by the provider (OpenRouter); 0 on Groq. */
-    costUsd: { type: Number, default: 0 },
-    expiresAt: { type: Date, required: true },
-  },
-  { collection: "ai_usage" },
-);
-AiUsageSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-
 export const AppSetting = model<InferSchemaType<typeof AppSettingSchema>>("AppSetting", AppSettingSchema);
-export const AiUsage = model<InferSchemaType<typeof AiUsageSchema>>("AiUsage", AiUsageSchema);
 
 // ─── Shared rate-limit counters ────────────────────────────────────────────
 

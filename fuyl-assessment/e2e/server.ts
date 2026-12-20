@@ -8,11 +8,10 @@
  *     replacing a label image.
  *  4. A local fake SMTP server that keeps every email in a mailbox, readable
  *     at GET /__mail?to=<address> on the fake store (codes, reports)
- *  5. A fake Groq API on the fake store (POST /openai/v1/chat/completions):
- *     a deterministic stand-in "model" built on the chat's own built-in
- *     understanding, so the AI path is tested without network or cost. Any
- *     user text containing "__ai_down" makes it return 503 (fallback tests).
- *     GET /__ai reports how many AI requests it served.
+ *  5. A fake AI API on the fake store (POST /openai/v1/chat/completions),
+ *     used for both providers. The report writer is not faked: it answers
+ *     503, so reports use the templates (the app's own no-AI path) without
+ *     network or cost. GET /__ai reports how many AI requests it served.
  *  6. The production build (`next start`) wired to all of the above
  *
  * Requires `npm run build` first. Run via `npm run test:e2e`.
@@ -24,8 +23,6 @@ import path from "node:path";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { SMTPServer } from "smtp-server";
-import { understand } from "../src/chat/understand";
-import { wordMatch } from "../src/chat/otherMatch";
 import { E2E } from "./constants";
 
 type Mail = { to: string[]; raw: string; at: number };
@@ -70,53 +67,15 @@ async function seedAdmins(uri: string) {
       updatedAt: new Date(),
     });
   }
-  // The suite exercises both assessments, so the standard one is switched on here (it's off by default).
-  await mongoose.connection.collection("app_settings").insertOne({ _id: "assisted" as never, value: { standardEnabled: true }, createdAt: new Date(), updatedAt: new Date() });
   await mongoose.disconnect();
 }
 
 let aiCalls = 0;
 
-type FakeQ = { key: string; question: string; type: "single" | "multi" | "number" | "text"; options?: { value: string; label: string; exclusive?: boolean }[]; min?: number; max?: number; maxSelect?: number };
-
-/** Interpret a reply the way the built-in understanding would. */
-function fakeUnderstand(q: FakeQ, reply: string) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const u = understand({ ...q, prompt: q.question, isNameQuestion: q.key === "name" } as any, reply);
-  return u.ok ? { values: u.input.values ?? [], number: (u.input.number as number | undefined) ?? null, text: (u.input.text as string | undefined) ?? null } : null;
-}
-
-function fakeGroq(raw: string): { status: number; body: unknown } {
+/** Report writer: not faked, so reports use the fallback templates. */
+function fakeAi(): { status: number; body: unknown } {
   aiCalls++;
-  const req = JSON.parse(raw) as { messages: { role: string; content: string }[]; response_format?: { json_schema?: { name?: string } } };
-  const lastUser = [...req.messages].reverse().find((m) => m.role === "user")?.content ?? "";
-  if (lastUser.includes("__ai_down")) return { status: 503, body: { error: { message: "fake outage" } } };
-  // "Something else" → concerns: answer with the word match (as a well-behaved model would).
-  // Standard assessment report writer: not faked, so reports use the fallback templates (the app's own no-AI path).
-  if (req.response_format?.json_schema?.name === "fuyl_wellness_report") {
-    return { status: 503, body: { error: { message: "report writer not faked in e2e" } } };
-  }
-  if (req.response_format?.json_schema?.name === "other_match") {
-    const { goal, concerns } = JSON.parse(lastUser) as { goal: string; concerns: Parameters<typeof wordMatch>[0] };
-    return { status: 200, body: { choices: [{ message: { content: JSON.stringify({ concerns: wordMatch(concerns, goal) }) } }], usage: { prompt_tokens: 900, completion_tokens: 10 } } };
-  }
-  // One question on screen (+ "upcoming" in Full-AI mode). A reply like
-  // "no; vegetarian" answers the screen question with the first part and
-  // tries each further part against the upcoming questions.
-  const { question, upcoming = [], reply } = JSON.parse(lastUser) as { question: FakeQ; upcoming?: FakeQ[]; reply: string };
-  const [head, ...rest] = reply.split(";").map((p) => p.trim());
-  const a = fakeUnderstand(question, head);
-  const others = rest.flatMap((part) => {
-    for (const u of upcoming) {
-      const o = fakeUnderstand(u, part);
-      if (o) return [{ key: u.key, ...o }];
-    }
-    return [];
-  });
-  const out = a
-    ? { action: "answer", ...a, ack: "Lovely, thanks for sharing.", message: "", others }
-    : { action: "clarify", values: [], number: null, text: null, ack: "", message: "Hmm, could you say that another way?", others: [] };
-  return { status: 200, body: { choices: [{ message: { content: JSON.stringify(out) } }], usage: { prompt_tokens: 120, completion_tokens: 30 } } };
+  return { status: 503, body: { error: { message: "report writer not faked in e2e" } } };
 }
 
 function startFakeStore(port: number): Server {
@@ -136,7 +95,8 @@ function startFakeStore(port: number): Server {
       let raw = "";
       req.on("data", (c: Buffer) => (raw += c.toString("utf8")));
       req.on("end", () => {
-        const r = fakeGroq(raw);
+        void raw;
+        const r = fakeAi();
         res.writeHead(r.status, { "Content-Type": "application/json" }).end(JSON.stringify(r.body));
       });
       return;
@@ -188,7 +148,6 @@ async function main() {
       FUYL_STORE_URL: `http://127.0.0.1:${E2E.storePort}`,
       FUYL_PRODUCT_HANDLE: E2E.productHandle,
       CRON_SECRET: E2E.cronSecret,
-      REMINDER_IDLE_MINUTES: "0",
       ALLOW_AUTOMATION: "true", // the suite drives a real browser — never set in production
       RATE_LIMIT_MULTIPLIER: "50",
       SMTP_HOST: "127.0.0.1",
@@ -198,6 +157,8 @@ async function main() {
       DEMO_LOGIN: "",
       GROQ_API_KEY: "e2e-fake-key",
       GROQ_BASE_URL: `http://127.0.0.1:${E2E.storePort}/openai/v1`,
+      OPENROUTER_API_KEY: "e2e-fake-key",
+      OPENROUTER_BASE_URL: `http://127.0.0.1:${E2E.storePort}/openai/v1`,
       // The suite checks the assessment is closed until publish; manual probing may override.
       ALLOW_UNPUBLISHED_KB: process.env.E2E_ALLOW_UNPUBLISHED === "true" ? "true" : "",
     },

@@ -1,6 +1,4 @@
 import { fail, json, readJson, serverError } from "@/lib/api";
-import { getAdmin } from "@/lib/admin/auth";
-import { getAssistedSettings } from "@/lib/assisted";
 import { verifyHuman } from "@/lib/humanCheck";
 import { clientIp, rateLimitShared } from "@/lib/rateLimit";
 import { SubmitSchema } from "@/std/contact";
@@ -15,9 +13,6 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: Request) {
   const ip = clientIp(req);
-  if (!(await getAssistedSettings()).standardEnabled && !(await getAdmin())) {
-    return fail("This assessment isn't available right now.", 403, { code: "OFF" });
-  }
   if (!(await rateLimitShared(`std-submit:${ip}`, 8, 60 * 60_000)).ok) {
     return fail("Too many reports from this connection. Please try again later.", 429, { code: "RATE_LIMITED" });
   }

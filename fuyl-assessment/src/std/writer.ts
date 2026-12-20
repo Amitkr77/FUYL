@@ -1,6 +1,6 @@
 import "server-only";
 import { env } from "@/lib/env";
-import { getAssistedSettings } from "@/lib/assisted";
+import { getAiSettings } from "@/lib/aiSettings";
 import { AiUnavailable, hasProviderKey, llmJson, type AiProvider, type LlmUsage } from "@/lib/llm";
 import type { Facts } from "./facts";
 import { OUTPUT_SCHEMA, systemPrompt } from "./prompt";
@@ -34,10 +34,10 @@ export interface Written {
   ms: number;
 }
 
-/** The report writer follows the provider chosen in admin; "builtin" (chat only) leaves it on Groq. */
-async function reportProvider(): Promise<AiProvider> {
-  const s = await getAssistedSettings().catch(() => null);
-  return s?.provider === "openrouter" ? "openrouter" : "groq";
+/** The provider and model chosen in Admin → AI settings (defaults if the database is unreachable). */
+async function reportSettings(): Promise<{ provider: AiProvider; model: string }> {
+  const s = await getAiSettings().catch(() => null);
+  return { provider: s?.provider ?? "openrouter", model: s?.model ?? env().STD_REPORT_MODEL };
 }
 
 /**
@@ -47,9 +47,11 @@ async function reportProvider(): Promise<AiProvider> {
  */
 export async function writeReport(f: Facts, opts: { allowLlm: boolean; provider?: AiProvider }): Promise<Written> {
   const started = Date.now();
-  const { STD_REPORT_MODEL, STD_MAX_TOKENS } = env();
+  const { STD_MAX_TOKENS } = env();
   // `opts.provider` is for scripts and tests comparing providers; the app follows admin.
-  const provider = opts.provider ?? (await reportProvider());
+  const chosen = await reportSettings();
+  const provider = opts.provider ?? chosen.provider;
+  const STD_REPORT_MODEL = chosen.model;
   const templates = (kind: Written["kind"], failures: Failure[] = []): Written => ({
     output: fallbackOutput(f),
     llmOutput: null,
