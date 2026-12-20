@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Download } from "lucide-react";
 import { StdFilterForm } from "@/components/admin/StdFilterForm";
 import { Badge, Card, Empty, PageHeader, Stat, btn } from "@/components/admin/ui";
 import { requireAdminPage } from "@/lib/admin/auth";
@@ -90,7 +91,7 @@ export default async function StandardDashboard({ searchParams }: { searchParams
   const [d, opts] = await Promise.all([dashboard(f), filterOptions()]);
   const q = d.quality;
   const failRate = pct(q.withFailure, q.reports);
-  // Companies opens with the same filters.
+  // Companies and the export use the same filters.
   const qs = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => Boolean(e[1]))).toString();
   return (
     <>
@@ -105,6 +106,13 @@ export default async function StandardDashboard({ searchParams }: { searchParams
             <Link href={`/admin/standard/companies${qs ? `?${qs}` : ""}`} className={btn("secondary")}>
               Companies
             </Link>
+            <a
+              href={`/admin/standard-results-export${qs ? `?${qs}` : ""}`}
+              className={btn("primary")}
+              title="One row per assessment, with the filters below. No names, numbers, emails or free text."
+            >
+              <Download className="h-4 w-4" aria-hidden /> Export results (CSV)
+            </a>
           </>
         }
       />

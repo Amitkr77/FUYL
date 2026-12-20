@@ -109,6 +109,7 @@ type A = {
   company?: string;
   sid?: string;
   rulesVersion?: number;
+  utm?: { source?: string; campaign?: string };
 };
 
 async function loadAssessments(f: Filters): Promise<A[]> {
@@ -565,4 +566,71 @@ export async function homeSummary(days = 14) {
     Company.countDocuments({}),
   ]);
   return { daily, today: daily.at(-1)?.n ?? 0, week: daily.slice(-7).reduce((s, d) => s + d.n, 0), allTime, pendingDeletions, companies };
+}
+
+/**
+ * One row per assessment for the results export: no name, phone, email or
+ * free text, so it can be shared and analysed. Follows the dashboard filters.
+ */
+export async function resultsExport(f: Filters) {
+  const list = await loadAssessments(f);
+  const reports = list.length
+    ? await StdReport.find({ assessmentId: { $in: list.map((a) => a._id) } }, { assessmentId: 1, viewedAt: 1, shopClickedAt: 1, checker: 1 }).lean()
+    : [];
+  const rep = new Map(reports.map((r) => [String(r.assessmentId), r]));
+  const label = (opts: { id: string; label: string }[], id?: string) => opts.find((o) => o.id === id)?.label ?? id ?? "";
+  const ist = (d: Date) => new Date(d.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 16).replace("T", " ");
+  const header = [
+    "completed_at_ist",
+    "age_band",
+    "gender",
+    "diet",
+    "bmi_band",
+    "wellness_score",
+    "wellness_band",
+    ...PILLARS.map((p) => `${p.id}_score`),
+    "priority_areas",
+    "top_priorities",
+    "concerns",
+    "current_supplements",
+    "safety_flags",
+    "pregnant",
+    "company",
+    "utm_source",
+    "utm_campaign",
+    "rules_version",
+    "report_written_by",
+    "report_opened",
+    "clicked_to_shop",
+  ];
+  const areaName = (k: string) => AREA[k as AreaId]?.name ?? k;
+  const rows = list.map((a) => {
+    const r = rep.get(String(a._id));
+    const pill = new Map((a.scores?.pillars ?? []).map((p) => [p.id, p.score]));
+    const written = r?.checker?.result === "passed" ? "AI" : r?.checker?.result === "all_fallback" ? "Templates" : r?.checker ? "AI, some lines from templates" : "";
+    return [
+      ist(a.createdAt),
+      label(AGE_OPTIONS, a.ageBand),
+      a.gender ?? "",
+      a.diet ?? "",
+      a.bmi?.band ?? "",
+      a.wellness ?? "",
+      a.band ?? "",
+      ...PILLARS.map((p) => pill.get(p.id) ?? ""),
+      (a.allAreas ?? []).map(areaName).join("; "),
+      (a.priorities ?? []).map(areaName).join("; "),
+      (a.concerns ?? []).map((c) => CONCERN[c]?.label ?? c).join("; "),
+      (a.currentSupplements ?? []).map((s) => label(CURRENT_SUPPLEMENTS, s)).join("; "),
+      a.safety?.count ?? 0,
+      a.safety?.pregnant ? "yes" : "no",
+      a.company ?? "",
+      a.utm?.source ?? "",
+      a.utm?.campaign ?? "",
+      a.rulesVersion ?? "",
+      written,
+      r?.viewedAt ? "yes" : "no",
+      r?.shopClickedAt ? "yes" : "no",
+    ];
+  });
+  return { header, rows };
 }

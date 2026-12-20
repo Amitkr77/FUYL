@@ -61,6 +61,7 @@ test.describe("reviewer", () => {
       await expect(page).toHaveURL(/\/admin\?denied=1$/);
     }
     expect((await browserFetch(page, "/admin/standard-export")).status).toBe(403);
+    expect((await browserFetch(page, "/admin/standard-results-export")).status).toBe(403);
   });
 
   test("old knowledge-base pages are gone", async ({ page }) => {
@@ -134,5 +135,22 @@ test.describe("admin", () => {
     await expect(page.getByRole("cell", { name: "std.delete@example.com" })).toBeVisible();
     await page.goto("/admin/standard/companies");
     await expect(page.getByRole("heading", { name: "Companies", exact: true })).toBeVisible();
+  });
+
+  test("results export: one anonymous row per assessment, with the filters", async ({ page }) => {
+    await page.goto("/admin/standard");
+    await expect(page.getByRole("link", { name: /Export results \(CSV\)/ })).toBeVisible();
+    const csv = await browserFetch(page, "/admin/standard-results-export?days=30");
+    expect(csv.status).toBe(200);
+    expect(csv.contentType).toContain("text/csv");
+    const [head, ...rows] = csv.text.replace(/^\uFEFF/, "").trim().split("\r\n");
+    expect(head).toContain('"wellness_score"');
+    expect(head).toContain('"concerns"');
+    expect(rows.length).toBeGreaterThan(0);
+    expect(csv.text).not.toMatch(/@example\.com|\+91\d{10}/);
+    const none = await browserFetch(page, "/admin/standard-results-export?source=nobody-uses-this");
+    expect(none.text.replace(/^\uFEFF/, "").trim().split("\r\n")).toHaveLength(1);
+    await page.goto("/admin/activity");
+    await expect(page.getByText("std.results.export", { exact: true }).first()).toBeVisible();
   });
 });
