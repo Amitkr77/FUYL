@@ -27,7 +27,6 @@
     "mongoose": "^8.24.11",
     "motion": "^12.4.7",
     "next": "16.4.6",
-    "node-html-parser": "^6.1.13",
     "nodemailer": "^10.6.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",

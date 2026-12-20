@@ -4,20 +4,12 @@ import { LogOut } from "lucide-react";
 import { logoutAction } from "@/app/admin/actions";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { requireAdminPage } from "@/lib/admin/auth";
-import { getDraft } from "@/lib/admin/kbStore";
-import { reviewCounts } from "@/kb/draft";
-import { connectDB } from "@/lib/db";
-import { SyncState } from "@/models/store";
 
 export const metadata: Metadata = { title: { default: "Admin", template: "%s · FUYL Admin" }, robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdminPage();
-  const draft = await getDraft();
-  await connectDB();
-  const sync = await SyncState.findById("singleton", { labelReviewNeeded: 1 }).lean();
-  const pending = reviewCounts(draft.kb, draft.reviews).pending.length;
 
   return (
     <div className="relative z-0 flex min-h-dvh bg-[#f7f9f3]">
@@ -27,7 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <span className="rounded-full bg-forest px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">Admin</span>
         </div>
         <div className="flex-1 overflow-y-auto">
-          <AdminNav role={admin.role} badges={{ "/admin/review": pending, "/admin/sync": sync?.labelReviewNeeded ? 1 : 0 }} />
+          <AdminNav role={admin.role} />
         </div>
         <div className="mt-4 border-t border-line/60 px-3 pt-4">
           <p className="truncate text-sm font-medium text-forest">{admin.name}</p>
@@ -49,7 +41,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             FUYL Admin <span className="text-xs text-muted">Menu</span>
           </summary>
           <div className="px-2 pb-4">
-            <AdminNav role={admin.role} badges={{ "/admin/review": pending }} />
+            <AdminNav role={admin.role} />
           </div>
         </details>
         <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 sm:py-10">{children}</main>

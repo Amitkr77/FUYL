@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 import { E2E } from "./constants";
 import { browserFetch, readMail, readOtp } from "./helpers";
 
-/** Admin panel: code sign-in, access control, editing, simulator, submissions, sync. */
+/** Admin panel: code sign-in, access control, dashboard, analytics, AI settings, users. */
 
 test.describe("signing in", () => {
   test("admin pages require sign-in", async ({ page, request }) => {
-    await page.goto("/admin/review");
+    await page.goto("/admin/standard");
     await expect(page).toHaveURL(/\/admin\/login$/);
-    const exp = await request.get("/admin/export", { maxRedirects: 0 });
+    const exp = await request.get("/admin/standard-export", { maxRedirects: 0 });
     expect(exp.status()).toBe(307);
   });
 
@@ -52,52 +52,35 @@ test.describe("signing in", () => {
 test.describe("reviewer", () => {
   test.use({ storageState: E2E.authFile("reviewer") });
 
-  test("can edit and approve, cannot manage users or export", async ({ page }) => {
-    await page.goto("/admin/users");
-    await expect(page).toHaveURL(/\/admin\?denied=1$/);
-    expect((await browserFetch(page, "/admin/export")).status).toBe(403);
-
-    await page.goto("/admin/content/question/sleep_quality");
-    const prompt = page.getByRole("textbox").first();
-    await prompt.fill("");
-    await page.getByRole("button", { name: "Save draft" }).click();
-    await expect(page.getByText("Please fix the highlighted fields.")).toBeVisible();
-    await expect(page.getByText("Required").first()).toBeVisible();
-
-    await prompt.fill("How well do you sleep most nights, {name}?");
-    await page.getByRole("button", { name: "Save & approve" }).click();
-    await expect(page.getByText("Saved and approved.")).toBeVisible();
-    await expect(page.getByText(/Approved by reviewer@e2e\.test/)).toBeVisible();
+  test("sees the dashboard; cannot open analytics, contacts, users or exports", async ({ page }) => {
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+    await expect(page.getByText("Completed (30 days)")).toBeVisible();
+    for (const path of ["/admin/standard", "/admin/standard/contacts", "/admin/users", "/admin/ai"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/admin\?denied=1$/);
+    }
+    expect((await browserFetch(page, "/admin/standard-export")).status).toBe(403);
   });
 
-  test("simulator runs the draft with stop rules", async ({ page }) => {
-    await page.goto("/admin/simulator");
-    await page.getByLabel("Answer").fill("Sam");
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("button", { name: /^Male/ }).click();
-    await page.getByLabel("Answer").fill("17");
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByText("Stop rule: under_19")).toBeVisible();
+  test("old knowledge-base pages are gone", async ({ page }) => {
+    for (const path of ["/admin/review", "/admin/content/question", "/admin/simulator", "/admin/sync", "/admin/submissions", "/admin/funnel"]) {
+      const res = await page.goto(path);
+      expect(res?.status()).toBe(404);
+    }
   });
 });
 
 test.describe("admin", () => {
   test.use({ storageState: E2E.authFile("admin") });
 
-  test("draft edits don't reach users until published", async ({ page }) => {
-    // The reviewer's edit above is approved but unpublished: it shows as a change.
-    await page.goto("/admin/review");
-    await expect(page.getByText("changed", { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Publish v2" })).toBeEnabled();
-  });
-
-  test("submissions page and CSV export load", async ({ page }) => {
-    await page.goto("/admin/submissions");
-    await expect(page.getByRole("heading", { name: "Submissions", exact: true })).toBeVisible();
-    const csv = await browserFetch(page, "/admin/export");
-    expect(csv.status).toBe(200);
-    expect(csv.contentType).toContain("text/csv");
-    expect(csv.text.split("\r\n")[0]).toContain('"email"');
+  test("dashboard summarises the standard assessment", async ({ page }) => {
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+    await expect(page.getByText("Completions per day (last 14 days)")).toBeVisible();
+    await expect(page.getByText("Top priority areas")).toBeVisible();
+    await page.getByRole("link", { name: /Full analytics/ }).click();
+    await expect(page.getByRole("heading", { name: "Standard assessment", exact: true })).toBeVisible();
   });
 
   test("AI settings: the report writer's provider can be changed and is audit-logged", async ({ page }) => {
@@ -111,22 +94,6 @@ test.describe("admin", () => {
     await expect(page.getByText("Saved.")).toBeVisible();
     await page.goto("/admin/activity");
     await expect(page.getByText("ai.settings", { exact: true }).first()).toBeVisible();
-  });
-
-  test("a changed label image raises a dose review, which an admin clears", async ({ page }) => {
-    // Simulate Shopify replacing the blend-profile label image.
-    const bump = await page.request.post(`http://127.0.0.1:${E2E.storePort}/__label-change`);
-    expect(bump.status()).toBe(204);
-
-    await page.goto("/admin/sync");
-    await page.getByRole("button", { name: "Sync now" }).click();
-    await expect(page.getByText("A COMPLETE+ label image changed on fuyl.in")).toBeVisible();
-    await expect(page.getByText("Changed", { exact: true })).toBeVisible();
-
-    page.once("dialog", (d) => d.accept());
-    await page.getByRole("button", { name: /I've checked the doses/ }).click();
-    await expect(page.getByText("A COMPLETE+ label image changed on fuyl.in")).toHaveCount(0);
-    await expect(page.getByText("Reviewed", { exact: true })).toHaveCount(2);
   });
 
   test("adds a reviewer who can then sign in with an emailed code; actions are audit-logged", async ({ page, browser }) => {
@@ -151,7 +118,7 @@ test.describe("admin", () => {
     await ctx.close();
 
     await page.goto("/admin/activity");
-    for (const action of ["kb.publish", "review.approve", "content.update", "submission.export", "sync.labels_acknowledged", "user.create", "login"]) {
+    for (const action of ["ai.settings", "user.create", "login"]) {
       await expect(page.getByText(action, { exact: true }).first()).toBeVisible();
     }
   });
@@ -167,12 +134,5 @@ test.describe("admin", () => {
     await expect(page.getByRole("cell", { name: "std.delete@example.com" })).toBeVisible();
     await page.goto("/admin/standard/companies");
     await expect(page.getByRole("heading", { name: "Companies", exact: true })).toBeVisible();
-  });
-
-  test("drop-off: shows where people leave, question by question", async ({ page }) => {
-    await page.goto("/admin/funnel");
-    await expect(page.getByRole("heading", { name: "Drop-off", exact: true })).toBeVisible();
-    await expect(page.getByText("Started", { exact: true })).toBeVisible();
-    await expect(page.getByText("Got their report", { exact: true })).toBeVisible();
   });
 });

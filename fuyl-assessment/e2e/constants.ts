@@ -7,7 +7,6 @@ export const E2E = {
     return `http://127.0.0.1:${this.appPort}`;
   },
   dbName: "fuyl_assessment_e2e",
-  productHandle: "fuyl-complete",
   sessionSecret: "e2e-only-session-secret-0123456789-abcdefghijklmnop",
   cronSecret: "e2e-only-cron-secret",
   admin: { email: "admin@e2e.test", name: "E2E Admin", role: "admin" },

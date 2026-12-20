@@ -543,3 +543,26 @@ export async function hrView(code: string) {
     actions,
   };
 }
+
+/** Admin home: completions per day (IST) for the last `days` days, plus totals. No personal data. */
+export async function homeSummary(days = 14) {
+  await connectDB();
+  const now = Date.now();
+  const since = new Date(now - days * DAY);
+  const ist = (d: Date) => new Date(d.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+  const rows = await StdAssessment.aggregate<{ _id: string; n: number }>([
+    { $match: { createdAt: { $gte: since } } },
+    { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "+05:30" } }, n: { $sum: 1 } } },
+  ]);
+  const byDay = new Map(rows.map((r) => [r._id, r.n]));
+  const daily = Array.from({ length: days }, (_, i) => {
+    const day = ist(new Date(now - (days - 1 - i) * DAY));
+    return { day, n: byDay.get(day) ?? 0 };
+  });
+  const [allTime, pendingDeletions, companies] = await Promise.all([
+    StdAssessment.countDocuments({}),
+    Contact.countDocuments({ "deletion.requestedAt": { $exists: true }, "deletion.doneAt": { $exists: false } }),
+    Company.countDocuments({}),
+  ]);
+  return { daily, today: daily.at(-1)?.n ?? 0, week: daily.slice(-7).reduce((s, d) => s + d.n, 0), allTime, pendingDeletions, companies };
+}

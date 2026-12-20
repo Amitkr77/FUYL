@@ -14,8 +14,6 @@ const schema = z.object({
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
   /** Public URL used in emailed links. On Vercel, falls back to the deployment's own URL (see resolveAppUrl). */
   APP_URL: z.preprocess((v) => resolveAppUrl(v as string | undefined, process.env), z.string().url()),
-  FUYL_STORE_URL: z.string().url().default("https://fuyl.in"),
-  FUYL_PRODUCT_HANDLE: z.string().min(1).default("fuyl-complete"),
   // SMTP for the report email. Without SMTP_HOST, emails are skipped (logged).
   SMTP_HOST: optional(z.string()),
   SMTP_PORT: z.preprocess((v) => (v === "" || v === undefined ? 587 : Number(v)), z.number().int().min(1).max(65535)),

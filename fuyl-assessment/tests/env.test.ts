@@ -18,10 +18,9 @@ describe("env()", () => {
   it("applies defaults for optional variables", async () => {
     process.env.MONGODB_URI = "mongodb://localhost:27017";
     process.env.SESSION_SECRET = "x".repeat(40);
-    delete process.env.FUYL_PRODUCT_HANDLE;
     const { env } = await import("@/lib/env");
     const e = env();
-    expect(e.FUYL_PRODUCT_HANDLE).toBe("fuyl-complete");
+    expect(e.STD_MAX_TOKENS).toBe(8000);
     expect(e.MONGODB_DB).toBe("fuyl_assessment");
   });
 });

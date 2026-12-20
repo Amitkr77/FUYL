@@ -6,14 +6,9 @@ import { z } from "zod";
 import { AdminAuthError, audit, login, loginWithOtp, logout, requireAdmin, type AdminRole } from "@/lib/admin/auth";
 import { requestOtp } from "@/lib/admin/otp";
 import { normaliseCode } from "@/lib/admin/otpCode";
-import { getDraft, publishDraft, restoreVersionToDraft, saveDraft } from "@/lib/admin/kbStore";
 import { connectDB } from "@/lib/db";
 import { clientIpFromHeaders, isRateLimited, rateLimit } from "@/lib/rateLimit";
-import { deleteEntity, markDraft, reviewKey, upsertEntity } from "@/kb/draft";
-import { ENTITY_TYPES, Key, SettingsSchema, type EntityType } from "@/kb/schema";
 import { AdminUser } from "@/models/admin";
-import { Submission } from "@/models/assessment";
-import { acknowledgeLabels, runSync } from "@/sync/service";
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string; issues?: { path: string; message: string }[] };
 
@@ -29,7 +24,6 @@ async function guarded<T extends object>(roles: AdminRole[], fn: (actor: { email
   }
 }
 
-const EntityTypeSchema = z.enum(ENTITY_TYPES);
 
 // ─── Auth ───────────────────────────────────────────────────────────────────
 
@@ -83,119 +77,6 @@ export async function verifyOtpAction(emailInput: string, codeInput: string): Pr
 export async function logoutAction(): Promise<void> {
   await logout();
   redirect("/admin/login");
-}
-
-// ─── Knowledge-base content ─────────────────────────────────────────────────
-
-export async function saveEntityAction(type: EntityType, originalKey: string | null, data: unknown) {
-  return guarded<{ key: string }>(["admin", "reviewer"], async (actor) => {
-    const t = EntityTypeSchema.parse(type);
-    const draft = await getDraft();
-    const r = upsertEntity(draft.kb, t, data, originalKey ?? undefined);
-    if (!r.ok) return r;
-    const key = (data as { key: string }).key.trim();
-    await saveDraft(r.kb, markDraft(draft.reviews, t, key, originalKey ?? undefined), actor.email);
-    await audit(actor.email, originalKey ? "content.update" : "content.create", reviewKey(t, key), originalKey && originalKey !== key ? { renamedFrom: originalKey } : undefined);
-    revalidatePath("/admin", "layout");
-    return { ok: true, key };
-  });
-}
-
-export async function deleteEntityAction(type: EntityType, key: string) {
-  return guarded<object>(["admin"], async (actor) => {
-    const t = EntityTypeSchema.parse(type);
-    const draft = await getDraft();
-    const r = deleteEntity(draft.kb, t, Key.parse(key));
-    if (!r.ok) return r;
-    const reviews = { ...draft.reviews };
-    delete reviews[reviewKey(t, key)];
-    await saveDraft(r.kb, reviews, actor.email);
-    await audit(actor.email, "content.delete", reviewKey(t, key));
-    revalidatePath("/admin", "layout");
-    return { ok: true };
-  });
-}
-
-export async function setReviewAction(items: { type: EntityType; key: string }[], status: "approved" | "draft") {
-  return guarded<object>(["admin", "reviewer"], async (actor) => {
-    const parsed = z.array(z.object({ type: EntityTypeSchema, key: Key })).max(500).parse(items);
-    const draft = await getDraft();
-    const reviews = { ...draft.reviews };
-    const at = new Date().toISOString();
-    for (const { type, key } of parsed) {
-      reviews[reviewKey(type, key)] = status === "approved" ? { status, by: actor.email, at } : { status: "draft" };
-    }
-    await saveDraft(draft.kb, reviews, actor.email);
-    await audit(actor.email, status === "approved" ? "review.approve" : "review.reopen", undefined, { count: parsed.length, items: parsed.slice(0, 50).map((p) => reviewKey(p.type, p.key)) });
-    revalidatePath("/admin", "layout");
-    return { ok: true };
-  });
-}
-
-export async function saveSettingsAction(data: unknown) {
-  return guarded<object>(["admin"], async (actor) => {
-    const parsed = SettingsSchema.safeParse(data);
-    if (!parsed.success) return { ok: false, error: "Please fix the highlighted fields.", issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })) };
-    const draft = await getDraft();
-    await saveDraft({ ...draft.kb, settings: parsed.data }, draft.reviews, actor.email);
-    await audit(actor.email, "settings.update", undefined, parsed.data);
-    revalidatePath("/admin", "layout");
-    return { ok: true };
-  });
-}
-
-export async function publishAction(note: string) {
-  return guarded<{ version: number }>(["admin"], async (actor) => {
-    const r = await publishDraft(actor.email, String(note ?? ""));
-    if (!r.ok) return { ok: false, error: [r.error, ...(r.details ?? [])].join("\n") };
-    await audit(actor.email, "kb.publish", `v${r.version}`, { note });
-    revalidatePath("/admin", "layout");
-    return { ok: true, version: r.version };
-  });
-}
-
-export async function restoreVersionAction(version: number) {
-  return guarded<object>(["admin"], async (actor) => {
-    const v = z.number().int().min(1).parse(version);
-    if (!(await restoreVersionToDraft(v, actor.email))) return { ok: false, error: "Version not found." };
-    await audit(actor.email, "kb.restore_to_draft", `v${v}`);
-    revalidatePath("/admin", "layout");
-    return { ok: true };
-  });
-}
-
-// ─── Sync ───────────────────────────────────────────────────────────────────
-
-export async function syncNowAction() {
-  return guarded<{ status: string }>(["admin", "reviewer"], async (actor) => {
-    const s = await runSync("admin");
-    await audit(actor.email, "sync.run", undefined, { status: s.status });
-    revalidatePath("/admin", "layout");
-    return { ok: true, status: s.status };
-  });
-}
-
-export async function acknowledgeLabelsAction() {
-  return guarded<object>(["admin", "reviewer"], async (actor) => {
-    await acknowledgeLabels();
-    await audit(actor.email, "sync.labels_acknowledged");
-    revalidatePath("/admin", "layout");
-    return { ok: true };
-  });
-}
-
-// ─── Submissions ────────────────────────────────────────────────────────────
-
-export async function deleteSubmissionAction(id: string) {
-  return guarded<object>(["admin"], async (actor) => {
-    if (!/^[a-f0-9]{24}$/.test(id)) return { ok: false, error: "Invalid id." };
-    await connectDB();
-    const doc = await Submission.findByIdAndDelete(id, { projection: { email: 1 } }).lean();
-    if (!doc) return { ok: false, error: "Submission not found." };
-    await audit(actor.email, "submission.delete", id);
-    revalidatePath("/admin/submissions");
-    return { ok: true };
-  });
 }
 
 // ─── Users ──────────────────────────────────────────────────────────────────

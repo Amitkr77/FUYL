@@ -1,146 +1,129 @@
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
-import { Badge, Card, Empty, PageHeader, Stat, fmtDate } from "@/components/admin/ui";
+import { ArrowRight } from "lucide-react";
+import { Card, Empty, PageHeader, Stat, btn } from "@/components/admin/ui";
 import { requireAdminPage } from "@/lib/admin/auth";
-import { getDraft, getLatestVersion } from "@/lib/admin/kbStore";
-import { getDashboardMetrics } from "@/lib/admin/metrics";
-import { diffKnowledgeBases, reviewCounts } from "@/kb/draft";
-import type { KnowledgeBase } from "@/engine";
+import { dashboard, homeSummary } from "@/std/admin";
 
 export const dynamic = "force-dynamic";
 
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : "—");
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
-  await requireAdminPage();
-  const { denied } = await searchParams;
-  const [m, draft, live] = await Promise.all([getDashboardMetrics(30), getDraft(), getLatestVersion()]);
-  const pending = reviewCounts(draft.kb, draft.reviews).pending.length;
-  const changes = live ? diffKnowledgeBases(live.kb as KnowledgeBase, draft.kb).length : null;
-  const questionPrompt = new Map(draft.kb.questions.map((q) => [q.key, q.prompt.replace(/\{name\},?\s*/g, "")]));
-  const maxDaily = Math.max(1, ...m.daily.map((d) => d.submissions));
-  const maxArea = Math.max(1, ...m.topAreas.map((a) => a.count));
+function TopList({ rows, total }: { rows: { key: string; label: string; n: number }[]; total: number }) {
+  if (!rows.length) return <Empty>Nothing yet.</Empty>;
+  const max = Math.max(...rows.map((r) => r.n));
+  return (
+    <ul className="space-y-2 text-sm">
+      {rows.slice(0, 6).map((r) => (
+        <li key={r.key} className="grid grid-cols-[minmax(6rem,1fr)_minmax(3rem,8rem)_3.5rem] items-center gap-3">
+          <span className="truncate text-forest" title={r.label}>
+            {r.label}
+          </span>
+          <span className="h-2 rounded-full bg-cream">
+            <span className="block h-2 rounded-full bg-teal" style={{ width: `${(r.n / max) * 100}%` }} />
+          </span>
+          <span className="text-right tabular-nums text-muted">{pct(r.n, total)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-  const alerts: { tone: "warn" | "bad"; text: string; href: string }[] = [];
-  if (!live) alerts.push({ tone: "bad", text: "Nothing is published yet — the public assessment stays closed until a reviewed version is published.", href: "/admin/review" });
-  if (m.sync.labelReviewNeeded) alerts.push({ tone: "bad", text: "A COMPLETE+ label image changed on fuyl.in — review ingredient doses.", href: "/admin/sync" });
-  if (pending) alerts.push({ tone: "warn", text: `${pending} content item(s) waiting for reviewer approval.`, href: "/admin/review" });
-  if (changes) alerts.push({ tone: "warn", text: `${changes} unpublished change(s) in the draft.`, href: "/admin/review" });
-  if (m.sync.stale)
-    alerts.push({ tone: "warn", text: "fuyl.in hasn't synced successfully in the last 3 days.", href: "/admin/sync" });
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
+  const admin = await requireAdminPage();
+  const { denied } = await searchParams;
+  const [d, home] = await Promise.all([dashboard({ days: 30 }), homeSummary(14)]);
+  const { funnel, quality, scores } = d;
+  const maxDay = Math.max(1, ...home.daily.map((x) => x.n));
+  const concerns = d.demand.concerns
+    .flatMap((a) => a.rows.map((r) => ({ ...r, key: `${a.area}:${r.key}` })))
+    .sort((p, q) => q.n - p.n);
+  const aiWritten = quality.reports - quality.allFallback - quality.writing;
+  const isAdmin = admin.role === "admin";
 
   return (
     <>
-      <PageHeader title="Dashboard" description={`Last ${m.days} days · live knowledge base ${live ? `v${live.version}` : "not published"}`} />
+      <PageHeader
+        title="Dashboard"
+        description="The standard assessment at a glance: last 30 days unless marked otherwise."
+        actions={
+          isAdmin ? (
+            <Link href="/admin/standard" className={btn("secondary")}>
+              Full analytics <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          ) : undefined
+        }
+      />
       {denied && <p className="mb-6 rounded-xl bg-[#fde8e4] px-4 py-3 text-sm text-[#a3301e]">You don&rsquo;t have permission to open that page.</p>}
 
-      <div className="mb-8 space-y-2">
-        {alerts.length === 0 ? (
-          <p className="flex items-center gap-2 rounded-xl bg-sage/60 px-4 py-3 text-sm text-forest">
-            <CheckCircle2 className="h-4 w-4" aria-hidden /> All good — content published, reviewed and in sync.
-          </p>
-        ) : (
-          alerts.map((a) => (
-            <Link
-              key={a.text}
-              href={a.href}
-              className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm ${a.tone === "bad" ? "bg-[#fde8e4] text-[#a3301e]" : "bg-[#fdf0e3] text-[#9a5a1c]"}`}
-            >
-              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> {a.text}
-            </Link>
-          ))
-        )}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Completed today" value={home.today} hint={`${home.week} in the last 7 days`} />
+        <Stat label="Completed (30 days)" value={d.total} hint={`${home.allTime} all time`} />
+        <Stat label="Finish rate" value={pct(d.total, funnel.started)} hint={`${funnel.started} started the quiz`} />
+        <Stat label="Clicked to shop" value={pct(funnel.shopClicked, d.total)} hint={`${funnel.viewed} opened their report`} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat label="Started" value={m.funnel.started} />
-        <Stat label="Completed" value={m.funnel.completed} hint={`${pct(m.funnel.completed, m.funnel.started)} of started`} />
-        <Stat label="Unlocked (email)" value={m.funnel.submitted} hint={`${pct(m.funnel.submitted, m.funnel.completed)} of completed`} />
-        <Stat label="Clicked to fuyl.in" value={m.funnel.clicked} hint={`${pct(m.funnel.clicked, m.funnel.submitted)} of unlocked`} />
-        <Stat label="Safety stops" value={m.funnel.stopped} hint="Under 19 / pregnancy" />
-      </div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card title="Reports per day (last 14 days)">
-          <div className="flex h-36 items-end gap-1.5" role="img" aria-label="Reports per day">
-            {m.daily.map((d) => (
-              <div key={d.date} className="flex flex-1 flex-col items-center gap-1">
-                <div className="w-full rounded-t-md bg-teal/70" style={{ height: `${(d.submissions / maxDaily) * 100}%`, minHeight: d.submissions ? 4 : 1 }} title={`${d.date}: ${d.submissions}`} />
-                <span className="text-[9px] tabular-nums text-muted">{d.date.slice(8)}</span>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card title="Completions per day (last 14 days)">
+          <div className="flex h-36 items-end gap-1.5" role="img" aria-label="Completions per day">
+            {home.daily.map((x) => (
+              <div key={x.day} className="flex flex-1 flex-col items-center gap-1" title={`${x.day}: ${x.n}`}>
+                <span className="text-[10px] tabular-nums text-muted">{x.n || ""}</span>
+                <span className="w-full rounded-t-md bg-teal/80" style={{ height: `${Math.max(2, (x.n / maxDay) * 100)}px` }} />
               </div>
             ))}
           </div>
+          <div className="mt-1.5 flex justify-between text-[10px] text-muted">
+            <span>{home.daily[0]?.day.slice(5)}</span>
+            <span>Today</span>
+          </div>
         </Card>
 
-        <Card title="Most common focus areas">
-          {m.topAreas.length === 0 ? (
-            <Empty>No reports yet.</Empty>
-          ) : (
-            <ul className="space-y-2">
-              {m.topAreas.map((a) => (
-                <li key={a.name} className="flex items-center gap-3 text-sm">
-                  <span className="w-40 shrink-0 truncate text-forest">{a.name}</span>
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-cream">
-                    <span className="block h-full rounded-full bg-forest" style={{ width: `${(a.count / maxArea) * 100}%` }} />
-                  </span>
-                  <span className="w-8 text-right tabular-nums text-muted">{a.count}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card title="Where people stop (abandoned after…)">
-          {m.dropOff.length === 0 ? (
-            <Empty>No abandoned assessments yet.</Empty>
-          ) : (
-            <ul className="divide-y divide-line/50 text-sm">
-              {m.dropOff.map((d) => (
-                <li key={d.lastAnswered} className="flex items-center justify-between gap-3 py-2">
-                  <span className="truncate text-forest" title={d.lastAnswered}>
-                    {questionPrompt.get(d.lastAnswered) ?? d.lastAnswered}
-                  </span>
-                  <Badge tone="warn">{d.count}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card title="Safety outcomes">
-          {m.safety.length === 0 ? (
-            <Empty>No reports yet.</Empty>
-          ) : (
-            <ul className="flex flex-wrap gap-2">
-              {m.safety.map((s) => (
-                <li key={s.level}>
-                  <Badge tone={s.level === "stop" ? "bad" : s.level === "consult" ? "warn" : s.level === "none" ? "good" : "info"}>
-                    {s.level === "none" ? "No notes" : s.level} · {s.count}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          )}
+        <Card title="Health of the system">
+          <dl className="space-y-3 text-sm">
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Average Wellness Score</dt>
+              <dd className="tabular-nums text-forest">{d.total ? scores.avg : "—"}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Reports written by AI</dt>
+              <dd className="tabular-nums text-forest">{pct(aiWritten, quality.reports - quality.writing)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Reports with a line replaced</dt>
+              <dd className="tabular-nums text-forest">{pct(quality.withFailure, quality.reports)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">AI cost</dt>
+              <dd className="tabular-nums text-forest">${quality.costUsd.toFixed(3)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Open deletion requests</dt>
+              <dd className="tabular-nums text-forest">
+                {isAdmin && home.pendingDeletions ? (
+                  <Link href="/admin/standard/contacts?view=deletions" className="text-teal-deep underline">
+                    {home.pendingDeletions}
+                  </Link>
+                ) : (
+                  home.pendingDeletions
+                )}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Companies</dt>
+              <dd className="tabular-nums text-forest">{home.companies}</dd>
+            </div>
+          </dl>
         </Card>
       </div>
 
-      <Card title="Recent activity" className="mt-6" actions={<Link href="/admin/activity" className="text-xs text-teal-deep hover:underline">View all</Link>}>
-        {m.recentActivity.length === 0 ? (
-          <Empty>No activity yet.</Empty>
-        ) : (
-          <ul className="divide-y divide-line/50 text-sm">
-            {m.recentActivity.map((a, i) => (
-              <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="text-forest">
-                  <span className="font-medium">{a.actor ?? "system"}</span> · {a.action}
-                  {a.target ? ` · ${a.target}` : ""}
-                </span>
-                <span className="text-xs text-muted">{fmtDate(a.at)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Card title="Top priority areas">
+          <TopList rows={d.demand.areas} total={d.total} />
+        </Card>
+        <Card title="Top concerns">
+          <TopList rows={concerns} total={d.total} />
+        </Card>
+      </div>
     </>
   );
 }

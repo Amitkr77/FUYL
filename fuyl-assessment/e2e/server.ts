@@ -3,21 +3,17 @@
  *
  *  1. In-memory MongoDB (fresh every run)
  *  2. Test admin + reviewer accounts
- *  3. A local stand-in for fuyl.in that serves the saved fixtures, so tests
- *     never depend on the live store. POST /__label-change simulates Shopify
- *     replacing a label image.
- *  4. A local fake SMTP server that keeps every email in a mailbox, readable
- *     at GET /__mail?to=<address> on the fake store (codes, reports)
- *  5. A fake AI API on the fake store (POST /openai/v1/chat/completions),
+ *  3. A local fake SMTP server that keeps every email in a mailbox, readable
+ *     at GET /__mail?to=<address> on the helper server (codes, reports)
+ *  4. A fake AI API on the helper server (POST /openai/v1/chat/completions),
  *     used for both providers. The report writer is not faked: it answers
  *     503, so reports use the templates (the app's own no-AI path) without
  *     network or cost. GET /__ai reports how many AI requests it served.
- *  6. The production build (`next start`) wired to all of the above
+ *  5. The production build (`next start`) wired to all of the above
  *
  * Requires `npm run build` first. Run via `npm run test:e2e`.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import path from "node:path";
 import { MongoMemoryServer } from "mongodb-memory-server";
@@ -49,7 +45,6 @@ function startFakeSmtp(port: number): SMTPServer {
 }
 
 const root = path.resolve(__dirname, "..");
-const fixture = (f: string) => readFileSync(path.join(root, "tests", "fixtures", f), "utf8");
 
 async function seedAdmins(uri: string) {
   await mongoose.connect(uri, { dbName: E2E.dbName });
@@ -78,11 +73,8 @@ function fakeAi(): { status: number; body: unknown } {
   return { status: 503, body: { error: { message: "report writer not faked in e2e" } } };
 }
 
-function startFakeStore(port: number): Server {
-  const product = JSON.parse(fixture("fuyl-product.json"));
-  const ingredientsHtml = `<!doctype html><html><body>${fixture("fuyl-ingredients.html")}</body></html>`;
-  let labelBump = 0;
-
+/** Mailbox and fake AI, on one local port. */
+function startHelperServer(port: number): Server {
   return createServer((req, res) => {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     if (url.pathname === "/__mail") {
@@ -105,25 +97,6 @@ function startFakeStore(port: number): Server {
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ calls: aiCalls }));
       return;
     }
-    if (req.method === "POST" && url.pathname === "/__label-change") {
-      labelBump++;
-      res.writeHead(204).end();
-      return;
-    }
-    if (url.pathname === `/products/${E2E.productHandle}.json`) {
-      const body = structuredClone(product);
-      if (labelBump) {
-        for (const img of body.product.images) {
-          if (String(img.src).includes("ShopPic-5.png")) img.src = String(img.src).replace(/v=\d+/, `v=${9_000_000 + labelBump}`);
-        }
-      }
-      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(body));
-      return;
-    }
-    if (url.pathname === "/pages/ingredients") {
-      res.writeHead(200, { "Content-Type": "text/html" }).end(ingredientsHtml);
-      return;
-    }
     res.writeHead(404).end("not found");
   }).listen(port, "127.0.0.1");
 }
@@ -132,7 +105,7 @@ async function main() {
   const mongo = await MongoMemoryServer.create({ instance: { ip: "127.0.0.1" } });
   const uri = mongo.getUri();
   await seedAdmins(uri);
-  const store = startFakeStore(E2E.storePort);
+  const store = startHelperServer(E2E.storePort);
   const smtp = startFakeSmtp(E2E.smtpPort);
 
   const next: ChildProcess = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(E2E.appPort)], {
@@ -145,8 +118,6 @@ async function main() {
       MONGODB_DB: E2E.dbName,
       SESSION_SECRET: E2E.sessionSecret,
       APP_URL: E2E.baseURL,
-      FUYL_STORE_URL: `http://127.0.0.1:${E2E.storePort}`,
-      FUYL_PRODUCT_HANDLE: E2E.productHandle,
       CRON_SECRET: E2E.cronSecret,
       ALLOW_AUTOMATION: "true", // the suite drives a real browser — never set in production
       RATE_LIMIT_MULTIPLIER: "50",
@@ -159,8 +130,6 @@ async function main() {
       GROQ_BASE_URL: `http://127.0.0.1:${E2E.storePort}/openai/v1`,
       OPENROUTER_API_KEY: "e2e-fake-key",
       OPENROUTER_BASE_URL: `http://127.0.0.1:${E2E.storePort}/openai/v1`,
-      // The suite checks the assessment is closed until publish; manual probing may override.
-      ALLOW_UNPUBLISHED_KB: process.env.E2E_ALLOW_UNPUBLISHED === "true" ? "true" : "",
     },
   });
 
