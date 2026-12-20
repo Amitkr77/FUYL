@@ -133,6 +133,8 @@ const AiUsageSchema = new Schema(
     fallbacks: { type: Number, default: 0 },
     promptTokens: { type: Number, default: 0 },
     completionTokens: { type: Number, default: 0 },
+    /** US dollars reported by the provider (OpenRouter); 0 on Groq. */
+    costUsd: { type: Number, default: 0 },
     expiresAt: { type: Date, required: true },
   },
   { collection: "ai_usage" },

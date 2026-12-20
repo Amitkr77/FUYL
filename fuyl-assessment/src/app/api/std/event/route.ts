@@ -2,6 +2,7 @@ import { connectDB } from "@/lib/db";
 import { readJson } from "@/lib/api";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import { FunnelEvent } from "@/models/std";
+import { RULES_VERSION } from "@/std/rules";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,13 @@ export async function POST(req: Request) {
   if (!b || !sid || !/^[A-Za-z0-9_-]{8,64}$/.test(sid) || !step || !STEPS.has(step)) return new Response(null, { status: 204 });
   const screen = clean(b.screen, 40);
   const company = clean(b.company, 24)?.toUpperCase();
+  const age = clean(b.age, 12);
+  const gender = clean(b.gender, 8);
+  // Age band and gender (once answered) let the admin filters reach the funnel.
+  const tags = {
+    ...(age && /^[A-Za-z0-9+-]{1,12}$/.test(age) ? { age } : {}),
+    ...(gender && ["male", "female", "na"].includes(gender) ? { gender } : {}),
+  };
   try {
     await connectDB();
     const doc = {
@@ -28,9 +36,13 @@ export async function POST(req: Request) {
       ...(company && /^[A-Z0-9_-]{2,24}$/.test(company) ? { company } : {}),
       ...(clean(b.source) ? { source: clean(b.source) } : {}),
       ...(clean(b.campaign) ? { campaign: clean(b.campaign) } : {}),
+      ...tags,
+      rulesVersion: RULES_VERSION,
     };
     // One row per visit, step and screen: going back and forth doesn't inflate the funnel.
     await FunnelEvent.updateOne({ sid, step, screen: doc.screen ?? null }, { $setOnInsert: { ...doc, at: new Date() } }, { upsert: true });
+    // The visit's earlier events (e.g. "start", the age screen) get the tags too.
+    if (Object.keys(tags).length) await FunnelEvent.updateMany({ sid }, { $set: tags });
   } catch (e) {
     console.warn("[std-event]", e instanceof Error ? e.message : e);
   }

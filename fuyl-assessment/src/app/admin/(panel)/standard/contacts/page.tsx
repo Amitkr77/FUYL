@@ -10,6 +10,18 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Contacts · Standard assessment" };
 
 /** Panel 7: contacts, consents, latest report, marketing export and the deletion queue. Admins only. */
+/** First, last and the pages around the current one, with gaps (null) between. */
+function pageList(page: number, pages: number): (number | null)[] {
+  const want = new Set([1, pages, page - 2, page - 1, page, page + 1, page + 2].filter((p) => p >= 1 && p <= pages));
+  const sorted = [...want].sort((a, b) => a - b);
+  const out: (number | null)[] = [];
+  sorted.forEach((p, i) => {
+    if (i && p - sorted[i - 1] > 1) out.push(null);
+    out.push(p);
+  });
+  return out;
+}
+
 export default async function ContactsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; view?: string }> }) {
   await requireAdminPage(["admin"]);
   const sp = await searchParams;
@@ -81,7 +93,30 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                       <td className="py-2.5 pr-3 font-mono text-xs">{c.phone}</td>
                       <td className="py-2.5 pr-3">{c.email}</td>
                       <td className="py-2.5 pr-3">
-                        <Badge tone="good">Report</Badge> {c.marketing ? <Badge tone="info">Marketing</Badge> : <Badge>No marketing</Badge>}
+                        <div className="flex flex-col items-start gap-1">
+                          <span title={c.consent.report ? `Notice ${c.consent.report.notice} · ${fmtDate(c.consent.report.at as Date)}` : "No consent record"}>
+                            {c.consent.report?.given ? <Badge tone="good">Report</Badge> : <Badge tone="warn">Report: no record</Badge>}
+                          </span>
+                          <span
+                            title={
+                              c.consent.marketing
+                                ? `${c.consent.marketing.given ? "Given" : "Withdrawn"} ${fmtDate(c.consent.marketing.at as Date)} · ${c.consent.marketing.source.replace(/_/g, " ")} · notice ${c.consent.marketing.notice}`
+                                : "Not asked or not given"
+                            }
+                          >
+                            {c.marketing ? (
+                              <Badge tone="info">Marketing</Badge>
+                            ) : c.consent.marketing && !c.consent.marketing.given ? (
+                              <Badge>
+                                Withdrawn{" "}
+                                {new Date(c.consent.marketing.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}
+                              </Badge>
+                            ) : (
+                              <Badge>No marketing</Badge>
+                            )}
+                          </span>
+                          {c.consent.report && <span className="text-[11px] text-muted">Notice {c.consent.report.notice}</span>}
+                        </div>
                       </td>
                       <td className="py-2.5 pr-3 tabular-nums">
                         {c.assessments}
@@ -127,17 +162,27 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
           </div>
         )}
         {pages > 1 && (
-          <div className="mt-4 flex gap-2 text-sm">
-            {Array.from({ length: Math.min(pages, 20) }, (_, i) => i + 1).map((p) => (
-              <Link
-                key={p}
-                href={`/admin/standard/contacts?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(deletions ? { view: "deletions" } : {}), page: String(p) })}`}
-                className={`rounded-full px-3 py-1 ${p === data.page ? "bg-forest text-white" : "border border-line bg-white"}`}
-              >
-                {p}
-              </Link>
-            ))}
-          </div>
+          <nav className="mt-4 flex flex-wrap items-center gap-2 text-sm" aria-label="Pages">
+            {pageList(data.page, pages).map((p, i) =>
+              p === null ? (
+                <span key={`gap-${i}`} className="px-1 text-muted">
+                  …
+                </span>
+              ) : (
+                <Link
+                  key={p}
+                  href={`/admin/standard/contacts?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(deletions ? { view: "deletions" } : {}), page: String(p) })}`}
+                  aria-current={p === data.page ? "page" : undefined}
+                  className={`rounded-full px-3 py-1 ${p === data.page ? "bg-forest text-white" : "border border-line bg-white"}`}
+                >
+                  {p}
+                </Link>
+              ),
+            )}
+            <span className="ml-2 text-xs text-muted">
+              Page {data.page} of {pages} · {data.count.toLocaleString("en-IN")} contacts
+            </span>
+          </nav>
         )}
       </Card>
     </>

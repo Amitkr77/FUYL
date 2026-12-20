@@ -7,7 +7,7 @@ export interface ChatMessage {
   role: "assistant" | "user";
   text: string;
   at: string;
-  /** What produced it: ai (Groq), builtin (rules), guard (urgent-symptom reply). */
+  /** What produced it: ai (Groq or OpenRouter), builtin (rules), guard (urgent-symptom reply). */
   via?: "ai" | "builtin" | "chip" | "guard";
   /** The question it was about. */
   questionKey?: string;

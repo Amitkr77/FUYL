@@ -51,7 +51,7 @@ export async function reserveAiCall(cap: number): Promise<boolean> {
   }
 }
 
-export async function recordAiUsage(u: { failure?: boolean; fallback?: boolean; promptTokens?: number; completionTokens?: number }) {
+export async function recordAiUsage(u: { failure?: boolean; fallback?: boolean; promptTokens?: number; completionTokens?: number; costUsd?: number }) {
   await connectDB();
   await AiUsage.updateOne(
     { _id: today() },
@@ -61,6 +61,7 @@ export async function recordAiUsage(u: { failure?: boolean; fallback?: boolean; 
         fallbacks: u.fallback ? 1 : 0,
         promptTokens: u.promptTokens ?? 0,
         completionTokens: u.completionTokens ?? 0,
+        costUsd: u.costUsd ?? 0,
       },
       $setOnInsert: { expiresAt: expiry() },
     },

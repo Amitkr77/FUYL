@@ -24,6 +24,8 @@ export interface Filters {
   gender?: string;
   rules?: number;
   prompt?: number;
+  /** No date limit (Companies, when no date is chosen). */
+  allTime?: boolean;
 }
 
 const DAY = 86_400_000;
@@ -48,7 +50,7 @@ export function parseFilters(sp: Record<string, string | undefined>): Filters {
 
 function range(f: Filters) {
   const to = f.to ?? new Date();
-  const from = f.from ?? new Date(to.getTime() - f.days * DAY);
+  const from = f.from ?? (f.allTime ? new Date(0) : new Date(to.getTime() - f.days * DAY));
   return { from, to };
 }
 
@@ -63,6 +65,21 @@ function assessmentQuery(f: Filters) {
   if (f.gender) q.gender = f.gender;
   if (f.rules) q.rulesVersion = f.rules;
   return q;
+}
+
+/** Funnel events matching the filters. `list` (the filtered assessments) narrows to report visits for a prompt version. */
+function eventQuery(f: Filters, list: { sid?: string }[]) {
+  const { from, to } = range(f);
+  const ev: Record<string, unknown> = { at: { $gte: from, $lt: to } };
+  if (f.source) ev.source = f.source;
+  if (f.campaign) ev.campaign = f.campaign;
+  if (f.company === "none") ev.company = { $in: [null, ""] };
+  else if (f.company) ev.company = f.company;
+  if (f.age) ev.age = f.age;
+  if (f.gender) ev.gender = f.gender;
+  if (f.rules) ev.rulesVersion = f.rules;
+  if (f.prompt) ev.sid = { $in: list.map((a) => a.sid).filter(Boolean) };
+  return ev;
 }
 
 type Row = { key: string; label: string; n: number };
@@ -132,11 +149,10 @@ export async function dashboard(f: Filters) {
   const { from, to } = range(f);
   const total = list.length;
 
-  // 1. Funnel (anonymous events; the source/company filters apply to events too).
-  const ev: Record<string, unknown> = { at: { $gte: from, $lt: to } };
-  if (f.source) ev.source = f.source;
-  if (f.campaign) ev.campaign = f.campaign;
-  if (f.company && f.company !== "none") ev.company = f.company;
+  // 1. Funnel (anonymous events). Every filter applies: age and gender count
+  // visitors from the moment they answered those questions; a prompt version
+  // exists only once a report is written, so it narrows the funnel to those visits.
+  const ev = eventQuery(f, list);
   const steps = await FunnelEvent.aggregate<{ _id: { step: string; screen: string | null }; n: number }>([
     { $match: ev },
     { $group: { _id: { step: "$step", screen: "$screen" }, sids: { $addToSet: "$sid" } } },
@@ -152,6 +168,12 @@ export async function dashboard(f: Filters) {
     .sort((a, b) => a.pos - b.pos);
   const shopClicks = steps.filter((s) => s._id.step === "shop_click").reduce((m, s) => m + s.n, 0);
   const funnel = {
+    note: [
+      f.age || f.gender ? "Age and gender count visitors from the moment they answered those questions." : "",
+      f.prompt ? "A prompt version exists only once a report is written, so the funnel shows those visits only." : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
     started: stepCount("start"),
     under18: stepCount("under18"),
     contactView: stepCount("contact_view"),
@@ -219,6 +241,11 @@ export async function dashboard(f: Filters) {
     gender: by((a) => ({ male: "Male", female: "Female", na: "Prefer not to say" })[a.gender ?? ""] ?? a.gender),
     diet: by((a) => a.diet),
     bmi: by((a) => a.bmi?.band ?? "Not given"),
+    /** The 25–50 target: 25–44 is fully inside it; 45–54 runs past 50. */
+    target: {
+      core: list.filter((a) => a.ageBand === "25-34" || a.ageBand === "35-44").length,
+      wide: list.filter((a) => a.ageBand === "25-34" || a.ageBand === "35-44" || a.ageBand === "45-54").length,
+    },
     safety: list.filter((a) => (a.safety?.count ?? 0) > 0).length,
     pregnant: list.filter((a) => a.safety?.pregnant).length,
   };
@@ -240,7 +267,7 @@ export async function dashboard(f: Filters) {
 
   // 5. Report quality
   const reports = list.length
-    ? await StdReport.find({ assessmentId: { $in: list.map((a) => a._id) } }, { checker: 1, promptVersion: 1, rulesVersion: 1, model: 1, status: 1, createdAt: 1 })
+    ? await StdReport.find({ assessmentId: { $in: list.map((a) => a._id) } }, { checker: 1, promptVersion: 1, rulesVersion: 1, model: 1, provider: 1, usage: 1, status: 1, createdAt: 1 })
         .sort({ createdAt: -1 })
         .lean()
     : [];
@@ -249,17 +276,26 @@ export async function dashboard(f: Filters) {
   type FailureLog = { rule: number; field: string; text: string; reason: string; match?: string; model?: string; at?: Date };
   const examples: FailureLog[] = [];
   const versions = new Map<string, number>();
+  const hosts = new Map<string, number>();
   let withFailure = 0;
+  let costUsd = 0;
+  let costed = 0;
   for (const r of reports) {
+    const via = r.provider ? ` via ${r.provider === "openrouter" ? "OpenRouter" : "Groq"}` : "";
+    if (typeof r.usage?.costUsd === "number") {
+      costUsd += r.usage.costUsd;
+      costed++;
+    }
+    if (r.usage?.host) bump(hosts, r.usage.host);
     const fl = (r.checker?.failures ?? []) as FailureLog[];
     if (fl.length) withFailure++;
     for (const x of fl) {
       bump(failByRule, `Rule ${x.rule}`);
       bump(failByField, x.field.replace(/\.[A-Z]{3}-\d{2}/, ".*").replace(/pillars\.\w+/, "pillars.*"));
       // Newest first. Older logs have no model on the failure; the report's model is the same.
-      if (examples.length < 25 && (x.text || x.field === "*")) examples.push({ ...x, model: x.model ?? r.model ?? undefined, at: r.createdAt });
+      if (examples.length < 25 && (x.text || x.field === "*")) examples.push({ ...x, model: `${x.model ?? r.model ?? "?"}${via}`, at: r.createdAt });
     }
-    bump(versions, `rules v${r.rulesVersion ?? "?"} · prompt v${r.promptVersion ?? "?"} · ${r.model ?? "?"}`);
+    bump(versions, `rules v${r.rulesVersion ?? "?"} · prompt v${r.promptVersion ?? "?"} · ${r.model ?? "?"}${via}`);
   }
   const quality = {
     reports: reports.length,
@@ -275,12 +311,28 @@ export async function dashboard(f: Filters) {
     byField: ranked(failByField).slice(0, 12),
     examples,
     versions: ranked(versions),
+    hosts: ranked(hosts),
+    /** US dollars reported by OpenRouter, and how many reports carried a cost. */
+    costUsd,
+    costed,
     avgMs: reports.length ? Math.round(reports.reduce((s, r) => s + (r.checker?.ms ?? 0), 0) / reports.length) : 0,
   };
 
   // 6. Delivery
+  // Counted by the date of the message itself (a resend for an older
+  // assessment still counts); the other filters pick whose messages.
+  const people = assessmentQuery(f);
+  delete people.createdAt;
+  const narrowed = Object.keys(people).length > 0 || Boolean(f.prompt);
+  const whose = !narrowed
+    ? {}
+    : {
+        contactId: {
+          $in: f.prompt ? [...new Set(list.map((a) => a.contactId))] : ((await StdAssessment.distinct("contactId", people)) as Types.ObjectId[]),
+        },
+      };
   const dels = await Delivery.aggregate<{ _id: { channel: string; status: string; resend: boolean }; n: number }>([
-    { $match: { createdAt: { $gte: from, $lt: to }, ...(list.length ? { contactId: { $in: [...new Set(list.map((a) => a.contactId))] } } : { _id: null }) } },
+    { $match: { createdAt: { $gte: from, $lt: to }, ...whose } },
     { $group: { _id: { channel: "$channel", status: "$status", resend: "$resend" }, n: { $sum: 1 } } },
   ]);
   const delivery = {
@@ -330,7 +382,7 @@ export async function contacts(opts: { q?: string; page?: number; marketingOnly?
     Contact.countDocuments(q),
   ]);
   const ids = rows.map((r) => r._id);
-  const [assessments, reports] = await Promise.all([
+  const [assessments, reports, consents] = await Promise.all([
     StdAssessment.aggregate<{ _id: Types.ObjectId; n: number; last: Date; wellness: number }>([
       { $match: { contactId: { $in: ids } } },
       { $sort: { createdAt: -1 } },
@@ -341,7 +393,13 @@ export async function contacts(opts: { q?: string; page?: number; marketingOnly?
       { $sort: { createdAt: -1 } },
       { $group: { _id: "$contactId", reportId: { $first: "$_id" } } },
     ]),
+    Consent.aggregate<{ _id: { c: Types.ObjectId; type: string }; given: boolean; notice: string; at: Date; source: string }>([
+      { $match: { contactId: { $in: ids } } },
+      { $sort: { at: -1 } },
+      { $group: { _id: { c: "$contactId", type: "$type" }, given: { $first: "$given" }, notice: { $first: "$noticeVersion" }, at: { $first: "$at" }, source: { $first: "$source" } } },
+    ]),
   ]);
+  const cBy = new Map(consents.map((x) => [`${x._id.c}:${x._id.type}`, { given: x.given, notice: x.notice, at: x.at, source: x.source }]));
   const aBy = new Map(assessments.map((a) => [String(a._id), a]));
   const rBy = new Map(reports.map((r) => [String(r._id), r.reportId]));
   return {
@@ -359,6 +417,8 @@ export async function contacts(opts: { q?: string; page?: number; marketingOnly?
       assessments: aBy.get(String(c._id))?.n ?? 0,
       wellness: aBy.get(String(c._id))?.wellness,
       reportId: rBy.get(String(c._id)) ? String(rBy.get(String(c._id))) : undefined,
+      /** Latest consent record per type (notice version, when, where); undefined if none was recorded. */
+      consent: { report: cBy.get(`${c._id}:report`), marketing: cBy.get(`${c._id}:marketing`) },
     })),
   };
 }
@@ -390,26 +450,32 @@ export async function completeDeletion(contactId: string) {
   return true;
 }
 
-/** Panel 8: one row per company code. */
-export async function companies() {
+/** Panel 8: one row per company code. The dashboard's filters apply (no date = all time). */
+export async function companies(f: Filters) {
   await connectDB();
-  const [list, stats] = await Promise.all([
-    Company.find().sort({ code: 1 }).lean(),
-    StdAssessment.aggregate<{ _id: string; n: number; avg: number; priorities: string[][] }>([
-      { $match: { company: { $nin: [null, ""] } } },
-      { $group: { _id: "$company", n: { $sum: 1 }, avg: { $avg: "$wellness" }, priorities: { $push: "$priorities" } } },
-    ]),
-  ]);
-  const started = await FunnelEvent.aggregate<{ _id: string; n: number }>([
-    { $match: { step: "start", company: { $nin: [null, ""] } } },
-    { $group: { _id: "$company", n: { $sum: 1 } } },
-  ]);
-  const sBy = new Map(stats.map((s) => [s._id, s]));
+  const filtered = f.company === "none" ? [] : (await loadAssessments(f)).filter((a) => a.company);
+  const stats = new Map<string, { n: number; sum: number; priorities: string[][] }>();
+  for (const a of filtered) {
+    const s = stats.get(a.company!) ?? { n: 0, sum: 0, priorities: [] };
+    s.n++;
+    s.sum += a.wellness ?? 0;
+    s.priorities.push(a.priorities ?? []);
+    stats.set(a.company!, s);
+  }
+  const list = await Company.find(f.company && f.company !== "none" ? { code: f.company } : {}).sort({ code: 1 }).lean();
+  const ev = eventQuery(f, filtered);
+  const started =
+    f.company === "none"
+      ? []
+      : await FunnelEvent.aggregate<{ _id: string; n: number }>([
+          { $match: { ...ev, step: "start", company: f.company ? f.company : { $nin: [null, ""] } } },
+          { $group: { _id: "$company", n: { $sum: 1 } } },
+        ]);
   const stBy = new Map(started.map((s) => [s._id, s.n]));
-  const codes = new Set([...list.map((c) => c.code), ...stats.map((s) => s._id)]);
+  const codes = new Set([...list.map((c) => c.code), ...stats.keys()]);
   return [...codes].sort().map((code) => {
     const c = list.find((x) => x.code === code);
-    const s = sBy.get(code);
+    const s = stats.get(code);
     const pri = new Map<string, number>();
     for (const p of s?.priorities ?? []) for (const x of p) bump(pri, x);
     return {
@@ -420,7 +486,7 @@ export async function companies() {
       hasLink: Boolean(c?.hrTokenHash),
       started: stBy.get(code) ?? 0,
       completed: s?.n ?? 0,
-      avg: s ? Math.round(s.avg) : null,
+      avg: s ? Math.round(s.sum / s.n) : null,
       top: ranked(pri, (k) => AREA[k as AreaId]?.name ?? k).slice(0, 3),
     };
   });

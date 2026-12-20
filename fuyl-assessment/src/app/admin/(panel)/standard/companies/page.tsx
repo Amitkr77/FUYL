@@ -4,15 +4,19 @@ import { CompanyForm } from "@/components/admin/CompanyForm";
 import { Badge, Card, Empty, PageHeader, btn } from "@/components/admin/ui";
 import { requireAdminPage } from "@/lib/admin/auth";
 import { hrLinkAction, toggleHrAction } from "@/app/admin/std-actions";
-import { HR_MIN_COMPLETIONS, companies } from "@/std/admin";
+import { StdFilterForm } from "@/components/admin/StdFilterForm";
+import { HR_MIN_COMPLETIONS, companies, filterOptions, parseFilters } from "@/std/admin";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Companies · Standard assessment" };
 
 /** Panel 8: one row per company code, with its private HR page link. */
-export default async function CompaniesPage() {
-  const admin = await requireAdminPage();
-  const rows = await companies();
+export default async function CompaniesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const admin = await requireAdminPage(["admin"]);
+  const sp = await searchParams;
+  // Same filters as the dashboard; with no date chosen, all time.
+  const f = { ...parseFilters(sp), allTime: !sp.days && !sp.from && !sp.to };
+  const [rows, opts] = await Promise.all([companies(f), filterOptions()]);
   const isAdmin = admin.role === "admin";
   return (
     <>
@@ -25,6 +29,7 @@ export default async function CompaniesPage() {
           </Link>
         }
       />
+      <StdFilterForm f={f} sp={sp} opts={opts} path="/admin/standard/companies" allTime />
       {isAdmin && (
         <Card title="Add or update a company" className="mb-6">
           <CompanyForm />

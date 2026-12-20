@@ -44,7 +44,7 @@ const SECTIONS = [
   {
     title: "Operations",
     items: [
-      { href: "/admin/standard", label: "Standard assessment", icon: ClipboardList },
+      { href: "/admin/standard", label: "Standard assessment", icon: ClipboardList, adminOnly: true },
       { href: "/admin/submissions", label: "Submissions", icon: Inbox },
       { href: "/admin/funnel", label: "Drop-off", icon: TrendingDown },
       { href: "/admin/sync", label: "fuyl.in sync", icon: RefreshCw },

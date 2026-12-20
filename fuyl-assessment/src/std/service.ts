@@ -145,6 +145,8 @@ export async function finishReport(reportId: Types.ObjectId, opts: { allowLlm: b
         report,
         promptVersion: report.version.prompt,
         model: written.model,
+        ...(written.provider ? { provider: written.provider } : {}),
+        ...(written.usage ? { usage: written.usage } : {}),
         checker: { result: written.result, ...(written.kind ? { kind: written.kind } : {}), failures: [...written.failures, ...problems], ms: written.ms },
       },
     },

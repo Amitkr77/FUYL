@@ -44,7 +44,15 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export function AssistedSettingsForm({ initial, canEdit, hasKey }: { initial: AssistedSettings; canEdit: boolean; hasKey: boolean }) {
+export function AssistedSettingsForm({
+  initial,
+  canEdit,
+  keys,
+}: {
+  initial: AssistedSettings;
+  canEdit: boolean;
+  keys: { groq: boolean; openrouter: boolean };
+}) {
   const router = useRouter();
   const [s, setS] = useState(initial);
   const [pending, start] = useTransition();
@@ -84,8 +92,21 @@ export function AssistedSettingsForm({ initial, canEdit, hasKey }: { initial: As
             value={s.provider}
             onChange={(provider) => setS({ ...s, provider })}
             options={[
-              { value: "groq", label: "Groq (free tier)", hint: hasKey ? "Uses GROQ_API_KEY. Falls back to built-in if the limit is hit." : "GROQ_API_KEY isn't set on the server yet — chats will use built-in until it is." },
-              { value: "builtin", label: "Built-in (no AI)", hint: "Free forever. Understands common replies; asks again with options when unsure." },
+              {
+                value: "openrouter",
+                label: "OpenRouter",
+                hint: keys.openrouter
+                  ? "Uses OPENROUTER_API_KEY. Only hosts that keep no data (ZDR), fastest first. Also writes the standard assessment reports."
+                  : "OPENROUTER_API_KEY isn't set on the server yet — chats use built-in and reports use templates until it is.",
+              },
+              {
+                value: "groq",
+                label: "Groq",
+                hint: keys.groq
+                  ? "Uses GROQ_API_KEY. Falls back to built-in if the limit is hit. Also writes the standard assessment reports."
+                  : "GROQ_API_KEY isn't set on the server yet — chats will use built-in until it is.",
+              },
+              { value: "builtin", label: "Built-in (no AI)", hint: "Free forever. Understands common replies; asks again with options when unsure. Reports stay on Groq." },
             ]}
           />
         </Group>
@@ -103,10 +124,10 @@ export function AssistedSettingsForm({ initial, canEdit, hasKey }: { initial: As
         </Group>
 
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Groq model" hint="Exactly as Groq lists it. Recommended: openai/gpt-oss-120b (strict JSON support)." error={issues.model}>
+          <Field label="Chat model" hint="Exactly as the provider lists it (the same id works on Groq and OpenRouter). Recommended: openai/gpt-oss-120b (strict JSON support)." error={issues.model}>
             <input value={s.model} onChange={(e) => setS({ ...s, model: e.target.value })} className={inputCls} disabled={builtin || !canEdit} />
           </Field>
-          <Field label="Daily AI request cap" hint="Keeps usage inside the free tier. Above it, chats continue on built-in understanding." error={issues.dailyAiCap}>
+          <Field label="Daily AI request cap" hint="A spending cap for the chat. Above it, chats continue on built-in understanding." error={issues.dailyAiCap}>
             <input type="number" min={0} value={s.dailyAiCap} onChange={(e) => setS({ ...s, dailyAiCap: Number(e.target.value) })} className={inputCls} disabled={builtin || !canEdit} />
           </Field>
         </div>

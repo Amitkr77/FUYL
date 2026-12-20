@@ -47,13 +47,32 @@ function load(): Saved | null {
   }
 }
 
-function track(sid: string, step: string, extra: { screen?: string; company?: string; utm?: Utm } = {}) {
+/** Age band and gender once answered: lets the admin filters reach the funnel. Never contact details. */
+const who = (a: Answers) => ({
+  age: typeof a.P1 === "string" ? a.P1 : undefined,
+  gender: typeof a.P2 === "string" ? a.P2 : undefined,
+});
+
+function track(
+  sid: string,
+  step: string,
+  extra: { screen?: string; company?: string; utm?: Utm; age?: string; gender?: string } = {},
+) {
   try {
     void fetch("/api/std/event", {
       method: "POST",
       keepalive: true,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sid, step, screen: extra.screen, company: extra.company, source: extra.utm?.source, campaign: extra.utm?.campaign }),
+      body: JSON.stringify({
+        sid,
+        step,
+        screen: extra.screen,
+        company: extra.company,
+        source: extra.utm?.source,
+        campaign: extra.utm?.campaign,
+        age: extra.age,
+        gender: extra.gender,
+      }),
     }).catch(() => {});
   } catch {
     /* analytics never blocks the quiz */
@@ -120,9 +139,9 @@ export function StdQuiz() {
   // One funnel row per screen reached.
   useEffect(() => {
     if (!ready || !sid) return;
-    if (place.kind === "screen") track(sid, "screen", { screen: place.id, company, utm });
-    else if (place.kind === "contact") track(sid, "contact_view", { company, utm });
-    else track(sid, "under18", { company, utm });
+    if (place.kind === "screen") track(sid, "screen", { screen: place.id, company, utm, ...who(answers) });
+    else if (place.kind === "contact") track(sid, "contact_view", { company, utm, ...who(answers) });
+    else track(sid, "under18", { company, utm, ...who(answers) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, placeKey]);
 
@@ -613,7 +632,7 @@ function ContactStep({ answers, sid, company, utm, onBack }: { answers: Answers;
           human: human.token ?? undefined,
         }),
       });
-      track(sid, "submit", { company, utm });
+      track(sid, "submit", { company, utm, ...who(answers) });
       try {
         localStorage.removeItem(STORE);
       } catch {}

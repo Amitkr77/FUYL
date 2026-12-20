@@ -1,6 +1,7 @@
 import "server-only";
 import { env } from "@/lib/env";
-import { AiUnavailable, groqJson } from "@/lib/groq";
+import { getAssistedSettings } from "@/lib/assisted";
+import { AiUnavailable, hasProviderKey, llmJson, type AiProvider, type LlmUsage } from "@/lib/llm";
 import type { Facts } from "./facts";
 import { OUTPUT_SCHEMA, systemPrompt } from "./prompt";
 import { checkOutput, fallbackOutput, type CheckerResult, type Failure, type WriterOutput } from "./report";
@@ -26,7 +27,17 @@ export interface Written {
   /** Why the whole report came from templates, if it did. */
   kind?: "timeout" | "unreadable" | "no_llm" | "error";
   model: string;
+  /** Who served the AI call (absent when no call was made). */
+  provider?: AiProvider;
+  /** Tokens, cost and host of the AI call, when it returned. */
+  usage?: LlmUsage;
   ms: number;
+}
+
+/** The report writer follows the provider chosen in admin; "builtin" (chat only) leaves it on Groq. */
+async function reportProvider(): Promise<AiProvider> {
+  const s = await getAssistedSettings().catch(() => null);
+  return s?.provider === "openrouter" ? "openrouter" : "groq";
 }
 
 /**
@@ -34,9 +45,11 @@ export interface Written {
  * failed field is replaced by its template; a timeout or unreadable reply
  * gives a report built entirely from templates. Never throws.
  */
-export async function writeReport(f: Facts, opts: { allowLlm: boolean }): Promise<Written> {
+export async function writeReport(f: Facts, opts: { allowLlm: boolean; provider?: AiProvider }): Promise<Written> {
   const started = Date.now();
-  const { GROQ_API_KEY, STD_REPORT_MODEL, STD_MAX_TOKENS } = env();
+  const { STD_REPORT_MODEL, STD_MAX_TOKENS } = env();
+  // `opts.provider` is for scripts and tests comparing providers; the app follows admin.
+  const provider = opts.provider ?? (await reportProvider());
   const templates = (kind: Written["kind"], failures: Failure[] = []): Written => ({
     output: fallbackOutput(f),
     llmOutput: null,
@@ -44,12 +57,14 @@ export async function writeReport(f: Facts, opts: { allowLlm: boolean }): Promis
     result: "all_fallback",
     kind,
     model: kind === "no_llm" ? "templates" : STD_REPORT_MODEL,
+    ...(kind === "no_llm" ? {} : { provider }),
     ms: Date.now() - started,
   });
-  if (!GROQ_API_KEY || !opts.allowLlm) return templates("no_llm");
+  if (!hasProviderKey(provider) || !opts.allowLlm) return templates("no_llm");
 
   try {
-    const { data } = await groqJson(
+    const { data, usage } = await llmJson(
+      provider,
       STD_REPORT_MODEL,
       {
         messages: [
@@ -68,7 +83,7 @@ export async function writeReport(f: Facts, opts: { allowLlm: boolean }): Promis
     // the exact word or number that failed, and the model.
     const failures = checked.failures.map((x) => ({ ...x, model: STD_REPORT_MODEL }));
     for (const x of failures) {
-      console.warn(`[std-report] checker rule ${x.rule} · ${x.field} · failed on "${x.match ?? x.reason}" · ${x.model}`);
+      console.warn(`[std-report] checker rule ${x.rule} · ${x.field} · failed on "${x.match ?? x.reason}" · ${x.model} via ${provider}`);
     }
     return {
       ...checked,
@@ -76,12 +91,14 @@ export async function writeReport(f: Facts, opts: { allowLlm: boolean }): Promis
       llmOutput: data,
       ...(checked.result === "all_fallback" ? { kind: "unreadable" as const } : {}),
       model: STD_REPORT_MODEL,
+      provider,
+      usage,
       ms: Date.now() - started,
     };
   } catch (err) {
     const kind = err instanceof AiUnavailable ? (err.kind === "timeout" ? "timeout" : err.kind === "bad-output" ? "unreadable" : "error") : "error";
     const message = err instanceof Error ? err.message : String(err);
-    console.warn(`[std-report] writer ${kind}: ${message}`);
+    console.warn(`[std-report] writer ${kind} via ${provider}: ${message}`);
     return templates(kind, [{ rule: 3, field: "*", text: "", reason: `${kind}: ${message.slice(0, 200)}` }]);
   }
 }

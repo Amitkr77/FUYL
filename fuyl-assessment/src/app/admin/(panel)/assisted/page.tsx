@@ -35,7 +35,7 @@ export default async function AssistedPage() {
   const subs = await Submission.find({ sessionId: { $in: chats.map((c) => c._id) } }, { sessionId: 1, email: 1 }).lean();
   const emailBySession = new Map(subs.map((x) => [x.sessionId, x.email]));
   const today = usage.find((u) => u._id === utcToday());
-  const hasKey = Boolean(env().GROQ_API_KEY);
+  const keys = { groq: Boolean(env().GROQ_API_KEY), openrouter: Boolean(env().OPENROUTER_API_KEY) };
 
   return (
     <>
@@ -51,7 +51,7 @@ export default async function AssistedPage() {
         <Stat label="Finished (7 days)" value={finished} hint={started ? `${Math.round((finished / started) * 100)}% completion` : undefined} />
       </div>
 
-      <AssistedSettingsForm initial={settings} canEdit={admin.role === "admin"} hasKey={hasKey} />
+      <AssistedSettingsForm initial={settings} canEdit={admin.role === "admin"} keys={keys} />
 
       <Card title="Recent assisted assessments" className="mt-6">
         {chats.length === 0 ? (
@@ -110,7 +110,8 @@ export default async function AssistedPage() {
                 <th className="py-2 pr-3 font-medium">Requests</th>
                 <th className="py-2 pr-3 font-medium">Failures</th>
                 <th className="py-2 pr-3 font-medium">Fallbacks</th>
-                <th className="py-2 font-medium">Tokens in / out</th>
+                <th className="py-2 pr-3 font-medium">Tokens in / out</th>
+                <th className="py-2 font-medium">Cost (OpenRouter)</th>
               </tr>
             </thead>
             <tbody>
@@ -120,9 +121,10 @@ export default async function AssistedPage() {
                   <td className="py-2 pr-3">{u.calls}</td>
                   <td className="py-2 pr-3">{u.failures}</td>
                   <td className="py-2 pr-3">{u.fallbacks}</td>
-                  <td className="py-2">
+                  <td className="py-2 pr-3">
                     {u.promptTokens.toLocaleString("en-IN")} / {u.completionTokens.toLocaleString("en-IN")}
                   </td>
+                  <td className="py-2">{u.costUsd ? `$${u.costUsd.toFixed(4)}` : "—"}</td>
                 </tr>
               ))}
             </tbody>

@@ -183,7 +183,7 @@ test.describe("admin", () => {
     await a.ctx.close();
 
     // AI: a typed reply answers only the question on screen — later questions are still asked, never inferred.
-    await page.getByRole("radio", { name: /Groq/ }).check();
+    await page.getByRole("radio", { name: /^Groq/ }).check();
     await page.getByRole("radio", { name: /Answer options \+ own words/ }).check();
     // The old "Full AI" mode is gone.
     await expect(page.getByRole("radio", { name: /Full AI/ })).toHaveCount(0);

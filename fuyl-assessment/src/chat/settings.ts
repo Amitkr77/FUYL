@@ -13,16 +13,19 @@ export const AssistedSettingsSchema = z
     standardEnabled: z.boolean(),
     /** text — free text only; chips — free text plus tap-to-answer suggestions. */
     input: z.enum(["text", "chips"]),
-    /** builtin — no external AI; groq — Groq's API (needs GROQ_API_KEY). */
-    provider: z.enum(["builtin", "groq"]),
+    /**
+     * builtin — no external AI; groq — Groq's API (GROQ_API_KEY); openrouter — OpenRouter (OPENROUTER_API_KEY).
+     * The standard assessment's report writer also uses groq or openrouter (builtin leaves it on Groq).
+     */
+    provider: z.enum(["builtin", "groq", "openrouter"]),
     model: z
       .string()
       .trim()
       .regex(
         /^[A-Za-z0-9._/-]{1,80}$/,
-        "Use the model id exactly as Groq lists it.",
+        "Use the model id exactly as the provider lists it.",
       ),
-    /** Max AI requests per UTC day (keeps usage inside the free tier). Above it, chats continue on built-in understanding. */
+    /** Max AI requests per UTC day (a spending cap). Above it, chats continue on built-in understanding. */
     dailyAiCap: z.number().int().min(0).max(1_000_000),
   })
   .refine((s) => s.enabled || s.standardEnabled, {

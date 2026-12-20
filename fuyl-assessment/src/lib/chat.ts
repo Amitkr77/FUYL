@@ -1,8 +1,7 @@
 import "server-only";
 import type { AssistedSettings } from "@/chat/settings";
 import type { AiPort } from "@/chat/ai";
-import { env } from "@/lib/env";
-import { groqPort } from "@/lib/groq";
+import { hasProviderKey, llmPort } from "@/lib/llm";
 import { recordAiUsage, reserveAiCall } from "@/lib/assisted";
 
 /** Settings an Assisted assessment runs with (snapshot taken at start). */
@@ -14,8 +13,8 @@ export function snapshot(s: AssistedSettings): ChatSettings {
 
 /** The AI port for an assessment, or null for built-in understanding. */
 export function aiFor(s: Partial<ChatSettings>): AiPort | null {
-  if (s.provider !== "groq" || !s.model || !env().GROQ_API_KEY) return null;
-  return groqPort(s.model, {
+  if ((s.provider !== "groq" && s.provider !== "openrouter") || !s.model || !hasProviderKey(s.provider)) return null;
+  return llmPort(s.provider, s.model, {
     reserve: () => reserveAiCall(s.dailyAiCap ?? 0),
     record: (u) => recordAiUsage(u),
   });

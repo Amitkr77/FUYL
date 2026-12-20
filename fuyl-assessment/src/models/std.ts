@@ -82,6 +82,10 @@ const ReportSchema = new Schema(
     promptVersion: Number,
     rulesVersion: Number,
     model: String,
+    /** AI provider that wrote the report (groq | openrouter); absent for template-only reports made without a call. */
+    provider: String,
+    /** Tokens, cost (US$, OpenRouter only) and serving host of the writer call. */
+    usage: { promptTokens: Number, completionTokens: Number, costUsd: Number, host: String },
     checker: {
       result: { type: String, enum: ["passed", "fallback_fields", "all_fallback"] },
       /** Set when the whole report came from templates. */
@@ -121,6 +125,10 @@ const EventSchema = new Schema(
     company: String,
     source: String,
     campaign: String,
+    /** Age band and gender once answered (anonymous; for the admin filters). */
+    age: String,
+    gender: String,
+    rulesVersion: Number,
     at: { type: Date, default: () => new Date() },
   },
   { collection: "std_events" },

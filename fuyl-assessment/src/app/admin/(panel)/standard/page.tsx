@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Badge, Card, Empty, PageHeader, Stat, btn, inputCls } from "@/components/admin/ui";
+import { StdFilterForm } from "@/components/admin/StdFilterForm";
+import { Badge, Card, Empty, PageHeader, Stat, btn } from "@/components/admin/ui";
 import { requireAdminPage } from "@/lib/admin/auth";
 import { dashboard, filterOptions, parseFilters } from "@/std/admin";
-import { AGE_OPTIONS } from "@/std/questions";
 import { DISCOUNT } from "@/std/rules";
 
 export const dynamic = "force-dynamic";
@@ -84,26 +84,14 @@ function CrossTable({ data, minGroup = 5 }: { data: Cross; minGroup?: number }) 
 }
 
 export default async function StandardDashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireAdminPage();
+  await requireAdminPage(["admin"]);
   const sp = await searchParams;
   const f = parseFilters(sp);
   const [d, opts] = await Promise.all([dashboard(f), filterOptions()]);
   const q = d.quality;
   const failRate = pct(q.withFailure, q.reports);
-  const sel = (name: string, value: string | undefined, options: { v: string; l: string }[], all = "All") => (
-    <label className="text-xs text-muted">
-      {name}
-      <select name={name.toLowerCase()} defaultValue={value ?? ""} className={`${inputCls} mt-1 h-9 py-0`}>
-        <option value="">{all}</option>
-        {options.map((o) => (
-          <option key={o.v} value={o.v}>
-            {o.l}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-
+  // Companies opens with the same filters.
+  const qs = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => Boolean(e[1]))).toString();
   return (
     <>
       <PageHeader
@@ -114,53 +102,18 @@ export default async function StandardDashboard({ searchParams }: { searchParams
             <Link href="/admin/standard/contacts" className={btn("secondary")}>
               Contacts
             </Link>
-            <Link href="/admin/standard/companies" className={btn("secondary")}>
+            <Link href={`/admin/standard/companies${qs ? `?${qs}` : ""}`} className={btn("secondary")}>
               Companies
             </Link>
           </>
         }
       />
 
-      <form className="mb-6 grid gap-3 rounded-2xl border border-line/60 bg-white p-4 sm:grid-cols-3 lg:grid-cols-6" method="get">
-        <label className="text-xs text-muted">
-          Days
-          <select name="days" defaultValue={String(f.days)} className={`${inputCls} mt-1 h-9 py-0`}>
-            {[7, 30, 90, 365].map((n) => (
-              <option key={n} value={n}>
-                Last {n} days
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-muted">
-          From (custom)
-          <input type="date" name="from" defaultValue={sp.from ?? ""} className={`${inputCls} mt-1 h-9 py-0`} />
-        </label>
-        <label className="text-xs text-muted">
-          To (custom)
-          <input type="date" name="to" defaultValue={sp.to ?? ""} className={`${inputCls} mt-1 h-9 py-0`} />
-        </label>
-        {sel("Source", f.source, opts.sources.map((s) => ({ v: s, l: s })))}
-        {sel("Campaign", f.campaign, opts.campaigns.map((s) => ({ v: s, l: s })))}
-        {sel("Company", f.company, [{ v: "none", l: "No company (public)" }, ...opts.companies.map((c) => ({ v: c.code, l: `${c.code} · ${c.name}` }))])}
-        {sel("Age", f.age, AGE_OPTIONS.filter((o) => o.id !== "u18").map((o) => ({ v: o.id, l: o.label })))}
-        {sel("Gender", f.gender, [
-          { v: "female", l: "Female" },
-          { v: "male", l: "Male" },
-          { v: "na", l: "Prefer not to say" },
-        ])}
-        {sel("Rules", f.rules ? String(f.rules) : undefined, opts.rules.map((v) => ({ v: String(v), l: `Rules v${v}` })), "All versions")}
-        {sel("Prompt", f.prompt ? String(f.prompt) : undefined, opts.prompts.map((v) => ({ v: String(v), l: `Prompt v${v}` })), "All versions")}
-        <div className="flex items-end gap-2 lg:col-span-2">
-          <button className={btn("primary", "sm")}>Apply</button>
-          <Link href="/admin/standard" className={btn("ghost", "sm")}>
-            Reset
-          </Link>
-        </div>
-      </form>
+      <StdFilterForm f={f} sp={sp} opts={opts} path="/admin/standard" />
 
       {/* 1. Funnel */}
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">1 · Funnel</h2>
+      {d.funnel.note && <p className="-mt-1 mb-3 text-xs text-muted">{d.funnel.note}</p>}
       <div className="mb-4 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="Quiz started" value={d.funnel.started} hint={d.funnel.under18 ? `${d.funnel.under18} under 18` : undefined} />
         <Stat label="Reached contact form" value={d.funnel.contactView} hint={`${pct(d.funnel.contactView, d.funnel.started)}% of starts`} />
@@ -227,7 +180,7 @@ export default async function StandardDashboard({ searchParams }: { searchParams
 
       {/* Cross-views for pitching */}
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">Cross-views for pitching</h2>
-      <div className="mb-8 grid gap-4">
+      <div className="mb-8 grid grid-cols-[minmax(0,1fr)] gap-4">
         <Card title="Concerns by age band and gender">
           <CrossTable data={d.cross.ageGender} />
         </Card>
@@ -241,6 +194,11 @@ export default async function StandardDashboard({ searchParams }: { searchParams
       <div className="mb-8 grid gap-4 lg:grid-cols-4">
         <Card title="Age band">
           <Bars rows={d.audience.age} total={d.total} />
+          <p className="mt-3 text-xs text-muted">
+            Inside the 25–50 target: <span className="font-semibold text-forest">{pct(d.audience.target.core, d.total)}%</span> aged 25–44,{" "}
+            {pct(d.audience.target.wide, d.total)}% with 45–54 (which runs past 50). City isn&apos;t asked, so &ldquo;urban&rdquo; can&apos;t be
+            measured.
+          </p>
         </Card>
         <Card title="Gender">
           <Bars rows={d.audience.gender} total={d.total} />
@@ -279,13 +237,18 @@ export default async function StandardDashboard({ searchParams }: { searchParams
 
       {/* 5. Report quality */}
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">5 · Report quality</h2>
-      <div className="mb-4 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="mb-4 grid gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
         <Stat label="Reports" value={q.reports} hint={q.writing ? `${q.writing} still writing` : `avg ${Math.round(q.avgMs / 100) / 10}s to write`} />
         <Stat label="With a failed field" value={`${failRate}%`} hint={failRate > 5 ? "Above 1 in 20: review the prompt" : "Under the 1-in-20 threshold"} />
         <Stat label="Passed clean" value={q.passed} />
         <Stat label="All from templates" value={q.allFallback} hint={`${q.noLlm} no AI (cap or key) · ${q.errors} errors`} />
         <Stat label="Timeouts" value={q.timeouts} />
         <Stat label="Unreadable replies" value={q.unreadable} />
+        <Stat
+          label="AI cost (OpenRouter)"
+          value={`$${q.costUsd.toFixed(q.costUsd < 1 ? 3 : 2)}`}
+          hint={q.costed ? `avg $${(q.costUsd / q.costed).toFixed(4)} a report · ${q.costed} reports` : "Shown once reports go through OpenRouter"}
+        />
       </div>
       <div className="mb-8 grid gap-4 lg:grid-cols-3">
         <Card title="Failures by rule">
@@ -295,7 +258,26 @@ export default async function StandardDashboard({ searchParams }: { searchParams
           <Bars rows={q.byField} total={q.reports} />
         </Card>
         <Card title="Versions">
-          <Bars rows={q.versions} total={q.reports} />
+          {q.versions.length ? (
+            <ul className="space-y-2 text-sm">
+              {q.versions.map((v) => (
+                <li key={v.key} className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 break-words text-forest">{v.label}</span>
+                  <span className="shrink-0 tabular-nums text-muted">
+                    {v.n} <span className="text-xs">({pct(v.n, q.reports)}%)</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>Nothing yet.</Empty>
+          )}
+          {q.hosts.length > 0 && (
+            <>
+              <p className="mt-4 mb-2 text-xs font-medium text-muted">OpenRouter hosts that served reports</p>
+              <Bars rows={q.hosts} total={q.costed || q.reports} />
+            </>
+          )}
         </Card>
         <Card title="Failed fields (replaced by templates), newest first" className="lg:col-span-3">
           {q.examples.length ? (
