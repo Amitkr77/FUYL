@@ -228,8 +228,10 @@ test.describe("admin", () => {
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const visitor = await ctx.newPage();
     await visitor.goto("/");
-    await expect(visitor.getByRole("button", { name: "Assisted assessment" })).toBeVisible();
-    await expect(visitor.getByRole("button", { name: "Start the assessment" })).toHaveCount(0);
+    // The one button now starts the assisted assessment, and the "own words" link goes away.
+    await expect(visitor.getByRole("button", { name: "Try the assisted assessment" })).toHaveCount(0);
+    await visitor.getByRole("button", { name: "Start my free assessment" }).click();
+    await visitor.waitForURL("**/chat");
     // The quiz page and the submit API are closed too, not just the hidden button.
     await visitor.goto("/assessment");
     await expect(visitor).toHaveURL(/\/$/);

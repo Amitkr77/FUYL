@@ -32,6 +32,57 @@ function Bars({ rows, total, limit = 12 }: { rows: { key: string; label: string;
   );
 }
 
+type Cross = { groups: { key: string; label: string; n: number }[]; rows: { key: string; label: string; area: string; cells: number[] }[] };
+
+/** Concerns x groups: each cell is the share of that group who picked the concern. Small groups are faded. */
+function CrossTable({ data, minGroup = 5 }: { data: Cross; minGroup?: number }) {
+  if (!data.rows.length || !data.groups.length) return <Empty>Nothing yet.</Empty>;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead className="text-xs text-muted">
+          <tr className="border-b border-line/60">
+            <th className="py-2 pr-3 font-medium">Concern</th>
+            {data.groups.map((g) => (
+              <th key={g.key} className={`whitespace-nowrap px-2 py-2 text-right font-medium ${g.n < minGroup ? "opacity-50" : ""}`}>
+                {g.label}
+                <span className="block text-[11px] font-normal">{g.n} people</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {data.rows.map((r) => (
+            <tr key={r.key} className="border-b border-line/30 last:border-0">
+              <td className="py-1.5 pr-3">
+                <span className="text-forest">{r.label}</span>
+                <span className="block text-[11px] text-muted">{r.area}</span>
+              </td>
+              {r.cells.map((n, i) => {
+                const g = data.groups[i];
+                const share = pct(n, g.n);
+                return (
+                  <td
+                    key={g.key}
+                    className={`px-2 py-1.5 text-right tabular-nums ${g.n < minGroup ? "opacity-50" : ""}`}
+                    style={{ backgroundColor: n ? `rgba(85, 132, 118, ${Math.min(0.45, share / 160)})` : undefined }}
+                    title={`${n} of ${g.n}`}
+                  >
+                    {n ? `${share}%` : "–"}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-[11px] text-muted">
+        Share of each group who picked the concern. Groups under {minGroup} people are faded: too few to read much into.
+      </p>
+    </div>
+  );
+}
+
 export default async function StandardDashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireAdminPage();
   const sp = await searchParams;
@@ -171,6 +222,17 @@ export default async function StandardDashboard({ searchParams }: { searchParams
           ) : (
             <Empty>None yet.</Empty>
           )}
+        </Card>
+      </div>
+
+      {/* Cross-views for pitching */}
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">Cross-views for pitching</h2>
+      <div className="mb-8 grid gap-4">
+        <Card title="Concerns by age band and gender">
+          <CrossTable data={d.cross.ageGender} />
+        </Card>
+        <Card title="Concerns among people already taking a multivitamin or protein">
+          <CrossTable data={d.cross.supplements} />
         </Card>
       </div>
 

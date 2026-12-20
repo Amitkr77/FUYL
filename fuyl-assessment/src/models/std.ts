@@ -59,6 +59,8 @@ const AssessmentSchema = new Schema(
     utm: { source: String, medium: String, campaign: String, content: String, term: String },
     company: { type: String, index: true },
     discountCode: String,
+    /** Set when the 12-month retention rule removed the answers and report (anonymous counts stay). */
+    anonymisedAt: Date,
     /** Anonymous funnel session that led here (joins events to the completion). */
     sid: String,
   },

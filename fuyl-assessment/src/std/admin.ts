@@ -104,6 +104,23 @@ async function loadAssessments(f: Filters): Promise<A[]> {
   return list.filter((a) => keep.has(String(a._id)));
 }
 
+type CrossGroup = { key: string; label: string; members: A[] };
+
+/** Concerns (rows, most picked overall first) against groups (columns): how many in each group picked each concern. */
+function crossTable(groups: CrossGroup[], base: A[], limit = 15) {
+  const overall = new Map<string, number>();
+  for (const a of base) for (const c of a.concerns ?? []) bump(overall, c);
+  const rows = ranked(overall, (c) => CONCERN[c]?.label ?? c)
+    .slice(0, limit)
+    .map((r) => ({
+      key: r.key,
+      label: r.label,
+      area: AREA[CONCERN[r.key]?.area as AreaId]?.name ?? "",
+      cells: groups.map((g) => g.members.filter((a) => (a.concerns ?? []).includes(r.key)).length),
+    }));
+  return { groups: groups.map((g) => ({ key: g.key, label: g.label, n: g.members.length })), rows };
+}
+
 const SCREEN_LABEL = (id: string) => {
   if (id.startsWith("F-")) return `Follow-up: ${AREA[id.slice(2) as AreaId]?.name ?? id}`;
   const parts = id.split("+");
@@ -172,6 +189,24 @@ export async function dashboard(f: Filters) {
     supplements: ranked(supps, (k) => CURRENT_SUPPLEMENTS.find((o) => o.id === k)?.label ?? k),
     somethingElse: somethingElse.slice(0, 50),
   };
+
+  // Cross-views for pitching: concerns by age band x gender, and among people
+  // already taking a multivitamin or protein. Cells are the share of each group.
+  const ageLabel = (id?: string) => AGE_OPTIONS.find((o) => o.id === id)?.label ?? "Age not given";
+  const ageGender: CrossGroup[] = [];
+  for (const age of [...AGE_OPTIONS.map((o) => o.id), undefined])
+    for (const [g, gl] of [["female", "Women"], ["male", "Men"], ["na", "Gender not given"]] as const) {
+      const members = list.filter((a) => (a.ageBand ?? undefined) === age && (a.gender === g || (g === "na" && a.gender !== "female" && a.gender !== "male")));
+      if (members.length) ageGender.push({ key: `${age ?? "none"}:${g}`, label: `${gl} ${ageLabel(age)}`, members });
+    }
+  const takes = (id: string) => (a: A) => (a.currentSupplements ?? []).includes(id);
+  const suppGroups: CrossGroup[] = [
+    { key: "all", label: "Everyone", members: list },
+    { key: "multivitamin", label: "Taking a multivitamin", members: list.filter(takes("multivitamin")) },
+    { key: "protein", label: "Taking protein powder", members: list.filter(takes("protein")) },
+    { key: "neither", label: "Taking neither", members: list.filter((a) => !takes("multivitamin")(a) && !takes("protein")(a)) },
+  ];
+  const cross = { ageGender: crossTable(ageGender, list), supplements: crossTable(suppGroups, list) };
 
   // 3. Audience
   const by = (key: (a: A) => string | undefined) => {
@@ -253,7 +288,7 @@ export async function dashboard(f: Filters) {
     limitReached: dels.filter((d) => d._id.resend && d._id.channel === "email").reduce((s, d) => s + d.n, 0),
   };
 
-  return { total, range: { from, to }, funnel, demand, audience, scores, quality, delivery };
+  return { total, range: { from, to }, funnel, demand, cross, audience, scores, quality, delivery };
 }
 
 /** Distinct UTM sources/campaigns, companies and versions for the filter menus. */

@@ -16,7 +16,7 @@ const aiCalls = async (page: Page) => ((await (await page.request.get(`http://12
 /** Assisted: email first (no checkbox — consent text sits under the button), then the question cards. */
 async function startAssisted(page: Page, email: string) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Assisted assessment" }).click();
+  await page.getByRole("button", { name: "Try the assisted assessment" }).click();
   await page.waitForURL("**/chat");
   await page.getByLabel("Your email").fill(email);
   await page.getByRole("button", { name: "Start my assessment" }).click();
@@ -43,8 +43,8 @@ async function ownWords(page: Page, text: string) {
 
 test("the welcome screen offers both assessments; assisted asks for the email first", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Start the assessment" })).toBeVisible();
-  await page.getByRole("button", { name: "Assisted assessment" }).click();
+  await expect(page.getByRole("button", { name: "Start my free assessment" })).toBeVisible();
+  await page.getByRole("button", { name: "Try the assisted assessment" }).click();
   await page.waitForURL("**/chat");
   await expect(page.getByRole("heading", { name: "Assisted assessment" })).toBeVisible();
   await expect(page.getByText(/^By starting, you agree to FUYL/)).toBeVisible();

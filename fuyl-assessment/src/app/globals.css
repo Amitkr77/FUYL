@@ -147,6 +147,19 @@ html.lenis body {
   animation: word-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Home page: each block rises into place (transform only, so it counts as visible at once). */
+@keyframes home-rise {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: none;
+  }
+}
+.home-rise {
+  animation: home-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* ── Report charts: the radar grows from its centre, bars fill from the left ── */
 @keyframes radar-grow {
   from {

@@ -4,6 +4,7 @@ import { Badge, Card, Empty, PageHeader, btn, fmtDate, inputCls } from "@/compon
 import { requireAdminPage } from "@/lib/admin/auth";
 import { completeDeletionAction, reportLinkAction } from "@/app/admin/std-actions";
 import { contacts } from "@/std/admin";
+import { RETENTION_MONTHS, runRetention } from "@/std/retention";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Contacts · Standard assessment" };
@@ -15,6 +16,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const deletions = sp.view === "deletions";
   const data = await contacts({ q: sp.q?.trim().slice(0, 100), page: Number(sp.page) || 1, deletions });
   const pages = Math.max(1, Math.ceil(data.count / 50));
+  const due = await runRetention({ dryRun: true });
 
   return (
     <>
@@ -39,6 +41,13 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
           </>
         }
       />
+      <p className="mb-4 rounded-lg border border-line/60 bg-white/60 px-4 py-3 text-xs text-muted">
+        <span className="font-medium text-forest">Retention (automatic, daily):</span> for people without marketing consent, answers and
+        reports are deleted {RETENTION_MONTHS} months after each assessment, and the contact is anonymised once nothing is left; anonymous
+        counts stay on the dashboard. Due at the next run: {due.assessments} assessment{due.assessments === 1 ? "" : "s"}, {due.contacts}{" "}
+        contact{due.contacts === 1 ? "" : "s"}.
+        {due.reviewDue > 0 && ` Marketing contacts with no activity for 3+ years, to review: ${due.reviewDue}.`}
+      </p>
       {!deletions && (
         <form className="mb-4 flex gap-2" method="get">
           <input name="q" defaultValue={sp.q ?? ""} placeholder="Search name, number or email" className={`${inputCls} max-w-sm`} />
