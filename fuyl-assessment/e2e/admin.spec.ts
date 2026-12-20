@@ -129,6 +129,12 @@ test.describe("admin", () => {
     await expect(page.getByRole("heading", { name: "Standard assessment", exact: true })).toBeVisible();
     await expect(page.getByText("1 · Funnel")).toBeVisible();
     await expect(page.getByText("5 · Report quality")).toBeVisible();
+    await expect(page.getByText("Email bounces")).toBeVisible();
+    // The test server's SMTP isn't Gmail, so a bounce check explains what it needs.
+    await page.getByRole("button", { name: "Check now" }).click();
+    await expect(page.getByText(/Bounce checks need Gmail SMTP/)).toBeVisible();
+    const cron = await page.request.get("/api/cron/bounces");
+    expect(cron.status()).toBe(401);
     await page.goto("/admin/standard/contacts");
     await expect(page.getByRole("cell", { name: "std.full@example.com" })).toBeVisible();
     await page.goto("/admin/standard/contacts?view=deletions");

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Download } from "lucide-react";
+import { ActionButton } from "@/components/admin/ActionButton";
 import { StdFilterForm } from "@/components/admin/StdFilterForm";
+import { checkBouncesAction } from "@/app/admin/std-actions";
 import { Badge, Card, Empty, PageHeader, Stat, btn } from "@/components/admin/ui";
 import { requireAdminPage } from "@/lib/admin/auth";
 import { dashboard, filterOptions, parseFilters } from "@/std/admin";
@@ -346,7 +348,7 @@ export default async function StandardDashboard({ searchParams }: { searchParams
                   <tr key={`${r.channel}${r.status}${r.resend}`} className="border-b border-line/40 last:border-0">
                     <td className="py-2 capitalize">{r.channel}</td>
                     <td className="py-2">
-                      <Badge tone={r.status === "failed" ? "bad" : r.status === "logged" ? "neutral" : "good"}>{r.status}</Badge>
+                      <Badge tone={r.status === "failed" || r.status === "bounced" ? "bad" : r.status === "logged" ? "neutral" : "good"}>{r.status}</Badge>
                     </td>
                     <td className="py-2">{r.resend ? "yes" : "no"}</td>
                     <td className="py-2 text-right tabular-nums">{r.n}</td>
@@ -359,7 +361,34 @@ export default async function StandardDashboard({ searchParams }: { searchParams
         )}
         <p className="mt-3 text-xs text-muted">
           Limit reached (2 reports in 30 days, latest report resent): {d.delivery.limitReached}. “logged” means the channel isn&apos;t connected yet (no SMTP, or no WhatsApp partner).
+          “bounced” means Gmail reported the address as undeliverable after sending.
         </p>
+        <div className="mt-5 border-t border-line/60 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-medium text-forest">
+              Email bounces <span className="font-normal text-muted">({d.delivery.bounces.length}{d.delivery.bounces.length === 25 ? "+" : ""} in this period)</span>
+            </p>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-muted">
+                Last checked: {d.delivery.bounceCheckedAt ? d.delivery.bounceCheckedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) : "never"} · daily at 02:00 IST
+              </span>
+              <ActionButton action={checkBouncesAction} label="Check now" pendingLabel="Checking…" size="sm" successText="Checked: {found} notices, {marked} newly marked." />
+            </div>
+          </div>
+          {d.delivery.bounces.length ? (
+            <ul className="mt-3 space-y-1.5 text-sm">
+              {d.delivery.bounces.map((b, i) => (
+                <li key={i} className="flex flex-wrap gap-x-3">
+                  <span className="text-forest">{b.email}</span>
+                  <span className="text-muted">{b.reason}</span>
+                  <span className="text-xs text-muted">{new Date(b.at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-muted">No bounced report emails in this period.</p>
+          )}
+        </div>
       </Card>
     </>
   );

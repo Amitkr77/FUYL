@@ -1,6 +1,7 @@
 import "server-only";
 import type { Types } from "mongoose";
 import { connectDB } from "@/lib/db";
+import { AppSetting } from "@/models/admin";
 import { Company, Consent, Contact, Delivery, FunnelEvent, StdAssessment, StdReport } from "@/models/std";
 import { AREA, CONCERN, type AreaId } from "./rules";
 import { AGE_OPTIONS, CURRENT_SUPPLEMENTS, PILLARS, QUESTION } from "./questions";
@@ -336,7 +337,17 @@ export async function dashboard(f: Filters) {
     { $match: { createdAt: { $gte: from, $lt: to }, ...whose } },
     { $group: { _id: { channel: "$channel", status: "$status", resend: "$resend" }, n: { $sum: 1 } } },
   ]);
+  const bouncedRows = await Delivery.find({ channel: "email", status: "bounced", createdAt: { $gte: from, $lt: to }, ...whose }, { contactId: 1, error: 1, bouncedAt: 1, createdAt: 1 })
+    .sort({ createdAt: -1 })
+    .limit(25)
+    .lean();
+  const bouncedTo = new Map(
+    (await Contact.find({ _id: { $in: bouncedRows.map((b) => b.contactId) } }, { email: 1 }).lean()).map((c) => [String(c._id), c.email]),
+  );
+  const bounceState = (await AppSetting.findById("bounces").lean())?.value as { lastCheck?: string } | undefined;
   const delivery = {
+    bounces: bouncedRows.map((b) => ({ email: bouncedTo.get(String(b.contactId)) ?? "(deleted)", reason: b.error ?? "", at: b.bouncedAt ?? b.createdAt })),
+    bounceCheckedAt: bounceState?.lastCheck ? new Date(bounceState.lastCheck) : null,
     rows: dels.map((d) => ({ channel: d._id.channel, status: d._id.status, resend: d._id.resend, n: d.n })),
     limitReached: dels.filter((d) => d._id.resend && d._id.channel === "email").reduce((s, d) => s + d.n, 0),
   };

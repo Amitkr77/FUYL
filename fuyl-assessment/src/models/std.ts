@@ -106,7 +106,9 @@ const DeliverySchema = new Schema(
     reportId: { type: Schema.Types.ObjectId, required: true, index: true },
     contactId: { type: Schema.Types.ObjectId, required: true, index: true },
     channel: { type: String, enum: ["email", "whatsapp"], required: true },
-    status: { type: String, enum: ["sent", "delivered", "read", "failed", "logged"], required: true },
+    status: { type: String, enum: ["sent", "delivered", "read", "failed", "logged", "bounced"], required: true },
+    /** Email only: when Gmail reported the address as undeliverable (see std/bounces.ts). */
+    bouncedAt: Date,
     providerId: String,
     error: String,
     /** A resend after the 2-in-30-days limit. */

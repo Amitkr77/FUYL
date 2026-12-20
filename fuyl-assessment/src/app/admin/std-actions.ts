@@ -88,3 +88,15 @@ export async function toggleHrAction(code: string, enabled: boolean) {
     return { ok: true };
   });
 }
+
+/** Read Gmail's bounce notices now instead of waiting for the daily run. */
+export async function checkBouncesAction() {
+  return guarded<{ found: number; marked: number }>(["admin"], async (actor) => {
+    const { checkBounces } = await import("@/std/bounces");
+    const run = await checkBounces();
+    if ("skipped" in run) return { ok: false, error: "Bounce checks need Gmail SMTP (SMTP_HOST=smtp.gmail.com with SMTP_USER and SMTP_PASS)." };
+    await audit(actor.email, "std.bounces.check", undefined, { found: run.found, marked: run.marked, unmatched: run.unmatched });
+    revalidatePath("/admin/standard");
+    return { ok: true, found: run.found, marked: run.marked };
+  });
+}
