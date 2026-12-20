@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Clock3, Mail, MousePointerClick } from "lucide-react";
 import { api, type StateResponse } from "@/lib/client";
 
 const C = {
@@ -15,7 +15,11 @@ const C = {
 };
 
 const PRIVACY_URL = "https://fuyl.in/policies/privacy-policy";
-const FACTS = ["About 3 min", "One tap per question", "Report on screen & email"];
+const FACTS = [
+  { icon: Clock3, text: "About 3 min" },
+  { icon: MousePointerClick, text: "One tap per question" },
+  { icon: Mail, text: "Report on screen & email" },
+];
 
 /**
  * Home page (design: "Where does your health stand today?"). Desktop: text on
@@ -53,16 +57,16 @@ export function HomeHero({ standard, assisted }: { standard: boolean; assisted: 
 
   return (
     <div className="relative z-10 flex min-h-dvh flex-col" style={{ background: C.bg, color: C.forest }}>
-      <div className="mx-auto flex w-full max-w-[1260px] flex-1 flex-col px-[22px] pb-5 pt-5 sm:px-10 lg:pb-9 lg:pt-8 xl:px-0">
-        <header className="flex justify-center lg:justify-start">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col px-6 sm:px-10 lg:px-16">
+        <header className="flex justify-center pt-6 sm:pt-8 lg:justify-start lg:pt-8">
           <Link href="/" aria-label="FUYL assessment home" className="rounded-lg">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.webp" alt="FUYL" className="h-[30px] w-auto lg:h-[42px]" />
+            <img src="/logo.webp" alt="FUYL" className="h-[28px] w-auto lg:h-[36px]" />
           </Link>
         </header>
 
         {(resume || expiredLink) && (
-          <div className="mx-auto mt-6 w-full max-w-xl lg:mx-0">
+          <div className="mx-auto mt-8 w-full max-w-xl lg:mx-0">
             {resume ? (
               <div className="flex flex-col items-center gap-3 rounded-2xl bg-white p-4 text-center shadow-sm sm:flex-row sm:justify-between sm:text-left">
                 <div>
@@ -87,69 +91,74 @@ export function HomeHero({ standard, assisted }: { standard: boolean; assisted: 
           </div>
         )}
 
-        <main className="flex flex-1 flex-col lg:flex-row lg:items-center lg:justify-between lg:gap-12">
-          {/* Figure: first on the phone, on the right on desktop. */}
-          <div className="home-rise order-1 mx-auto mt-4 w-[250px] sm:w-[320px] lg:order-2 lg:mx-0 lg:mr-[85px] lg:mt-0 lg:w-[430px] lg:shrink-0" style={{ animationDelay: "0.15s" }}>
+        <main className="flex flex-1 flex-col items-center justify-center py-8 sm:py-12 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-16 lg:py-6">
+          {/* Figure: first on the phone, on the right on desktop. Sized to the screen height on laptops. */}
+          <div
+            className="home-rise w-[min(190px,50vw)] sm:w-[260px] lg:order-2 lg:w-full lg:max-w-[min(420px,58vh)] lg:justify-self-center"
+            style={{ animationDelay: "0.15s" }}
+          >
             <Figure />
           </div>
 
-          <div className="order-2 flex flex-1 flex-col text-center lg:order-1 lg:max-w-[560px] lg:flex-none lg:text-left">
-            <p className="home-rise mt-6 text-[12px] font-semibold uppercase tracking-[0.16em] sm:text-sm lg:mt-0" style={{ color: C.rust }}>
+          <div className="mt-8 flex w-full flex-col items-center text-center sm:mt-12 lg:order-1 lg:mt-0 lg:items-start lg:text-left">
+            <p className="home-rise text-[12px] font-semibold uppercase tracking-[0.18em] lg:text-[13px]" style={{ color: C.rust }}>
               Free wellness assessment
             </p>
             <h1
-              className="home-rise mx-auto mt-2 max-w-[16ch] text-[2.15rem] font-extrabold leading-[1.08] tracking-[-0.025em] sm:text-5xl lg:mx-0 lg:mt-5 lg:max-w-[11ch] lg:text-[4rem]"
+              className="home-rise mt-4 max-w-[15ch] text-[2.1rem] font-extrabold leading-[1.08] tracking-[-0.025em] sm:text-5xl lg:mt-5 lg:max-w-[12ch] lg:text-[clamp(2.75rem,min(4.4vw,8.2vh),4.25rem)]"
               style={{ animationDelay: "0.05s" }}
             >
               Where does your health stand today?
             </h1>
             <p
-              className="home-rise mx-auto mt-3 max-w-[34rem] text-[15px] font-light leading-[1.55] sm:text-lg lg:mx-0 lg:mt-6 lg:text-[21px]"
+              className="home-rise mt-5 max-w-[30rem] text-balance text-[15.5px] font-light leading-[1.6] sm:text-lg lg:mt-6 lg:text-[19px]"
               style={{ color: C.body, animationDelay: "0.1s" }}
             >
               A 3–minute quiz. A personal report with your Wellness Score, daily lifestyle changes for your priority areas and related common supplements.
             </p>
 
-            {/* On the phone the button sits near the bottom of the screen. */}
-            <div className="mt-auto pt-10 lg:mt-8 lg:pt-0">
-              <div className="home-rise" style={{ animationDelay: "0.2s" }}>
-                <button
-                  onClick={() => router.push(withParams(start))}
-                  className="inline-flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-[15px] font-bold min-[380px]:gap-3 min-[380px]:px-9 min-[380px]:text-[17px] text-white transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-[#2a4a3b] active:translate-y-0 lg:h-[66px] lg:w-auto lg:text-[20px]"
-                  style={{ background: C.forest }}
-                >
-                  Start my free assessment <ArrowRight className="h-5 w-5" aria-hidden />
-                </button>
-                <ul className="mt-3 flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-[12px] font-medium tracking-[-0.01em] lg:tracking-normal lg:mt-5 lg:gap-x-3 lg:justify-start lg:text-[16px]" aria-label="About the assessment">
-                  {FACTS.map((f, i) => (
-                    // On phones the last fact sits on its own line (no leading dot); on desktop all three share one line.
-                    <li
-                      key={f}
-                      className={`flex items-center justify-center gap-1 whitespace-nowrap lg:gap-3 ${i === FACTS.length - 1 ? "basis-full lg:basis-auto" : ""}`}
-                    >
-                      {i > 0 && (
-                        <span aria-hidden className={i === FACTS.length - 1 ? "hidden lg:inline" : undefined} style={{ color: "#b7bdb6" }}>
-                          ·
-                        </span>
-                      )}
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                {standard && assisted && (
-                  <p className="mt-3 text-sm" style={{ color: C.muted }}>
-                    Prefer to answer in your own words?{" "}
-                    <button onClick={() => router.push(withParams("/chat"))} className="font-medium underline underline-offset-2 hover:opacity-80" style={{ color: C.forest }}>
-                      Try the assisted assessment
-                    </button>
-                  </p>
-                )}
-              </div>
+            <div className="home-rise mt-9 flex w-full flex-col items-center lg:mt-10 lg:items-start" style={{ animationDelay: "0.2s" }}>
+              <button
+                onClick={() => router.push(withParams(start))}
+                className="inline-flex h-14 w-full max-w-[400px] items-center justify-center gap-2.5 whitespace-nowrap rounded-full px-6 text-[16px] font-bold text-white shadow-[0_10px_24px_-12px_rgba(31,58,46,0.55)] transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-[#2a4a3b] active:translate-y-0 min-[380px]:text-[17px] lg:h-[60px] lg:w-auto lg:px-9 lg:text-[18px]"
+                style={{ background: C.forest }}
+              >
+                Start my free assessment <ArrowRight className="h-5 w-5" aria-hidden />
+              </button>
+
+              <ul
+                className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 text-[13px] font-medium lg:justify-start lg:gap-x-6 lg:text-[14.5px]"
+                style={{ color: C.body }}
+                aria-label="About the assessment"
+              >
+                {FACTS.map(({ icon: Icon, text }) => (
+                  <li key={text} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <Icon className="h-4 w-4 shrink-0" style={{ color: C.rust }} aria-hidden />
+                    {text}
+                  </li>
+                ))}
+              </ul>
+
+              {standard && assisted && (
+                <p className="mt-7 text-balance text-[13.5px] lg:mt-8 lg:text-[14px]" style={{ color: C.muted }}>
+                  Prefer to answer in your own words?{" "}
+                  <button
+                    onClick={() => router.push(withParams("/chat"))}
+                    className="mx-auto mt-1 flex items-center gap-1 font-semibold underline-offset-4 hover:underline sm:mx-0 sm:mt-0 sm:inline-flex"
+                    style={{ color: C.forest }}
+                  >
+                    Try the assisted assessment <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                </p>
+              )}
             </div>
           </div>
         </main>
 
-        <footer className="mt-3 text-center text-xs leading-relaxed lg:mt-10 lg:text-left lg:text-[15px]" style={{ color: C.muted }}>
+        <footer
+          className="border-t py-5 text-balance text-center text-[12px] leading-relaxed lg:py-6 lg:text-left lg:text-[13px]"
+          style={{ color: C.muted, borderColor: "#e4e0d6" }}
+        >
           General wellness information, not medical advice. For adults 18+ ·{" "}
           <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:opacity-80">
             Privacy
