@@ -15,7 +15,7 @@ export const OTP_RESEND_MS = 30_000;
 const keyOf = (purpose: OtpPurpose, phone: string) => `${purpose}:${phone}`;
 const hashOf = (purpose: OtpPurpose, phone: string, code: string) => hmac(`${purpose}:${phone}:${code}`);
 
-export type IssueResult = { ok: true; devCode?: string } | { ok: false; error: string };
+export type IssueResult = { ok: true; devCode?: string; undelivered?: boolean } | { ok: false; error: string };
 
 /** Create (or replace) a one-time code and send it on WhatsApp. */
 export async function issueOtp(purpose: OtpPurpose, phone: string, ip: string): Promise<IssueResult> {
@@ -39,6 +39,11 @@ export async function issueOtp(purpose: OtpPurpose, phone: string, ip: string): 
   );
   const delivery = await sendOtpMessage(phone, code, purpose);
   if (delivery.status === "failed") {
+    // Development and the demo site show the code instead, so the sample (fake) numbers keep working once WhatsApp is live.
+    if (showCodes()) {
+      console.info(`[otp] WhatsApp couldn't deliver to ${phone} (${delivery.error}); showing the code on screen`);
+      return { ok: true, devCode: code, undelivered: true };
+    }
     await OtpModel.deleteOne({ _id });
     return { ok: false, error: "We couldn't send the code right now. Please try again shortly." };
   }

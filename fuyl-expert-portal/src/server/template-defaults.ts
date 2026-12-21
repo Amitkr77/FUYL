@@ -30,7 +30,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.request_received.whatsapp": wa({
     description: "Visitor: request received, pending confirmation",
     providerName: "fuyl_consult_received",
-    body: "Hi {{name}}, we've received your Free Consultation request for {{date}} at {{time}} IST. We'll confirm your expert within {{confirmWithin}}. Team FUYL",
+    body: "Hi {{name}}, we've received your request for a free FUYL consultation on {{date}} at {{time}} IST. We'll confirm your expert within {{confirmWithin}}.\n\nTeam FUYL",
     params: ["name", "date", "time", "confirmWithin"],
   }),
   "visitor.request_received.email": em({
@@ -41,7 +41,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.confirmed.whatsapp": wa({
     description: "Visitor: consultation confirmed with expert and link",
     providerName: "fuyl_consult_confirmed",
-    body: "Hi {{name}}, your Free Consultation with {{expertName}} is confirmed for {{date}} at {{time}} IST. Join here: {{meetLink}}",
+    body: "Hi {{name}}, your free FUYL consultation with {{expertName}} is confirmed for {{date}} at {{time}} IST.\n\nHow to join: {{meetLink}}\n\nSee you then. Team FUYL",
     params: ["name", "expertName", "date", "time", "meetLink"],
   }),
   "visitor.confirmed.email": em({
@@ -52,7 +52,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.new_time.whatsapp": wa({
     description: "Visitor: FUYL proposes a new time, with accept link",
     providerName: "fuyl_consult_new_time",
-    body: "Hi {{name}}, your expert can't make {{oldTime}}. Can you do {{date}} at {{time}} IST instead? Accept or decline here: {{acceptLink}}",
+    body: "Hi {{name}}, your expert can't make {{oldTime}}. Could you do {{date}} at {{time}} IST instead?\n\nAccept or decline the new time here: {{acceptLink}}\n\nTeam FUYL",
     params: ["name", "oldTime", "date", "time", "acceptLink"],
   }),
   "visitor.new_time.email": em({
@@ -63,13 +63,13 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.reminder_24h.whatsapp": wa({
     description: "Visitor: reminder 24 hours before",
     providerName: "fuyl_consult_reminder_day",
-    body: "Hi {{name}}, a reminder: your Free Consultation with {{expertName}} is tomorrow, {{date}} at {{time}} IST. Link: {{meetLink}}",
+    body: "Hi {{name}}, a reminder that your free FUYL consultation with {{expertName}} is tomorrow, {{date}}, at {{time}} IST.\n\nHow to join: {{meetLink}}\n\nTeam FUYL",
     params: ["name", "expertName", "date", "time", "meetLink"],
   }),
   "visitor.reminder_1h.whatsapp": wa({
     description: "Visitor: reminder 1 hour before",
     providerName: "fuyl_consult_reminder_hour",
-    body: "Hi {{name}}, your Free Consultation with {{expertName}} starts at {{time}} IST, in about an hour. Link: {{meetLink}}",
+    body: "Hi {{name}}, your free FUYL consultation with {{expertName}} starts at {{time}} IST, in about an hour.\n\nHow to join: {{meetLink}}\n\nTeam FUYL",
     params: ["name", "expertName", "time", "meetLink"],
   }),
   "visitor.reminder_1h.email": em({
@@ -80,7 +80,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.cancelled.whatsapp": wa({
     description: "Visitor: consultation cancelled",
     providerName: "fuyl_consult_cancelled",
-    body: "Hi {{name}}, sorry, we couldn't arrange your Free Consultation on {{date}} at {{time}} IST. {{reason}} You can book another time at {{bookLink}}",
+    body: "Hi {{name}}, sorry, we couldn't arrange your free FUYL consultation on {{date}} at {{time}} IST.\n\nReason: {{reason}}\n\nYou can book another time here: {{bookLink}}\n\nTeam FUYL",
     params: ["name", "date", "time", "reason", "bookLink"],
   }),
   "visitor.cancelled.email": em({
@@ -91,7 +91,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.feedback.whatsapp": wa({
     description: "Visitor: after the consultation, feedback and the expert's code and link",
     providerName: "fuyl_consult_feedback",
-    body: "Thanks for speaking with {{expertName}}, {{name}}! Tell us how it went: {{feedbackLink}}. Use code {{code}} for {{discount}}% off FUYL Complete+: {{link}}",
+    body: "Thanks for speaking with {{expertName}} today, {{name}}!\n\nTell us how your consultation went: {{feedbackLink}}\n\nYour expert's code {{code}} gives you {{discount}}% off FUYL Complete+: {{link}}\n\nTeam FUYL",
     params: ["expertName", "name", "feedbackLink", "code", "discount", "link"],
   }),
 
@@ -99,7 +99,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "expert.confirmed.whatsapp": wa({
     description: "Expert: consultation confirmed",
     providerName: "fuyl_expert_consult_confirmed",
-    body: "Hi {{name}}, confirmed: Free Consultation with {{visitorName}} ({{goals}}, {{language}}) on {{date}} at {{time}} IST. Link: {{meetLink}}",
+    body: "Hi {{name}}, a free consultation is confirmed for you.\n\nClient: {{visitorName}}\nGoals: {{goals}}\nLanguage: {{language}}\nWhen: {{date}} at {{time}} IST\nHow to join: {{meetLink}}\n\nAfter the call, log the outcome in your FUYL portal.\n\nTeam FUYL",
     params: ["name", "visitorName", "goals", "language", "date", "time", "meetLink"],
   }),
   "expert.confirmed.email": em({
@@ -110,19 +110,19 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "expert.reminder_24h.whatsapp": wa({
     description: "Expert: reminder 24 hours before",
     providerName: "fuyl_expert_reminder_day",
-    body: "Hi {{name}}, tomorrow at {{time}} IST you have a Free Consultation with {{visitorName}}. Link: {{meetLink}}",
+    body: "Hi {{name}}, a reminder that tomorrow at {{time}} IST you have a free consultation with {{visitorName}}.\n\nHow to join: {{meetLink}}\n\nTeam FUYL",
     params: ["name", "time", "visitorName", "meetLink"],
   }),
   "expert.reminder_1h.whatsapp": wa({
     description: "Expert: reminder 1 hour before",
     providerName: "fuyl_expert_reminder_hour",
-    body: "Hi {{name}}, your Free Consultation with {{visitorName}} starts at {{time}} IST. Link: {{meetLink}}",
+    body: "Hi {{name}}, your free consultation with {{visitorName}} starts at {{time}} IST, in about an hour.\n\nHow to join: {{meetLink}}\n\nTeam FUYL",
     params: ["name", "visitorName", "time", "meetLink"],
   }),
   "expert.cancelled.whatsapp": wa({
     description: "Expert: consultation cancelled or moved to another expert",
     providerName: "fuyl_expert_consult_cancelled",
-    body: "Hi {{name}}, the Free Consultation with {{visitorName}} on {{date}} at {{time}} IST is off your schedule. {{reason}}",
+    body: "Hi {{name}}, the free consultation with {{visitorName}} on {{date}} at {{time}} IST is no longer on your schedule.\n\nReason: {{reason}}\n\nTeam FUYL",
     params: ["name", "visitorName", "date", "time", "reason"],
   }),
   "expert.cancelled.email": em({
@@ -133,13 +133,13 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "expert.log_outcome.whatsapp": wa({
     description: "Expert: prompt to log the outcome after a call",
     providerName: "fuyl_expert_log_outcome",
-    body: "Hi {{name}}, how did your call with {{visitorName}} go? Mark it completed or no-show and recommend FUYL if it suits them: {{portalLink}}",
+    body: "Hi {{name}}, how did your call with {{visitorName}} go? Mark it as completed or no-show, and recommend FUYL if it suits them: {{portalLink}}\n\nTeam FUYL",
     params: ["name", "visitorName", "portalLink"],
   }),
   "expert.welcome.whatsapp": wa({
     description: "Expert: approved, with code and link",
     providerName: "fuyl_expert_welcome",
-    body: "Welcome to FUYL Experts, {{name}}! Your code is {{code}} and your link is {{link}}. Sign in to your portal: {{portalLink}}",
+    body: "Welcome to FUYL Experts, {{name}}! Your application is approved.\n\nYour discount code: {{code}}\nYour share link: {{link}}\n\nSign in to your portal to get started: {{portalLink}}\n\nTeam FUYL",
     params: ["name", "code", "link", "portalLink"],
   }),
   "expert.welcome.email": em({
@@ -150,7 +150,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "expert.changes_requested.whatsapp": wa({
     description: "Expert: FUYL asks for changes to the application",
     providerName: "fuyl_expert_changes",
-    body: "Hi {{name}}, FUYL reviewed your expert profile and needs a change: {{note}} Update it here: {{portalLink}}",
+    body: "Hi {{name}}, FUYL reviewed your expert profile and needs a change before approval.\n\nWhat to change: {{note}}\n\nUpdate your profile here: {{portalLink}}\n\nTeam FUYL",
     params: ["name", "note", "portalLink"],
   }),
   "expert.changes_requested.email": em({
@@ -176,7 +176,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "expert.payout_paid.whatsapp": wa({
     description: "Expert: payout sent, with statement",
     providerName: "fuyl_expert_payout",
-    body: "Hi {{name}}, FUYL has paid ₹{{net}} for {{period}} (₹{{gross}} less ₹{{tds}} TDS), reference {{utr}}. Statement: {{statementLink}}",
+    body: "Hi {{name}}, FUYL has paid you ₹{{net}} for {{period}}.\n\nCommission: ₹{{gross}}\nTDS deducted: ₹{{tds}}\nBank reference: {{utr}}\n\nYour statement: {{statementLink}}\n\nTeam FUYL",
     params: ["name", "net", "period", "gross", "tds", "utr", "statementLink"],
   }),
   "expert.payout_paid.email": em({
@@ -194,7 +194,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "client.recommendation.whatsapp": wa({
     description: "Client: an expert recommends FUYL (code applied)",
     providerName: "fuyl_recommendation",
-    body: "Hi {{clientName}}, {{expertName}} recommends {{product}} for you. {{note}} Order with {{discount}}% off (code {{code}} applied): {{link}}. {{expertName}} is a paid FUYL partner.",
+    body: "Hi {{clientName}}, {{expertName}} recommends {{product}} for you.\n\nTheir note: {{note}}\n\nOrder with {{discount}}% off. Code {{code}} is already applied: {{link}}\n\nYour expert is a paid FUYL partner.",
     params: ["clientName", "expertName", "product", "note", "discount", "code", "link"],
   }),
 
@@ -202,7 +202,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "admin.new_request.whatsapp": wa({
     description: "Admin: new consultation request",
     providerName: "fuyl_admin_new_request",
-    body: "New Free Consultation request: {{visitorName}}, {{date}} at {{time}} IST ({{goals}}, {{language}}). Confirm by {{holdUntil}}: {{queueLink}}",
+    body: "New free consultation request.\n\nVisitor: {{visitorName}}\nWhen: {{date}} at {{time}} IST\nGoals: {{goals}}\nLanguage: {{language}}\n\nPlease confirm by {{holdUntil}} in the queue: {{queueLink}}\n\nFUYL Experts",
     params: ["visitorName", "date", "time", "goals", "language", "holdUntil", "queueLink"],
   }),
   "admin.new_request.email": em({
@@ -223,7 +223,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "admin.hold_expired.whatsapp": wa({
     description: "Admin: hold time passed with no action; slot released",
     providerName: "fuyl_admin_hold_expired",
-    body: "Hold time passed for {{visitorName}} ({{date}} {{time}} IST). The slot is released; please confirm, offer a new time or cancel: {{queueLink}}",
+    body: "The hold time has passed for {{visitorName}}'s request on {{date}} at {{time}} IST, and the slot is released.\n\nPlease confirm, offer a new time or cancel it: {{queueLink}}\n\nFUYL Experts",
     params: ["visitorName", "date", "time", "queueLink"],
   }),
   "admin.hold_expired.email": em({
@@ -255,7 +255,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "admin.support_urgent.whatsapp": wa({
     description: "Admin: urgent help request (joining problem around call time)",
     providerName: "fuyl_admin_support_urgent",
-    body: "Urgent help request {{ref}}: {{category}}. {{name}}, {{phone}}. Consultation: {{booking}}. Open: {{link}}",
+    body: "Urgent help request {{ref}}: {{category}}\n\nCustomer: {{name}}, {{phone}}\nConsultation: {{booking}}\n\nOpen it in the admin panel: {{link}}\n\nFUYL Experts",
     params: ["ref", "category", "name", "phone", "booking", "link"],
   }),
   "admin.application.email": em({

@@ -229,7 +229,7 @@ export async function sendOtp(rawPhone: string): Promise<ActionResult> {
   if (!phone) return { ok: false, error: "Enter a 10-digit Indian mobile number." };
   const { ip } = await requestMeta();
   const r = await issueOtp("booking", phone, ip);
-  return r.ok ? { ok: true, message: "Code sent on WhatsApp", devCode: r.devCode } : r;
+  return r.ok ? { ok: true, message: r.undelivered ? "WhatsApp couldn't deliver the code" : "Code sent on WhatsApp", devCode: r.devCode } : r;
 }
 
 const GOALS = ["energy", "gut_health", "weight", "fitness_recovery", "immunity", "skin_hair", "stress_sleep", "general_wellness"] as const;

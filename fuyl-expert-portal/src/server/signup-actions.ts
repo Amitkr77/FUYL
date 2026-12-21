@@ -129,7 +129,7 @@ export async function sendAgreementOtp(): Promise<ActionResult> {
   const e = await requireExpert();
   const { ip } = await requestMeta();
   const r = await issueOtp("agreement", e.phone, ip);
-  return r.ok ? { ok: true, message: "Code sent on WhatsApp", devCode: r.devCode } : r;
+  return r.ok ? { ok: true, message: r.undelivered ? "WhatsApp couldn't deliver the code" : "Code sent on WhatsApp", devCode: r.devCode } : r;
 }
 
 /**

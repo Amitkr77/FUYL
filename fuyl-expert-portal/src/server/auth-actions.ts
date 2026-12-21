@@ -25,7 +25,7 @@ export async function requestLoginOtp(rawPhone: string): Promise<ActionResult> {
   const { ip } = await requestMeta();
   const r = await issueOtp("login", phone, ip);
   if (!r.ok) return r;
-  return { ok: true, message: "Code sent on WhatsApp", devCode: r.devCode };
+  return { ok: true, message: r.undelivered ? "WhatsApp couldn't deliver the code" : "Code sent on WhatsApp", devCode: r.devCode };
 }
 
 /** Verify the code, then sign in, creating a draft profile on first login. Redirects on success. */
