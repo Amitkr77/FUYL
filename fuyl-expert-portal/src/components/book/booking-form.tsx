@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2 } from "lucide-react";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export function BookingForm({ days }: { days: PoolDay[] }) {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [language, setLanguage] = useState("English");
   const [consent, setConsent] = useState(false);
-  const [done, setDone] = useState<null | { when: string }>(null);
+  const [done, setDone] = useState<null | { when: string; id?: string }>(null);
   const [pending, start] = useTransition();
   const [sending, startSend] = useTransition();
 
@@ -67,6 +68,12 @@ export function BookingForm({ days }: { days: PoolDay[] }) {
           We&apos;re holding <strong className="text-foreground">{done.when}</strong> for you while we match you with the right expert. You&apos;ll
           get their name and a video link on WhatsApp and email once they confirm.
         </p>
+        <p className="mt-5 text-[16px] text-muted-foreground">
+          Something not right?{" "}
+          <Link href={done.id ? `/help?ref=${encodeURIComponent(done.id)}` : "/help"} className="font-medium text-foreground underline underline-offset-4">
+            Get help
+          </Link>
+        </p>
       </div>
     );
   }
@@ -75,7 +82,7 @@ export function BookingForm({ days }: { days: PoolDay[] }) {
     start(async () => {
       if (!chosen) return void toast.error("Pick a time first.");
       const r = await requestConsultation({ slotStart: chosen.start, name, email, phone, otp, gender, goals, language, consent: consent as true });
-      if (r.ok) setDone({ when: whenLabel });
+      if (r.ok) setDone({ when: whenLabel, id: r.id });
       else toast.error(r.error);
     });
 

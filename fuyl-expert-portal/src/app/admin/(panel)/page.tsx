@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, Stat } from "@/components/kit";
 import { inr } from "@/lib/format";
 import { getOverview } from "@/server/admin-queries";
+import { supportCounts } from "@/server/support";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -17,11 +18,13 @@ export default function AdminHome(props: PageProps<"/admin">) {
 
 async function Overview({ searchParams }: { searchParams: PageProps<"/admin">["searchParams"] }) {
   const sp = await searchParams;
-  const d = await getOverview();
+  const [d, support] = await Promise.all([getOverview(), supportCounts()]);
   const todo = [
     { href: "/admin/applications", n: d.todo.applications, label: "applications to review" },
     { href: "/admin/queue", n: d.todo.waiting, label: "consultation requests to confirm" },
     { href: "/admin/queue", n: d.todo.released, label: "requests past their hold time (slot released)", danger: true },
+    { href: "/admin/support", n: support.urgent, label: "urgent help requests (joining problems)", danger: true },
+    { href: "/admin/support", n: support.open, label: "new help requests from customers" },
     { href: "/admin/content", n: d.todo.content, label: "content items to review" },
     { href: "/admin/orders?expert=none", n: d.todo.unattributed, label: "unattributed orders in 30 days" },
     { href: "/admin/messages?status=failed", n: d.todo.failedMsgs, label: "messages failed in the last day", danger: true },

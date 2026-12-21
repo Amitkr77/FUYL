@@ -22,7 +22,7 @@ import { PRODUCT } from "@/lib/products";
 import { plainAll } from "./serialize";
 import { requireActiveExpert } from "./session";
 
-export type ActionResult = { ok: true; message?: string; devCode?: string } | { ok: false; error: string };
+export type ActionResult = { ok: true; message?: string; devCode?: string; id?: string } | { ok: false; error: string };
 
 const done = (message?: string): ActionResult => {
   revalidatePath("/", "layout");
@@ -281,5 +281,6 @@ export async function requestConsultation(input: z.input<typeof bookingSchema>):
   });
   await audit({ actor: "visitor", action: "consultation.requested", object: id, ip });
   await onRequestCreated(id);
-  return done("Request received");
+  done("Request received");
+  return { ok: true, message: "Request received", id };
 }

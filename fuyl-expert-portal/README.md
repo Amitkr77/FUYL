@@ -99,7 +99,7 @@ Limits on Vercel:
 | Route | Screen |
 |---|---|
 | `/login` | Mobile number → 6-digit WhatsApp OTP. New numbers get a draft profile and go to `/join`; approved experts go to `/dashboard`. |
-| `/join` | Five-step signup: profile (email confirmed by link), documents, agreement and commercials (e-accepted with an OTP), payout details, send for FUYL review. |
+| `/join` | Open to everyone: signed out, it starts with the mobile number step. Then the five-step signup: profile (email confirmed by link), documents, agreement and commercials (e-accepted with an OTP), payout details, send for FUYL review. |
 | `/dashboard` | Today's earnings, month so far, leads, 30-day funnel, today's consultations, latest orders, code and link. |
 | `/consultations` | Weekly hours, booking rules, days off and extra hours, slot board, consultations with outcome logging, notes and Recommend. |
 | `/earnings` | Pending, approved, reversed, next payout (TDS worked out on the yearly threshold); day-by-day table; CSV; payout history with statements; sharing; Recommend. |
@@ -109,6 +109,7 @@ Limits on Vercel:
 | `/book` | Public booking: pooled slots, OTP, goals, consent; the slot is held for the configured hours. |
 | `/booking/[token]` | Visitor accepts or declines a new time FUYL offered. One use. |
 | `/feedback/[id]` | Visitor rates a completed call. One per call. |
+| `/help` | Customer help form: what went wrong (six topics), message, email for the reply, optional phone. With `?ref=<booking id>` (every booking email, the booking confirmation screen, the new-time and feedback pages link to it) it shows the consultation and fills in their details. Sends the customer an acknowledgement with a reference (`FUYL-XXXXXX`) and the support inbox a copy; replies to either email reach the other side. Honeypot and rate limits (10 an hour per network, 5 per email). |
 | `/verify-email/[token]` | Confirms an expert's email (48 hours). |
 
 ### Admin panel (`/admin`)
@@ -120,6 +121,7 @@ Sign-in is a WhatsApp OTP to a number on the team list. Admins run the day to da
 | Overview | KPIs, what needs attention, which integrations are connected. |
 | Applications, Experts | Review applications with documents (downloads are logged), approve with a plan and code (welcome WhatsApp and email), request changes, reject. Search experts; pause, suspend (signs them out), reinstate; change plan, extra codes; edit profile and availability on their behalf; funnel, earnings and payout history. |
 | Consultation queue | New requests with waiting time and hold status. Assign or reassign (free experts first, then language and goals; override when agreed by phone), confirm (Calendar + Meet, or a pasted link), offer a new time, cancel, mark outcomes. Every step messages the visitor and expert. |
+| Support | Help requests from `/help`: New, In progress, Resolved. Joining problems around the call time (an hour before to six hours after, or with no booking linked) are marked **Urgent**, listed first and also sent to the alert WhatsApp number. Each request shows the customer and the consultation (link to the queue and the expert); reply by email (sent from the app, optionally marking it resolved), internal notes and status changes are kept in its history. The support address and promised reply time are in Settings (default `admin@fuyl.in`, "1 working day"). |
 | Content review | Claims checklist (all four required to approve), comments, ask for changes, mark where it's published, archive. |
 | Orders | Every store order with the rule that credited an expert; filter; change attribution with a logged reason (not once it's in a payout). |
 | Payouts | Prepare the month's batch (approved commission past the return window; returns after payment deducted; experts on an old agreement, without payout details or below the minimum are held back with the reason) → a super admin approves → download the bank CSV → mark each paid with its UTR (or paste many) or failed (it rolls into next month). Experts get a statement and WhatsApp. |

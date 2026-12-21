@@ -36,7 +36,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.request_received.email": em({
     description: "Visitor: request received, pending confirmation",
     subject: "We've received your FUYL Free Consultation request",
-    body: "Hi {{name}},\n\nThanks for booking a Free Consultation for {{date}} at {{time}} IST. We're matching you with an expert and will confirm within {{confirmWithin}}.\n\nTeam FUYL",
+    body: "Hi {{name}},\n\nThanks for booking a Free Consultation for {{date}} at {{time}} IST. We're matching you with an expert and will confirm within {{confirmWithin}}.\n\nNeed help? {{helpLink}}\n\nTeam FUYL",
   }),
   "visitor.confirmed.whatsapp": wa({
     description: "Visitor: consultation confirmed with expert and link",
@@ -47,7 +47,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.confirmed.email": em({
     description: "Visitor: consultation confirmed with expert and link",
     subject: "Confirmed: your FUYL Free Consultation on {{date}}",
-    body: "Hi {{name}},\n\nYour 20-minute Free Consultation with {{expertName}} is confirmed for {{date}} at {{time}} IST.\n\nJoin: {{meetLink}}\n\nA calendar invite is on its way. Team FUYL",
+    body: "Hi {{name}},\n\nYour 20-minute Free Consultation with {{expertName}} is confirmed for {{date}} at {{time}} IST.\n\nJoin: {{meetLink}}\n\nA calendar invite is on its way.\n\nNeed help? {{helpLink}}\n\nTeam FUYL",
   }),
   "visitor.new_time.whatsapp": wa({
     description: "Visitor: FUYL proposes a new time, with accept link",
@@ -70,7 +70,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.reminder_1h.email": em({
     description: "Visitor: reminder 1 hour before",
     subject: "Starting soon: your FUYL Free Consultation at {{time}}",
-    body: "Hi {{name}},\n\nYour Free Consultation with {{expertName}} starts at {{time}} IST.\n\nJoin: {{meetLink}}\n\nTeam FUYL",
+    body: "Hi {{name}},\n\nYour Free Consultation with {{expertName}} starts at {{time}} IST.\n\nJoin: {{meetLink}}\n\nNeed help? {{helpLink}}\n\nTeam FUYL",
   }),
   "visitor.cancelled.whatsapp": wa({
     description: "Visitor: consultation cancelled",
@@ -81,7 +81,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.cancelled.email": em({
     description: "Visitor: consultation cancelled",
     subject: "Your FUYL Free Consultation on {{date}} is cancelled",
-    body: "Hi {{name}},\n\nSorry, we couldn't arrange your Free Consultation on {{date}} at {{time}} IST. {{reason}}\n\nBook another time: {{bookLink}}\n\nTeam FUYL",
+    body: "Hi {{name}},\n\nSorry, we couldn't arrange your Free Consultation on {{date}} at {{time}} IST. {{reason}}\n\nBook another time: {{bookLink}}\n\nNeed help? {{helpLink}}\n\nTeam FUYL",
   }),
   "visitor.feedback.whatsapp": wa({
     description: "Visitor: after the consultation, feedback and the expert's code and link",
@@ -220,6 +220,28 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
     description: "Admin: hold time passed with no action; slot released",
     subject: "Hold time passed: {{visitorName}}, {{date}} {{time}}",
     body: "Nobody acted on {{visitorName}}'s request for {{date}} at {{time}} IST within the hold time, so the slot is released.\n\nPlease confirm, offer a new time or cancel: {{queueLink}}",
+  }),
+  /* -------------------------------- Support ------------------------------- */
+  "support.received.email": em({
+    description: "Customer: we got your help request (acknowledgement)",
+    subject: "We've got your message ({{ref}})",
+    body: "Hi {{name}},\n\nThanks for writing to FUYL. We've got your message and will reply within {{replyWithin}}.\n\nYour reference: {{ref}}\nAbout: {{category}}{{bookingLine}}\n\nYour message:\n{{message}}\n\nTo add anything, just reply to this email.\n\nTeam FUYL",
+  }),
+  "support.reply.email": em({
+    description: "Customer: FUYL's reply to their help request",
+    subject: "Re: your message to FUYL ({{ref}})",
+    body: "Hi {{name}},\n\n{{reply}}\n\nTo reply, just answer this email and quote {{ref}}.\n\nTeam FUYL",
+  }),
+  "support.new.email": em({
+    description: "Support inbox: a new help request from a customer",
+    subject: "{{urgentTag}}Help request {{ref}}: {{category}}",
+    body: "{{name}} ({{email}}{{phoneLine}}) asked for help.\n\nAbout: {{category}}{{bookingLine}}\n\n{{message}}\n\nOpen in the admin panel: {{link}}\nReplying to this email goes straight to the customer.",
+  }),
+  "admin.support_urgent.whatsapp": wa({
+    description: "Admin: urgent help request (joining problem around call time)",
+    providerName: "fuyl_admin_support_urgent",
+    body: "Urgent help request {{ref}}: {{category}}. {{name}}, {{phone}}{{bookingLine}}. Open: {{link}}",
+    params: ["ref", "category", "name", "phone", "bookingLine", "link"],
   }),
   "admin.application.email": em({
     description: "Admin: an expert sent their profile for review",

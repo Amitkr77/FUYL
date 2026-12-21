@@ -12,6 +12,8 @@ export const DEFAULT_SETTINGS: Settings = {
   tdsPercent: 2,
   tdsThreshold: 20000,
   payoutDay: 5,
+  supportEmail: "admin@fuyl.in",
+  supportReplyWithin: "1 working day",
 };
 
 async function load(): Promise<Settings> {

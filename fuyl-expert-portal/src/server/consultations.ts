@@ -50,11 +50,12 @@ export function varsFor(r: ConsultationRequest, e?: Expert | null, slotStart = r
     queueLink: appUrl(`/admin/queue?focus=${r.id}`),
     portalLink: appUrl("/consultations"),
     bookLink: appUrl("/book"),
+    helpLink: appUrl(`/help?ref=${r.id}`),
   };
 }
 
 /** People who get admin alerts: the configured contact, else every active admin. */
-async function adminRecipients(): Promise<{ phones: string[]; emails: string[] }> {
+export async function adminRecipients(): Promise<{ phones: string[]; emails: string[] }> {
   const s = await getSettings();
   if (s.adminAlertEmail || s.adminAlertPhone) return { phones: s.adminAlertPhone ? [s.adminAlertPhone] : [], emails: s.adminAlertEmail ? [s.adminAlertEmail] : [] };
   const admins = await AdminModel.find({ active: true }).lean<{ phone: string; email?: string }[]>();

@@ -584,6 +584,8 @@ const settingsSchema = z.object({
   payoutDay: z.coerce.number().int().min(1).max(28),
   adminAlertEmail: z.union([z.literal(""), z.email()]),
   adminAlertPhone: z.string().trim(),
+  supportEmail: z.email("Enter a valid support email."),
+  supportReplyWithin: z.string().trim().min(2, "Say how soon you reply, e.g. 1 working day.").max(40),
 });
 
 export async function saveSettings(form: FormData): Promise<ActionResult> {

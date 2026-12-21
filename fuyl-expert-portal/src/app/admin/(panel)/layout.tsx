@@ -6,21 +6,22 @@ import { Logo } from "@/components/kit";
 import { requireAdmin } from "@/server/admin-session";
 import { adminLogout } from "@/server/admin-auth-actions";
 import { connectDB } from "@/server/db";
-import { ContentModel, ExpertModel, RequestModel } from "@/server/models";
+import { ContentModel, ExpertModel, RequestModel, SupportModel } from "@/server/models";
 
 export const metadata: Metadata = { title: { template: "%s · FUYL admin", default: "FUYL admin" }, robots: { index: false } };
 
 async function Sidebar() {
   const admin = await requireAdmin();
   await connectDB();
-  const [applications, queue, content] = await Promise.all([
+  const [applications, queue, content, support] = await Promise.all([
     ExpertModel.countDocuments({ status: "under_review" }),
     RequestModel.countDocuments({ status: { $in: ["requested", "reassigned"] } }),
     ContentModel.countDocuments({ status: { $in: ["submitted", "in_review"] } }),
+    SupportModel.countDocuments({ status: "open" }),
   ]);
   return (
     <>
-      <AdminNav superAdmin={admin.role === "super_admin"} badges={{ applications, queue, content }} />
+      <AdminNav superAdmin={admin.role === "super_admin"} badges={{ applications, queue, content, support }} />
       <div className="mt-auto space-y-1 pt-6">
         <div className="rounded-2xl bg-white/60 px-3 py-2.5 ring-1 ring-white/80">
           <p className="text-[14px] font-semibold">{admin.name}</p>

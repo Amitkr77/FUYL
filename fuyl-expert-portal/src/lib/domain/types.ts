@@ -336,6 +336,46 @@ export interface Settings {
   payoutDay: number;
   adminAlertEmail?: string;
   adminAlertPhone?: string;
+  /** Where customer help requests go, and where their replies come back. */
+  supportEmail: string;
+  /** Promised in the acknowledgement email, e.g. "1 working day". */
+  supportReplyWithin: string;
+}
+
+export type SupportCategory = "cant_join" | "expert_no_show" | "change_time" | "no_confirmation" | "products" | "other";
+export type SupportStatus = "open" | "in_progress" | "resolved";
+
+/** One line in a help request's history: an internal note, a reply emailed to the customer, or a status change. */
+export interface SupportEntry {
+  at: string;
+  /** Admin id, or "customer". */
+  by: string;
+  byName?: string;
+  kind: "note" | "reply" | "status";
+  text: string;
+}
+
+/** A customer's help request from /help. */
+export interface SupportRequest {
+  id: string;
+  /** Shown to the customer, e.g. "FUYL-7K3Q9M". */
+  ref: string;
+  category: SupportCategory;
+  message: string;
+  name: string;
+  email: string;
+  phone?: string;
+  /** The consultation it's about, when the customer came from a booking link. */
+  requestId?: string;
+  expertId?: string;
+  slotStart?: string;
+  status: SupportStatus;
+  /** Can't join / expert didn't join, around the call time. */
+  urgent: boolean;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt?: string;
+  thread: SupportEntry[];
 }
 
 export type CommissionStatus = "pending" | "approved" | "reversed" | "paid";

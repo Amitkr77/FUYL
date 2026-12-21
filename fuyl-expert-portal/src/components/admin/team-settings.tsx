@@ -102,6 +102,11 @@ export function SettingsForm({ s }: { s: Settings }) {
         <Field name="adminAlertEmail" type="email" label="Alert email" hint="New requests, expired holds and new applications." value={s.adminAlertEmail} />
         <Field name="adminAlertPhone" type="text" label="Alert WhatsApp number" hint="Optional. Gets the same alerts on WhatsApp." value={s.adminAlertPhone?.replace(/^\+91/, "")} />
       </fieldset>
+      <fieldset className="grid gap-5 sm:grid-cols-2">
+        <legend className="mb-3 text-[17px] font-semibold">Customer support</legend>
+        <Field name="supportEmail" type="email" label="Support email" hint="Help requests arrive here, and customers' replies come back here." value={s.supportEmail} />
+        <Field name="supportReplyWithin" type="text" label="We reply within" hint='Promised to customers, e.g. "1 working day".' value={s.supportReplyWithin} />
+      </fieldset>
       <Button type="submit" disabled={pending}>
         Save settings
       </Button>

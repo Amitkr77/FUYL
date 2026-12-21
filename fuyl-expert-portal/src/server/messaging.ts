@@ -64,18 +64,18 @@ async function sendWhatsApp(to: string, t: MessageTemplate, vars: Vars): Promise
 
 let transport: Transporter | null = null;
 
-async function sendEmail(to: string, t: MessageTemplate, vars: Vars): Promise<SendResult> {
+async function sendEmail(to: string, t: MessageTemplate, vars: Vars, replyTo?: string): Promise<SendResult> {
   const e = env();
   const subject = render(t.subject ?? "FUYL", vars);
   const text = render(t.body, vars);
   if (!e.EMAIL_SMTP_URL) {
     if (!showCodes()) return { status: "failed", error: "Email is not set up (EMAIL_SMTP_URL)" };
-    console.info(`[email] ${to} · ${subject}\n${text}`);
+    console.info(`[email] ${to}${replyTo ? ` (reply-to ${replyTo})` : ""} · ${subject}\n${text}`);
     return { status: "logged" };
   }
   try {
     transport ??= nodemailer.createTransport(e.EMAIL_SMTP_URL);
-    const info = await transport.sendMail({ from: e.EMAIL_FROM, to, subject, text });
+    const info = await transport.sendMail({ from: e.EMAIL_FROM, to, subject, text, replyTo });
     return { status: "sent", providerId: info.messageId };
   } catch (err) {
     return { status: "failed", error: err instanceof Error ? err.message : "Email failed" };
@@ -87,10 +87,12 @@ async function sendEmail(to: string, t: MessageTemplate, vars: Vars): Promise<Se
 export interface NotifyMeta {
   requestId?: string;
   expertId?: string;
+  /** Email only: where replies go (not stored). */
+  replyTo?: string;
 }
 
-async function deliver(channel: Channel, recipient: string, t: MessageTemplate, vars: Vars): Promise<SendResult> {
-  return channel === "whatsapp" ? sendWhatsApp(recipient, t, vars) : sendEmail(recipient, t, vars);
+async function deliver(channel: Channel, recipient: string, t: MessageTemplate, vars: Vars, replyTo?: string): Promise<SendResult> {
+  return channel === "whatsapp" ? sendWhatsApp(recipient, t, vars) : sendEmail(recipient, t, vars, replyTo);
 }
 
 /**
@@ -98,14 +100,14 @@ async function deliver(channel: Channel, recipient: string, t: MessageTemplate, 
  * is stored as failed and retried later, so it can't break the user's action.
  * The OTP code itself is never stored.
  */
-export async function notify(templateId: string, recipient: string | undefined, vars: Vars, meta: NotifyMeta = {}): Promise<SendResult> {
+export async function notify(templateId: string, recipient: string | undefined, vars: Vars, { replyTo, ...meta }: NotifyMeta = {}): Promise<SendResult> {
   if (!recipient) return { status: "failed", error: "No recipient" };
   const t = await templateById(templateId);
   if (!t) {
     console.error(`[notify] unknown template ${templateId}`);
     return { status: "failed", error: `Unknown template ${templateId}` };
   }
-  const result = await deliver(t.channel, recipient, t, vars);
+  const result = await deliver(t.channel, recipient, t, vars, replyTo);
   const secret = templateId === "otp.whatsapp";
   try {
     await NotificationModel.create({

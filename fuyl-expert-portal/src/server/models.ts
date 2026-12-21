@@ -326,6 +326,32 @@ const AuditSchema = schema(
 );
 export const AuditModel = model<Record<string, unknown>>("AuditLog", AuditSchema, "audit_log");
 
+/* -------------------------------- Support -------------------------------- */
+
+const SupportSchema = schema(
+  {
+    _id: str,
+    ref: { type: String, required: true, unique: true },
+    category: String,
+    message: String,
+    name: String,
+    email: { type: String, index: true },
+    phone: String,
+    requestId: { type: String, index: true },
+    expertId: String,
+    slotStart: Date,
+    status: { type: String, default: "open", index: true },
+    urgent: { type: Boolean, default: false },
+    createdAt: { type: Date, default: Date.now, index: true },
+    updatedAt: { type: Date, default: Date.now },
+    resolvedAt: Date,
+    ip: String,
+    thread: { type: [Schema.Types.Mixed], default: [] },
+  },
+  opts,
+);
+export const SupportModel = model<Record<string, unknown>>("SupportRequest", SupportSchema, "support_requests");
+
 /* ------------------------------- Payouts --------------------------------- */
 
 const PayoutSchema2 = schema(

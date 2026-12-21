@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/kit";
 import { ProposalAnswer } from "@/components/visitor/answers";
-import { VisitorShell } from "@/components/visitor/shell";
+import { HelpLink, VisitorShell } from "@/components/visitor/shell";
 import { time12, weekdayLong } from "@/lib/format";
 import { proposalByToken } from "@/server/consultations";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "A new time for your consultation", r
 
 export default function ProposalPage(props: PageProps<"/booking/[token]">) {
   return (
-    <VisitorShell>
+    <VisitorShell help={false}>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <Proposal params={props.params} />
       </Suspense>
@@ -31,6 +31,7 @@ async function Proposal({ params }: { params: PageProps<"/booking/[token]">["par
         <a href="/book" className="mt-6 inline-flex h-14 items-center rounded-2xl bg-forest px-7 text-[18px] font-semibold text-white">
           Book a free consultation
         </a>
+        <HelpLink />
       </>
     );
   }
@@ -51,6 +52,7 @@ async function Proposal({ params }: { params: PageProps<"/booking/[token]">["par
         </p>
       </div>
       <ProposalAnswer token={token} />
+      <HelpLink href={`/help?ref=${encodeURIComponent(r.id)}`} />
     </>
   );
 }
