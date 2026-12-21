@@ -77,7 +77,7 @@ const pick = (o: object, keys: string[]) => Object.fromEntries(Object.entries(o)
 
 /* ------------------------------ Documents -------------------------------- */
 
-const DOC_TYPES = ["degree", "registration", "pan", "cheque", "other"] as const;
+const DOC_TYPES = ["degree", "registration", "pan", "aadhaar", "other"] as const;
 
 export async function uploadDocument(form: FormData): Promise<ActionResult> {
   const e = await draftExpert();

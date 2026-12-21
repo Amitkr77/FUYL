@@ -102,7 +102,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
         </div>
       ) : null}
 
-      {step === 1 ? <DocumentsStep profession={expert.profession} payoutMethod={payout?.method} documents={documents} locked={locked} /> : null}
+      {step === 1 ? <DocumentsStep profession={expert.profession} documents={documents} locked={locked} /> : null}
 
       {step === 2 ? (
         <AgreementStep

@@ -139,7 +139,8 @@ export interface Expert {
 /** An expert who has been approved: code, link and plan exist. */
 export type ActiveExpert = Expert & { commissionPlanId: string; code: string; refSlug: string };
 
-export type DocumentType = "degree" | "registration" | "pan" | "cheque" | "other";
+/** "cheque" is no longer asked for; it stays only so older uploads still display. */
+export type DocumentType = "degree" | "registration" | "pan" | "aadhaar" | "cheque" | "other";
 
 export interface ExpertDocument {
   id: string;

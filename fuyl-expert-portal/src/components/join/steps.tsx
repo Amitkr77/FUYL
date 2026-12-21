@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CommissionPlan, DocumentType, ExpertDocument, Profession } from "@/lib/domain/types";
 import { dayMonthLong, inr } from "@/lib/format";
-import { DOC_LABEL, requiredDocs } from "@/lib/signup";
+import { DOC_HINT, DOC_LABEL, UPLOADABLE_DOCS, requiredDocs } from "@/lib/signup";
 import { DOC_LIMIT_MB } from "@/lib/limits";
 import { cn } from "@/lib/utils";
 import type { AgreementView, PayoutSummary } from "@/server/queries";
@@ -33,17 +33,17 @@ const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB
 
 export function DocumentsStep({
   profession,
-  payoutMethod,
   documents,
   locked,
 }: {
   profession: Profession;
-  payoutMethod?: "upi" | "bank";
   documents: ExpertDocument[];
   locked: boolean;
 }) {
-  const required = requiredDocs(profession, payoutMethod);
-  const types: DocumentType[] = [...required, ...(["degree", "registration", "pan", "cheque", "other"] as DocumentType[]).filter((t) => !required.includes(t))];
+  const required = requiredDocs(profession);
+  // Older applications may still hold a cancelled cheque; show it so it can be removed.
+  const legacy: DocumentType[] = documents.some((d) => d.type === "cheque") ? ["cheque"] : [];
+  const types: DocumentType[] = [...required, ...UPLOADABLE_DOCS.filter((t) => !required.includes(t)), ...legacy];
   return (
     <StepCard
       title="Documents"
@@ -54,9 +54,6 @@ export function DocumentsStep({
           <DocRow key={t} type={t} required={required.includes(t)} files={documents.filter((d) => d.type === t)} locked={locked} />
         ))}
       </ul>
-      {payoutMethod !== "bank" ? (
-        <p className="mt-4 text-[15px] text-muted-foreground">If you choose bank transfer for payouts, a cancelled cheque is also needed.</p>
-      ) : null}
     </StepCard>
   );
 }
@@ -91,8 +88,16 @@ function DocRow({ type, required, files, locked }: { type: DocumentType; require
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[17px] font-semibold">
-          {DOC_LABEL[type]} {required ? <span className="text-sm font-medium text-ember-ink">Required</span> : <span className="text-sm font-normal text-muted-foreground">Optional</span>}
+          {DOC_LABEL[type]}{" "}
+          {type === "cheque" ? (
+            <span className="text-sm font-normal text-muted-foreground">No longer needed</span>
+          ) : required ? (
+            <span className="text-sm font-medium text-ember-ink">Required</span>
+          ) : (
+            <span className="text-sm font-normal text-muted-foreground">Optional</span>
+          )}
         </p>
+        {DOC_HINT[type] ? <p className="mt-1 text-[15px] text-muted-foreground">{DOC_HINT[type]}</p> : null}
         {files.map((f) => (
           <div key={f.id} className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
             <a href={`/api/documents/${f.id}`} target="_blank" rel="noopener" className="inline-flex min-w-0 items-center gap-1.5 font-medium text-pine underline-offset-4 hover:underline">
@@ -394,7 +399,7 @@ export function PayoutForm({ payout, onSaved, submitLabel = "Save payout details
               className={cn("rounded-xl border p-4 text-left", method === m ? "border border-forest/25 bg-muted/60" : "border-line bg-white/70 hover:border-sage")}
             >
               <span className="block text-[17px] font-semibold">{m === "upi" ? "UPI" : "Bank transfer"}</span>
-              <span className="block text-[15px] text-muted-foreground">{m === "upi" ? "Fastest. Paid to your UPI ID." : "NEFT to your account. Needs a cancelled cheque."}</span>
+              <span className="block text-[15px] text-muted-foreground">{m === "upi" ? "Fastest. Paid to your UPI ID." : "NEFT to your account."}</span>
             </button>
           ))}
         </div>

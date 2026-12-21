@@ -19,24 +19,23 @@ const expert = {
 
 describe("requiredDocs", () => {
   it("asks doctors for registration proof", () => {
-    expect(requiredDocs("doctor")).toEqual(["degree", "registration", "pan"]);
-    expect(requiredDocs("dietitian")).toEqual(["degree", "pan"]);
+    expect(requiredDocs("doctor")).toEqual(["degree", "registration", "pan", "aadhaar"]);
+    expect(requiredDocs("dietitian")).toEqual(["degree", "pan", "aadhaar"]);
   });
-  it("adds a cancelled cheque for bank payouts", () => {
-    expect(requiredDocs("yoga_instructor", "bank")).toContain("cheque");
-    expect(requiredDocs("yoga_instructor", "upi")).not.toContain("cheque");
+  it("no longer asks for a cancelled cheque, whatever the payout method", () => {
+    expect(requiredDocs("yoga_instructor")).not.toContain("cheque");
   });
 });
 
 describe("missing", () => {
   const docs = [{ type: "degree" as const }, { type: "pan" as const }];
   it("is complete when every step is done", () => {
-    expect(missing({ expert, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" }).complete).toBe(true);
+    expect(missing({ expert, documents: [...docs, { type: "aadhaar" as const }], payoutMethod: "upi", agreementVersion: "v1.0" }).complete).toBe(true);
   });
   it("lists what each step still needs", () => {
     const m = missing({ expert: { ...expert, email: "", agreementVersion: "v0.9" }, documents: docs, payoutMethod: "bank", agreementVersion: "v1.0" });
     expect(m.profile).toEqual(["email"]);
-    expect(m.documents).toEqual(["cancelled cheque"]);
+    expect(m.documents).toEqual(["aadhaar card"]);
     expect(m.agreement).toHaveLength(1);
     expect(m.complete).toBe(false);
   });
@@ -51,7 +50,7 @@ describe("missing", () => {
   it("asks an Other expert to name their profession", () => {
     const m = missing({ expert: { ...expert, profession: "other" }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" });
     expect(m.profile).toEqual(["your profession"]);
-    expect(missing({ expert: { ...expert, profession: "other", professionOther: "Physiotherapist" }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" }).complete).toBe(true);
+    expect(missing({ expert: { ...expert, profession: "other", professionOther: "Physiotherapist" }, documents: [...docs, { type: "aadhaar" }], payoutMethod: "upi", agreementVersion: "v1.0" }).complete).toBe(true);
   });
   it("needs a registration number from doctors", () => {
     const m = missing({ expert: { ...expert, profession: "doctor" }, documents: [...docs, { type: "registration" }], payoutMethod: "upi", agreementVersion: "v1.0" });

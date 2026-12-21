@@ -4,14 +4,22 @@ export const DOC_LABEL: Record<DocumentType, string> = {
   degree: "Degree or certificate",
   registration: "Registration proof",
   pan: "PAN card",
+  aadhaar: "Aadhaar card",
   cheque: "Cancelled cheque",
   other: "Other document",
 };
 
+/** Documents an expert can upload at signup, in display order. */
+export const UPLOADABLE_DOCS: DocumentType[] = ["degree", "registration", "pan", "aadhaar", "other"];
+
+/** A line under the document name, where it needs explaining. */
+export const DOC_HINT: Partial<Record<DocumentType, string>> = {
+  aadhaar: "Upload the masked Aadhaar (only the last 4 digits showing). You can download it from the UIDAI website or DigiLocker.",
+};
+
 /** Documents each profession must upload (spec "Expert categories"). */
-export function requiredDocs(profession: Profession, payoutMethod?: "upi" | "bank"): DocumentType[] {
-  const base: DocumentType[] = profession === "doctor" ? ["degree", "registration", "pan"] : ["degree", "pan"];
-  return payoutMethod === "bank" ? [...base, "cheque"] : base;
+export function requiredDocs(profession: Profession): DocumentType[] {
+  return profession === "doctor" ? ["degree", "registration", "pan", "aadhaar"] : ["degree", "pan", "aadhaar"];
 }
 
 export const YEARS = ["Less than 1 year", "1 – 3 years", "3 – 5 years", "5 – 10 years", "10+ years"] as const;
@@ -49,7 +57,7 @@ export function missing(s: SignupState) {
   if (e.profession === "doctor" && !e.registrationNumber) profile.push("medical council registration number");
 
   const have = new Set(s.documents.map((d) => d.type));
-  const documents = requiredDocs(e.profession, s.payoutMethod).filter((t) => !have.has(t)).map((t) => DOC_LABEL[t].toLowerCase());
+  const documents = requiredDocs(e.profession).filter((t) => !have.has(t)).map((t) => DOC_LABEL[t].toLowerCase());
   const agreement = e.agreementVersion !== s.agreementVersion ? ["accept the current agreement"] : planTermsPending(e, s.plan) ? ["accept your plan terms"] : [];
   const payout = s.payoutMethod ? [] : ["payout details"];
   return { profile, documents, agreement, payout, complete: !profile.length && !documents.length && !agreement.length && !payout.length };
