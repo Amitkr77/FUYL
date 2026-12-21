@@ -33,6 +33,11 @@ const schema = z.object({
   GROQ_BASE_URL: z.preprocess((v) => (v === "" || v === undefined ? "https://api.groq.com/openai/v1" : v), z.string().url()),
   OPENROUTER_API_KEY: optional(z.string()),
   OPENROUTER_BASE_URL: z.preprocess((v) => (v === "" || v === undefined ? "https://openrouter.ai/api/v1" : v), z.string().url()),
+  // Shopify (read_orders only): counts orders that used the assessment discount code for the admin funnel.
+  // A Dev Dashboard app's client ID + secret; the app swaps them for a 24-hour token (client credentials grant).
+  SHOPIFY_STORE_DOMAIN: optional(z.string().regex(/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i, "Use the store's ….myshopify.com address")),
+  SHOPIFY_CLIENT_ID: optional(z.string()),
+  SHOPIFY_CLIENT_SECRET: optional(z.string()),
   // Report writer (Report Generator v1): default model id, used until one is saved in Admin → AI settings.
   STD_REPORT_MODEL: z.preprocess((v) => (v === "" || v === undefined ? "openai/gpt-oss-120b" : v), z.string()),
   /** Max LLM-written reports per UTC day (spending cap); above it reports use the templates. */

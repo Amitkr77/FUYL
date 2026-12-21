@@ -1,9 +1,10 @@
 import "server-only";
 import type { Types } from "mongoose";
 import { connectDB } from "@/lib/db";
+import { countOrders, shopifyConfigured } from "@/lib/shopify";
 import { AppSetting } from "@/models/admin";
 import { Company, Consent, Contact, Delivery, FunnelEvent, StdAssessment, StdReport } from "@/models/std";
-import { AREA, CONCERN, type AreaId } from "./rules";
+import { AREA, CONCERN, DISCOUNT, type AreaId } from "./rules";
 import { AGE_OPTIONS, CURRENT_SUPPLEMENTS, PILLARS, QUESTION } from "./questions";
 import { screens } from "./flow";
 import type { Scores } from "./score";
@@ -184,6 +185,7 @@ export async function dashboard(f: Filters) {
     shopClicked: list.length ? await StdReport.countDocuments({ assessmentId: { $in: list.map((a) => a._id) }, shopClickedAt: { $exists: true } }) : 0,
     shopClicks,
     screens: screenRows,
+    purchases: await purchases(f, from, to),
   };
 
   // 2. Demand
@@ -353,6 +355,25 @@ export async function dashboard(f: Filters) {
   };
 
   return { total, range: { from, to }, funnel, demand, cross, audience, scores, quality, delivery };
+}
+
+/**
+ * Funnel step 7: Shopify orders that used the assessment discount code. The
+ * read_orders scope covers the last 60 days, so older dates are clipped. Only
+ * the date range applies: orders can't be matched to a source, company or age.
+ */
+async function purchases(f: Filters, from: Date, to: Date) {
+  if (!shopifyConfigured()) return { status: "off" as const };
+  const floor = new Date(Date.now() - 60 * DAY);
+  const start = from < floor ? floor : from;
+  const narrowed = Boolean(f.source || f.campaign || f.company || f.age || f.gender || f.rules || f.prompt);
+  try {
+    const n = await countOrders(`discount_code:${DISCOUNT.code} created_at:>='${start.toISOString()}' created_at:<'${to.toISOString()}'`);
+    return { status: "ok" as const, n, clipped: from < floor, narrowed };
+  } catch (err) {
+    console.error("[shopify]", err instanceof Error ? err.message : err);
+    return { status: "error" as const };
+  }
 }
 
 /** Distinct UTM sources/campaigns, companies and versions for the filter menus. */

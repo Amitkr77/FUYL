@@ -124,13 +124,29 @@ export default async function StandardDashboard({ searchParams }: { searchParams
       {/* 1. Funnel */}
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">1 · Funnel</h2>
       {d.funnel.note && <p className="-mt-1 mb-3 text-xs text-muted">{d.funnel.note}</p>}
+      {d.funnel.purchases.status === "ok" && (d.funnel.purchases.clipped || d.funnel.purchases.narrowed) && (
+        <p className="-mt-1 mb-3 text-xs text-muted">
+          Purchases: {d.funnel.purchases.clipped ? "Shopify allows the last 60 days only, so earlier dates aren't counted. " : ""}
+          {d.funnel.purchases.narrowed ? "Only the dates apply: Shopify orders can't be matched to a source, company, age, gender or version." : ""}
+        </p>
+      )}
       <div className="mb-4 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="Quiz started" value={d.funnel.started} hint={d.funnel.under18 ? `${d.funnel.under18} under 18` : undefined} />
         <Stat label="Reached contact form" value={d.funnel.contactView} hint={`${pct(d.funnel.contactView, d.funnel.started)}% of starts`} />
         <Stat label="Submitted" value={d.funnel.submitted} hint={`${pct(d.funnel.submitted, d.funnel.contactView)}% of the contact form`} />
         <Stat label="Report viewed" value={d.funnel.viewed} hint={`${pct(d.funnel.viewed, d.funnel.submitted)}% of reports`} />
         <Stat label="Clicked to shop" value={d.funnel.shopClicked} hint={`${pct(d.funnel.shopClicked, d.funnel.submitted)}% of reports · ${d.funnel.shopClicks} clicks`} />
-        <Stat label="Purchases" value="Shopify" hint={`Orders with code ${DISCOUNT.code}`} />
+        <Stat
+          label="Purchases"
+          value={d.funnel.purchases.status === "ok" ? d.funnel.purchases.n : "—"}
+          hint={
+            d.funnel.purchases.status === "ok"
+              ? `Shopify orders with ${DISCOUNT.code} · ${pct(d.funnel.purchases.n, d.funnel.shopClicked)}% of shop clickers`
+              : d.funnel.purchases.status === "off"
+                ? "Shopify isn't connected (SHOPIFY_ settings)"
+                : "Couldn't reach Shopify; reload to retry"
+          }
+        />
       </div>
       <Card title="Screen by screen (people who reached each screen)" className="mb-8">
         {d.funnel.screens.length ? (

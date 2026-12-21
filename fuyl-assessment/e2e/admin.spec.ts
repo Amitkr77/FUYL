@@ -130,6 +130,8 @@ test.describe("admin", () => {
     await expect(page.getByText("1 · Funnel")).toBeVisible();
     await expect(page.getByText("5 · Report quality")).toBeVisible();
     await expect(page.getByText("Email bounces")).toBeVisible();
+    // No Shopify settings in the test server: the purchases tile says so instead of failing.
+    await expect(page.getByText("Shopify isn't connected (SHOPIFY_ settings)")).toBeVisible();
     // The test server's SMTP isn't Gmail, so a bounce check explains what it needs.
     await page.getByRole("button", { name: "Check now" }).click();
     await expect(page.getByText(/Bounce checks need Gmail SMTP/)).toBeVisible();

@@ -130,6 +130,10 @@ async function main() {
       GROQ_BASE_URL: `http://127.0.0.1:${E2E.storePort}/openai/v1`,
       OPENROUTER_API_KEY: "e2e-fake-key",
       OPENROUTER_BASE_URL: `http://127.0.0.1:${E2E.storePort}/openai/v1`,
+      // Next also loads .env.local: blank values here win, so tests never reach the real store.
+      SHOPIFY_STORE_DOMAIN: "",
+      SHOPIFY_CLIENT_ID: "",
+      SHOPIFY_CLIENT_SECRET: "",
     },
   });
 
