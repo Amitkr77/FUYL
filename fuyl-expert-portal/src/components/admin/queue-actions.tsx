@@ -136,7 +136,12 @@ function ProposeDialog({ row }: { row: QueueRow }) {
 
 export function QueueActions({ row, calendar, view, past }: { row: QueueRow; calendar: boolean; view: "open" | "upcoming" | "closed"; past: boolean }) {
   if (view === "closed") {
-    if (row.status === "no_show") return <ActButton action={() => queueOutcome(row.id, "completed")}>Mark completed</ActButton>;
+    if (row.status === "no_show")
+      return (
+        <ActButton action={() => queueOutcome(row.id, "completed")} confirm={`Mark ${row.visitor.name}'s call as completed? They'll get the thank-you message and the expert's code.`}>
+          Mark completed
+        </ActButton>
+      );
     return null;
   }
   if (view === "upcoming") {
@@ -159,9 +164,20 @@ export function QueueActions({ row, calendar, view, past }: { row: QueueRow; cal
       </div>
     );
   }
+  // An open request whose time has gone by can't be confirmed or reassigned: offer a new time or cancel.
+  if (past && row.status !== "rescheduled") {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[14px] text-dusk-ink">This time has passed. Offer a new one or cancel.</span>
+        <ProposeDialog row={row} />
+        <AskButton label="Cancel" title={`Cancel ${row.visitor.name}'s request`} field="Reason (sent to the visitor)" multiline submitLabel="Cancel request" onSubmit={(v) => queueCancel(row.id, v)} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap gap-2">
-      <AssignDialog row={row} />
+      {/* While a new time waits on the visitor, the expert can't change; offer a different time instead. */}
+      {row.status === "rescheduled" ? <span className="self-center text-[14px] text-muted-foreground">Waiting for the visitor to accept the new time</span> : <AssignDialog row={row} />}
       {row.expertId && row.status !== "rescheduled" ? (
         calendar ? (
           <ActButton variant="default" action={() => queueConfirm(row.id, "")}>

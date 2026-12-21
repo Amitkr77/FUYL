@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PageHeader, PageSkeleton, Panel, PanelHeader, SampleNote } from "@/components/kit";
+import { PageHeader, PageSkeleton, Panel, PanelHeader } from "@/components/kit";
 import { RecommendForm } from "@/components/portal/earnings-widgets";
 import { RecommendationsTable } from "@/components/portal/recommendations";
 import { dayMonth, GOAL_LABEL } from "@/lib/format";
@@ -47,7 +47,6 @@ async function Recommend({ searchParams }: { searchParams: PageProps<"/recommend
           <RecommendationsTable items={d.recommendations} />
         </Panel>
       </div>
-      <SampleNote />
     </>
   );
 }

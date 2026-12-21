@@ -38,6 +38,18 @@ export function occupies(r: Pick<ConsultationRequest, "status" | "holdReleasedAt
   return OCCUPYING.has(r.status) && r.status !== "rescheduled" && !r.holdReleasedAt;
 }
 
+type Booking = Pick<ConsultationRequest, "slotStart" | "status"> & Partial<Pick<ConsultationRequest, "holdReleasedAt" | "proposedSlotStart">>;
+
+/**
+ * The instant a request keeps busy on its expert's calendar, if any. A request
+ * waiting on the visitor to accept a new time keeps the proposed time busy, so
+ * nobody else is booked into it meanwhile.
+ */
+export function occupiedStart(b: Booking): string | null {
+  if (b.status === "rescheduled") return b.proposedSlotStart ?? null;
+  return occupies(b) ? b.slotStart : null;
+}
+
 export function windowsFor(av: Availability, date: IsoDate): TimeWindow[] {
   const overrides = av.overrides.filter((o) => inRange(date, o.from, o.to));
   if (overrides.some((o) => o.kind === "blocked")) return [];
@@ -77,26 +89,53 @@ function overlaps(aStart: number, bStart: number, slotMs: number, bufferMs: numb
 export function openSlotsForExpert(
   av: Availability,
   date: IsoDate,
-  bookings: Pick<ConsultationRequest, "slotStart" | "status">[],
+  bookings: Booking[],
   now: Date,
 ): ClockTime[] {
   if (!av.acceptingConsultations) return [];
   const today = istDate(now);
   if (date < today || date > addDays(today, av.rules.horizonDays)) return [];
+  const earliest = now.getTime() + av.rules.minNoticeHours * 3_600_000;
+  return freeTimes(av, date, bookings).filter((time) => istInstant(date, time).getTime() >= earliest);
+}
 
+/** Scheduled times on a date that don't clash with the expert's bookings or daily limit (no notice or horizon rules). */
+function freeTimes(av: Availability, date: IsoDate, bookings: Booking[]): ClockTime[] {
   const slotMs = av.rules.slotMinutes * 60_000;
   const bufferMs = av.rules.bufferMinutes * 60_000;
-  const earliest = now.getTime() + av.rules.minNoticeHours * 3_600_000;
   const taken = bookings
-    .filter((b) => occupies(b) && istDate(b.slotStart) === date)
-    .map((b) => Date.parse(b.slotStart));
+    .map(occupiedStart)
+    .filter((s): s is string => Boolean(s) && istDate(s!) === date)
+    .map((s) => Date.parse(s));
   if (taken.length >= av.rules.maxPerDay) return [];
-
   return scheduledSlots(av, date).filter((time) => {
     const start = istInstant(date, time).getTime();
-    if (start < earliest) return false;
     return !taken.some((t) => overlaps(start, t, slotMs, bufferMs));
   });
+}
+
+/** Does a call at `slotStart` overlap one of the expert's other calls (slot plus buffer)? */
+export function clashes(av: Availability, slotStart: string, bookings: Booking[]): boolean {
+  const at = Date.parse(slotStart);
+  const span = (av.rules.slotMinutes + av.rules.bufferMinutes) * 60_000;
+  return bookings.some((b) => {
+    const s = occupiedStart(b);
+    return s !== null && Math.abs(Date.parse(s) - at) < span;
+  });
+}
+
+/**
+ * Can this expert take a call starting at `slotStart`? Used when FUYL assigns
+ * or confirms: the slot must be in their schedule and not clash with their
+ * other calls. Notice and booking-horizon rules don't apply here, since FUYL
+ * is placing a call the visitor already asked for.
+ */
+export function expertCanTake(av: Availability, slotStart: string, bookings: Booking[]): boolean {
+  if (clashes(av, slotStart, bookings)) return false;
+  if (!av.acceptingConsultations) return false;
+  const date = istDate(slotStart);
+  const at = new Date(slotStart).getTime();
+  return freeTimes(av, date, bookings).some((t) => istInstant(date, t).getTime() === at);
 }
 
 export interface PoolExpert {

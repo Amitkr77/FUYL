@@ -10,7 +10,7 @@ import { newId } from "./crypto";
 import { connectDB } from "./db";
 import { deleteFile, MAX_CONTENT_BYTES, putFile, sniffMedia, type StoredFile } from "./files";
 import { ContentModel } from "./models";
-import { rateLimit, requestMeta } from "./rate-limit";
+import { rateLimitShared, requestMeta } from "./rate-limit";
 import { requireActiveExpert } from "./session";
 
 const contentSchema = z.object({
@@ -33,7 +33,7 @@ const contentSchema = z.object({
  */
 export async function submitContent(form: FormData): Promise<ActionResult> {
   const e = await requireActiveExpert();
-  if (!rateLimit(`content:${e.id}`, 20, 60 * 60_000).ok) return { ok: false, error: "Too many uploads. Please try again later." };
+  if (!(await rateLimitShared(`content:${e.id}`, 20, 60 * 60_000)).ok) return { ok: false, error: "Too many uploads. Please try again later." };
   const p = contentSchema.safeParse({
     type: form.get("type"),
     title: form.get("title") ?? "",
@@ -52,17 +52,19 @@ export async function submitContent(form: FormData): Promise<ActionResult> {
 
   const file = form.get("file");
   const hasFile = file instanceof File && file.size > 0;
-  if (!hasFile && !v.link && v.type !== "tip") return { ok: false, error: "Attach a file or add a link." };
-  if (v.type === "tip" && !hasFile && !v.link && v.caption.length < 20) return { ok: false, error: "Write the tip in the caption." };
 
   await connectDB();
-  let previous: { _id: string; file?: StoredFile } | null = null;
+  let previous: { _id: string; file?: StoredFile & { filename?: string } } | null = null;
   if (v.replaces) {
-    previous = await ContentModel.findOne({ _id: v.replaces, expertId: e.id, status: "changes_requested" }).lean<{ _id: string; file?: StoredFile }>();
+    previous = await ContentModel.findOne({ _id: v.replaces, expertId: e.id, status: "changes_requested" }).lean<{ _id: string; file?: StoredFile & { filename?: string } }>();
     if (!previous) return { ok: false, error: "Only content FUYL sent back for changes can be updated." };
   } else if ((await ContentModel.countDocuments({ expertId: e.id, status: { $in: ["submitted", "in_review"] } })) >= 20) {
     return { ok: false, error: "You have 20 items waiting for review. Please wait for FUYL to catch up." };
   }
+  // A re-submission with no new file keeps the one already uploaded ("Leave empty to keep …").
+  const keepsFile = Boolean(previous?.file?.filename) && !hasFile;
+  if (!hasFile && !keepsFile && !v.link && v.type !== "tip") return { ok: false, error: "Attach a file or add a link." };
+  if (v.type === "tip" && !hasFile && !keepsFile && !v.link && v.caption.length < 20) return { ok: false, error: "Write the tip in the caption." };
 
   let stored: (StoredFile & { filename: string; contentType: string; size: number }) | undefined;
   if (hasFile) {

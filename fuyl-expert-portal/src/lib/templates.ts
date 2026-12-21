@@ -13,7 +13,15 @@ export function variablesOf(text: string): string[] {
   return out;
 }
 
-/** WhatsApp body parameters in the order the approved template expects. */
+/**
+ * WhatsApp body parameters in the order the approved template expects. Meta
+ * rejects parameters containing new lines, tabs or more than four spaces in a
+ * row, so those are flattened; an empty value becomes "-".
+ */
 export function orderedParams(params: string[], vars: Vars): string[] {
-  return params.map((k) => (vars[k] === undefined || vars[k] === "" ? "-" : String(vars[k])));
+  return params.map((k) => {
+    const v = vars[k] === undefined ? "" : String(vars[k]);
+    const flat = v.replace(/[\r\n\t]+/g, " ").replace(/ {2,}/g, " ").trim();
+    return flat || "-";
+  });
 }

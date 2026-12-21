@@ -87,5 +87,6 @@ describe("templates", () => {
     expect(render("Hi {{name}}, {{ code }} {{missing}}!", { name: "Asha", code: "X10" })).toBe("Hi Asha, X10 !");
     expect(variablesOf("{{a}} {{b}} {{a}}")).toEqual(["a", "b"]);
     expect(orderedParams(["b", "a"], { a: "1", b: "" })).toEqual(["-", "1"]);
+    expect(orderedParams(["a"], { a: "Line one\nLine two\t  end" })).toEqual(["Line one Line two end"]);
   });
 });

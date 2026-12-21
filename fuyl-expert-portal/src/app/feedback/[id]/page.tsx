@@ -32,7 +32,7 @@ async function Feedback({ params }: { params: PageProps<"/feedback/[id]">["param
   return (
     <>
       <h1 className="mb-2 text-[30px] leading-tight font-semibold">Hi {t.firstName}, thanks for talking to {t.expertName}</h1>
-      <p className="mb-6 text-[18px] text-muted-foreground">Two quick questions. Only FUYL sees your answers.</p>
+      <p className="mb-6 text-[18px] text-muted-foreground">How did it go? It takes a few seconds, and only FUYL sees your answer.</p>
       <FeedbackForm id={id} />
       {help}
     </>

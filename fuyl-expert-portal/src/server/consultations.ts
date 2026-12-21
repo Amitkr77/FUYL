@@ -1,8 +1,7 @@
 import "server-only";
 import type { ConsultationRequest, ConsultationStatus, Expert, Goal } from "@/lib/domain/types";
 import { GOAL_LABEL, longDate, time12 } from "@/lib/format";
-import { openSlotsForExpert } from "@/lib/slots";
-import { istDate } from "@/lib/time";
+import { clashes, expertCanTake } from "@/lib/slots";
 import { audit } from "./audit";
 import { calendarReady, cancelEvent, createEvent } from "./calendar";
 import { randomToken, sha256 } from "./crypto";
@@ -83,18 +82,19 @@ export async function onRequestCreated(id: string) {
 
 /* ------------------------------- Assign ----------------------------------- */
 
-/** Is this expert free for the request's slot (ignoring the request itself)? */
-export async function expertFreeAt(expert: Expert, slotStart: string, ignoreId?: string): Promise<boolean> {
-  const day = istDate(slotStart);
+/**
+ * Is this expert free for a call at `slotStart` (ignoring the request itself)?
+ * The slot must be in their schedule and clear of their other calls, including
+ * a new time they're waiting on a visitor to accept.
+ */
+export async function expertFreeAt(expert: Expert, slotStart: string, ignoreId?: string, { scheduleMatters = true } = {}): Promise<boolean> {
+  const at = Date.parse(slotStart);
+  const near = { $gte: new Date(at - 2 * 86_400_000), $lte: new Date(at + 2 * 86_400_000) };
   const theirs = plainAll<ConsultationRequest>(
-    await RequestModel.find({
-      expertId: expert.id,
-      _id: { $ne: ignoreId },
-      slotStart: { $gte: new Date(Date.parse(slotStart) - 2 * 86_400_000), $lte: new Date(Date.parse(slotStart) + 2 * 86_400_000) },
-    }).lean(),
+    await RequestModel.find({ expertId: expert.id, _id: { $ne: ignoreId }, $or: [{ slotStart: near }, { proposedSlotStart: near }] }).lean(),
   );
-  const times = openSlotsForExpert(expert.availability, day, theirs, new Date(0));
-  return times.some((t) => new Date(`${day}T${t}:00+05:30`).toISOString() === new Date(slotStart).toISOString());
+  // Once FUYL has placed a call (possibly "assign anyway", outside the expert's hours), only clashes matter.
+  return scheduleMatters ? expertCanTake(expert.availability, slotStart, theirs) : !clashes(expert.availability, slotStart, theirs);
 }
 
 export async function assignExpert(id: string, expertId: string, actor: string, force = false): Promise<Result> {
@@ -102,6 +102,7 @@ export async function assignExpert(id: string, expertId: string, actor: string, 
   if (!r) return { ok: false, error: "Request not found." };
   if (!OPEN.includes(r.status)) return { ok: false, error: `This request is ${r.status.replace("_", " ")}.` };
   if (r.expertId === expertId) return { ok: false, error: "That expert is already assigned." };
+  if (r.status === "rescheduled") return { ok: false, error: "The visitor hasn't answered the new time yet. Wait for them, or cancel and book again." };
   const e = await loadExpert(expertId);
   if (!e || e.status !== "active" || !e.consultationsOptIn) return { ok: false, error: "That expert isn't taking Free Consultations." };
   if (!force && !(await expertFreeAt(e, r.slotStart, r.id))) return { ok: false, error: `${e.fullName} isn't free at that time. Tick "assign anyway" if you've checked with them.` };
@@ -110,7 +111,7 @@ export async function assignExpert(id: string, expertId: string, actor: string, 
   if (r.status === "confirmed" && previous) await unconfirm(r, previous, `FUYL moved this consultation to another expert.`);
   await RequestModel.updateOne(
     { _id: id },
-    { $set: { expertId, assignedAt: new Date(), status: previous ? "reassigned" : "requested" }, $unset: { meetLink: 1, confirmedAt: 1, calendarEventId: 1 } },
+    { $set: { expertId, assignedAt: new Date(), status: previous ? "reassigned" : "requested" }, $unset: { meetLink: 1, confirmedAt: 1, calendarEventId: 1, remindersSent: 1 } },
   );
   await audit({ actor, action: previous ? "consultation.reassigned" : "consultation.assigned", object: id, before: { expertId: r.expertId }, after: { expertId } });
   return { ok: true, message: `Assigned to ${e.fullName}. Confirm once they've agreed.` };
@@ -126,15 +127,25 @@ export async function confirmRequest(id: string, actor: string, manualLink?: str
   if (Date.parse(r.slotStart) < Date.now()) return { ok: false, error: "This slot has passed. Propose a new time instead." };
   const e = await loadExpert(r.expertId);
   if (!e) return { ok: false, error: "The assigned expert no longer exists." };
+  // The slot may have been offered to someone else since (for example after the hold lapsed).
+  if (!(await expertFreeAt(e, r.slotStart, r.id, { scheduleMatters: false }))) {
+    return { ok: false, error: `${e.fullName} already has another call at that time. Assign another expert or propose a new time.` };
+  }
 
   let meetLink = manualLink?.trim() || undefined;
+  if (meetLink && !/^https:\/\/\S+$/.test(meetLink)) return { ok: false, error: "The meeting link must start with https://" };
+  const calendar = await calendarReady();
+  if (r.mode === "video" && !meetLink && !calendar) return { ok: false, error: "Add a meeting link. Google Calendar isn't connected, so FUYL can't create one." };
+
   let calendarEventId: string | undefined;
-  if (await calendarReady()) {
+  if (calendar) {
     try {
       const ev = await createEvent({
-        requestId: r.id,
+        // A fresh id per attempt: Google ignores a Meet request id it has seen before.
+        requestId: `${r.id}-${Date.now()}`,
         summary: `FUYL Free Consultation: ${r.visitor.name} with ${e.fullName}`,
-        description: `20-minute Free Consultation.\nGoals: ${varsFor(r).goals}. Language: ${r.visitor.language}.${r.mode === "phone" ? `\nPhone call: ${e.fullName} calls ${r.visitor.name}.` : ""}`,
+        description: `20-minute Free Consultation.\nGoals: ${varsFor(r).goals}. Language: ${r.visitor.language}.${r.mode === "phone" ? `\nPhone call: ${e.fullName} calls ${r.visitor.name}.` : ""}${meetLink ? `\nJoin: ${meetLink}` : ""}`,
+        location: meetLink,
         start: new Date(r.slotStart),
         minutes: 20,
         attendees: [r.visitor.email, e.email],
@@ -147,17 +158,29 @@ export async function confirmRequest(id: string, actor: string, manualLink?: str
       if (r.mode === "video" && !meetLink) return { ok: false, error: `Google Calendar failed (${err instanceof Error ? err.message : "error"}). Paste a meeting link to confirm without it.` };
     }
   }
-  if (r.mode === "video" && !meetLink) return { ok: false, error: "Add a meeting link (Google Calendar isn't connected)." };
-  if (meetLink && !/^https:\/\/\S+$/.test(meetLink)) return { ok: false, error: "The meeting link must start with https://" };
+  const dropEvent = async () => {
+    if (calendarEventId) await cancelEvent(calendarEventId).catch((err) => console.error("[calendar] cancel failed", err));
+  };
+  if (r.mode === "video" && !meetLink) {
+    await dropEvent();
+    return { ok: false, error: "Google created the invite without a Meet link. Paste a meeting link to confirm." };
+  }
 
   const res = await RequestModel.updateOne(
     { _id: id, status: { $in: ["requested", "reassigned"] } },
     { $set: { status: "confirmed", confirmedAt: new Date(), meetLink, calendarEventId }, $unset: { holdReleasedAt: 1 } },
   );
-  if (!res.modifiedCount) return { ok: false, error: "Someone else just changed this request. Reload and try again." };
+  if (!res.modifiedCount) {
+    await dropEvent();
+    return { ok: false, error: "Someone else just changed this request. Reload and try again." };
+  }
   await audit({ actor, action: "consultation.confirmed", object: id, after: { expertId: e.id, meetLink: Boolean(meetLink), calendar: Boolean(calendarEventId) } });
 
-  const v = { ...varsFor({ ...r, meetLink }, e), name: r.visitor.name.split(" ")[0] };
+  const v = {
+    ...varsFor({ ...r, meetLink }, e),
+    name: r.visitor.name.split(" ")[0],
+    inviteLine: calendarEventId ? "A calendar invite is on its way." : "Add it to your calendar so you don't miss it.",
+  };
   await notify("visitor.confirmed.whatsapp", r.visitor.phone, v, { requestId: id });
   await notify("visitor.confirmed.email", r.visitor.email, v, { requestId: id });
   const ev = { ...v, name: e.fullName.split(" ")[0] };
@@ -206,18 +229,24 @@ export async function proposeTime(id: string, actor: string, newStart: Date): Pr
   const e = await loadExpert(r.expertId);
   if (!e) return { ok: false, error: "Expert not found." };
 
+  if (!(await expertFreeAt(e, newStart.toISOString(), r.id, { scheduleMatters: false }))) {
+    return { ok: false, error: `${e.fullName} already has another call at that time. Pick another time.` };
+  }
   if (r.status === "confirmed") await unconfirm(r, e, "FUYL is offering the visitor a new time.");
+  // A pasted meeting room stays valid at the new time; a calendar-made Meet link goes with its cancelled event.
+  const keepLink = r.meetLink && !r.calendarEventId;
   const token = randomToken(24);
   await TokenModel.deleteMany({ kind: "proposal", subjectId: id });
   await TokenModel.create({ _id: sha256(token), kind: "proposal", subjectId: id, data: { start: newStart.toISOString() }, expiresAt: new Date(newStart.getTime()) });
   await RequestModel.updateOne(
     { _id: id },
-    { $set: { status: "rescheduled", proposedSlotStart: newStart }, $unset: { meetLink: 1, confirmedAt: 1, calendarEventId: 1 } },
+    { $set: { status: "rescheduled", proposedSlotStart: newStart }, $unset: { ...(keepLink ? {} : { meetLink: 1 }), confirmedAt: 1, calendarEventId: 1, remindersSent: 1 } },
   );
   const v = { ...varsFor(r, e, newStart.toISOString()), oldTime: `${time12(r.slotStart)} on ${longDate(r.slotStart)}`, acceptLink: appUrl(`/booking/${token}`) };
   await notify("visitor.new_time.whatsapp", r.visitor.phone, v, { requestId: id });
+  await notify("visitor.new_time.email", r.visitor.email, v, { requestId: id });
   await audit({ actor, action: "consultation.new_time_proposed", object: id, before: { slotStart: r.slotStart }, after: { proposed: newStart.toISOString() } });
-  return { ok: true, message: "New time sent to the visitor on WhatsApp." };
+  return { ok: true, message: "New time sent to the visitor on WhatsApp and email." };
 }
 
 export async function proposalByToken(token: string) {
@@ -244,17 +273,22 @@ export async function answerProposal(token: string, accept: boolean): Promise<Re
     return { ok: true, message: "No problem. We've cancelled this request; you can book another time whenever you like." };
   }
   const settings = await getSettings();
+  const holdUntil = new Date(Date.now() + settings.holdHours * 3_600_000);
   await RequestModel.updateOne(
     { _id: r.id },
     {
-      $set: { slotStart: new Date(r.proposedSlotStart!), status: "requested", holdUntil: new Date(Date.now() + settings.holdHours * 3_600_000) },
-      $unset: { proposedSlotStart: 1, holdReleasedAt: 1 },
+      $set: { slotStart: new Date(r.proposedSlotStart!), status: "requested", holdUntil },
+      $unset: { proposedSlotStart: 1, holdReleasedAt: 1, remindersSent: 1 },
     },
   );
   await audit({ actor: "visitor", action: "consultation.new_time_accepted", object: r.id, after: { slotStart: r.proposedSlotStart } });
-  // FUYL agreed the new time with the expert before offering it, so confirm straight away when possible.
-  const c = await confirmRequest(r.id, "visitor");
-  if (!c.ok) await alertAdmins("new_request", { ...varsFor({ ...r, slotStart: r.proposedSlotStart! }), holdUntil: "soon" }, r.id);
+  // FUYL agreed the new time with the expert before offering it, so confirm straight away when possible,
+  // reusing a meeting link FUYL pasted earlier.
+  const c = await confirmRequest(r.id, "visitor", r.meetLink);
+  if (!c.ok) {
+    await alertAdmins("new_request", { ...varsFor({ ...r, slotStart: r.proposedSlotStart! }), holdUntil: `${time12(holdUntil)}, ${longDate(holdUntil)}` }, r.id);
+    await audit({ actor: "system", action: "consultation.auto_confirm_failed", object: r.id, after: { reason: c.error } });
+  }
   return { ok: true, message: c.ok ? "You're confirmed! Your link is on its way on WhatsApp and email." : "Thanks! FUYL will confirm the new time shortly." };
 }
 
@@ -266,6 +300,9 @@ export async function onCompleted(id: string) {
   if (!r?.expertId) return;
   const e = await loadExpert(r.expertId);
   if (!e?.code || !e.refSlug) return;
+  // Thank the visitor once, even if the outcome is changed back and forth.
+  const first = await RequestModel.updateOne({ _id: id, thankedAt: { $exists: false } }, { $set: { thankedAt: new Date() } });
+  if (!first.modifiedCount) return;
   const plan = e.commissionPlanId ? await PlanModel.findById(e.commissionPlanId, { customerDiscountPercent: 1 }).lean<{ customerDiscountPercent: number }>() : null;
   await notify(
     "visitor.feedback.whatsapp",

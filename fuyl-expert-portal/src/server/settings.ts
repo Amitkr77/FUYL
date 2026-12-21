@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import { cache } from "react";
 import type { Settings } from "@/lib/domain/types";
 import { connectDB } from "./db";
@@ -22,7 +23,10 @@ async function load(): Promise<Settings> {
   return { ...DEFAULT_SETTINGS, ...(doc?.value as Partial<Settings> | undefined) };
 }
 
-/** Programme settings, read once per request. */
-export const getSettings = cache(load);
+/** Programme settings, read once per request. Marks the render as per-request first, so pages can call it in parallel with other reads. */
+export const getSettings = cache(async () => {
+  await connection();
+  return load();
+});
 /** Uncached, for scripts and background jobs. */
 export const loadSettings = load;

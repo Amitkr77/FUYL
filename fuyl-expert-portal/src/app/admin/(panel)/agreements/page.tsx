@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PublishAgreement } from "@/components/admin/agreement-form";
 import { STATUS_TONE, statusLabel } from "@/components/admin/experts-table";
+import { ActButton } from "@/components/admin/ui";
+import { remindAgreement } from "@/server/admin-actions";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, td, th } from "@/components/kit";
 import { dayMonthLong, PROFESSION_LABEL } from "@/lib/format";
 import { getAgreements } from "@/server/admin-queries";
@@ -71,6 +73,7 @@ async function Agreements() {
               <th className={th}>Status</th>
               <th className={th}>Accepted</th>
               <th className={th}>When</th>
+              <th className={th} />
             </tr>
           </thead>
           <tbody>
@@ -87,6 +90,11 @@ async function Agreements() {
                 </td>
                 <td className={td}>{e.agreementVersion ? <Pill tone={e.agreementVersion === latest ? "approved" : "pending"}>{e.agreementVersion}</Pill> : <span className="text-muted-foreground">Not yet</span>}</td>
                 <td className={td}>{e.agreementAcceptedAt ? dayMonthLong(e.agreementAcceptedAt) : "—"}</td>
+                <td className={`${td} text-right`}>
+                  {e.agreementVersion !== latest && (e.status === "active" || e.status === "paused") ? (
+                    <ActButton action={remindAgreement.bind(null, e.id)}>Remind</ActButton>
+                  ) : null}
+                </td>
               </tr>
             ))}
           </tbody>

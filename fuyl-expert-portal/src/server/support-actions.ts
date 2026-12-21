@@ -14,7 +14,7 @@ import { newId } from "./crypto";
 import { connectDB } from "./db";
 import { notify } from "./messaging";
 import { SupportModel } from "./models";
-import { rateLimit, requestMeta } from "./rate-limit";
+import { rateLimitShared, requestMeta } from "./rate-limit";
 import { plain } from "./serialize";
 import { getSettings } from "./settings";
 import { bookingContext, supportVars } from "./support";
@@ -49,7 +49,7 @@ export async function submitHelpRequest(form: FormData): Promise<HelpResult> {
   if (phone === null) return { ok: false, error: "Enter a 10-digit Indian mobile number, or leave it empty." };
   const { ip } = await requestMeta();
   const email = v.email.toLowerCase();
-  if (!rateLimit(`help:ip:${ip}`, 10, 60 * 60_000).ok || !rateLimit(`help:email:${email}`, 5, 60 * 60_000).ok) {
+  if (!(await rateLimitShared(`help:ip:${ip}`, 10, 60 * 60_000)).ok || !(await rateLimitShared(`help:email:${email}`, 5, 60 * 60_000)).ok) {
     return { ok: false, error: `Too many messages. Please wait a while, or write to ${settings.supportEmail}.` };
   }
 

@@ -29,16 +29,22 @@ export type StoreOrderEvent =
       ref?: string;
     }
   | { kind: "delivered"; storeOrderId: string; at: Date }
-  | { kind: "returned"; storeOrderId: string; at: Date };
+  /** `refundedValue`: for a refund, the goods value refunded (same basis as netValue); absent for a full cancel or return. */
+  | { kind: "returned"; storeOrderId: string; at: Date; refundedValue?: number };
 
-export type IngestResult = { status: "created" | "updated" | "duplicate" | "unknown_order"; orderId?: string; rule?: string; expertId?: string };
+export type IngestResult = {
+  status: "created" | "updated" | "duplicate" | "unknown_order" | "partial_refund";
+  orderId?: string;
+  rule?: string;
+  expertId?: string;
+};
 
 const hashesOf = (c: { phone?: string; email?: string; address?: string }) =>
   [c.phone ? customerHash("phone", c.phone) : "", c.email ? customerHash("email", c.email) : "", c.address ? customerHash("address", c.address) : ""].filter(Boolean);
 
 export async function ingestOrderEvent(ev: StoreOrderEvent, actor = "store"): Promise<IngestResult> {
   await connectDB();
-  const existing = await OrderModel.findOne({ storeOrderId: ev.storeOrderId }).lean<{ _id: string; state: string; paidOutIn?: string }>();
+  const existing = await OrderModel.findOne({ storeOrderId: ev.storeOrderId }).lean<{ _id: string; state: string; paidOutIn?: string; netValue?: number }>();
 
   if (ev.kind === "delivered") {
     if (!existing) return { status: "unknown_order" };
@@ -49,6 +55,12 @@ export async function ingestOrderEvent(ev: StoreOrderEvent, actor = "store"): Pr
   if (ev.kind === "returned") {
     if (!existing) return { status: "unknown_order" };
     if (existing.state === "returned") return { status: "duplicate", orderId: existing._id };
+    // A partial refund (one item of several, or a goodwill amount) leaves the commission in place; FUYL can
+    // reverse the order by hand if needed. Only a refund of (nearly) the whole order value reverses it.
+    if (ev.refundedValue !== undefined && ev.refundedValue < (existing.netValue ?? 0) - 1) {
+      await audit({ actor, action: "order.partial_refund", object: existing._id, after: { refundedValue: Math.round(ev.refundedValue), netValue: existing.netValue } });
+      return { status: "partial_refund", orderId: existing._id };
+    }
     // A paid order keeps paidOutIn; the next payout deducts it (clawback).
     await OrderModel.updateOne({ _id: existing._id }, { $set: { state: "returned", returnedAt: ev.at } });
     await audit({ actor, action: existing.paidOutIn ? "order.reversed_after_payout" : "order.reversed", object: existing._id });

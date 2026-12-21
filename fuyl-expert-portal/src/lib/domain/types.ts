@@ -124,6 +124,8 @@ export interface Expert {
   emailVerifiedAt?: string;
   /** FUYL's reason when paused or suspended. */
   statusNote?: string;
+  /** Set when FUYL turned the application down (status "suspended" without ever being approved). */
+  rejectedAt?: string;
   approvedAt?: string;
   agreementVersion?: string;
   agreementAcceptedAt?: string;
@@ -268,7 +270,8 @@ export interface Payout {
   failureReason?: string;
 }
 
-export type BatchStatus = "draft" | "approved" | "paid";
+/** "closed": finished with nothing paid (every payout failed, or nobody was due). */
+export type BatchStatus = "draft" | "approved" | "paid" | "closed";
 
 export interface PayoutBatch {
   id: string;

@@ -92,7 +92,7 @@ The local database (`npm run dev:db`) can't run on Vercel, so the demo uses Mong
 
 Limits on Vercel:
 - **Uploads are capped at 4 MB** (documents and content), because Vercel functions accept at most 4.5 MB per request. Locally they stay 10 MB and 50 MB.
-- **The cron runs once a day** on the Hobby plan (hold expiry, reminders and retries are then up to a day late). On Pro, change the schedule in `vercel.json` to `*/5 * * * *`, or call `/api/cron` every 5 minutes from an outside scheduler with `Authorization: Bearer <CRON_SECRET>`.
+- **The cron runs once a day on Vercel's Hobby plan, which is not enough for real use.** With one run at 9 am IST, day-before reminders and outcome prompts still go out (they catch up), but 1-hour reminders are mostly missed and unconfirmed holds and expired requests are handled up to a day late. Before going live, either move to Vercel Pro and change the schedule in `vercel.json` to `*/5 * * * *`, or keep Hobby and call `/api/cron` every 5 minutes from a free outside scheduler (for example cron-job.org) with the header `Authorization: Bearer <CRON_SECRET>`.
 - **Sign-in rate limits are per server instance,** so they are looser than the numbers say.
 
 ## What's here
@@ -166,7 +166,13 @@ If the calendar call fails, the admin is asked for a link instead.
 
 **Plan terms.** A commission plan can carry its own terms and conditions. Experts accept them with the agreement at signup; when the text changes, the plan's terms version goes up and every expert on it must accept again on their profile page. Payouts wait until they have.
 
-**Scheduled job.** `GET /api/cron` with `Authorization: Bearer $CRON_SECRET`, every 1 to 5 minutes (Vercel Cron, crontab, Cloud Scheduler, or `npm run cron`). It releases unconfirmed holds after the hold time and alerts the team, sends 24-hour and 1-hour reminders, asks experts to log outcomes 30 minutes after a call, and retries failed messages and Shopify code syncs.
+**Scheduled job.** `GET /api/cron` with `Authorization: Bearer $CRON_SECRET`, every 5 minutes (Vercel Cron on Pro, cron-job.org, crontab, Cloud Scheduler, or `npm run cron` locally). Each run:
+
+- releases unconfirmed holds after the hold time and alerts the team;
+- cancels requests whose time passed without a confirmed expert (or an answered new time) and apologises to the visitor with a link to book again;
+- sends the day-before reminder (from 9 am IST the day before, skipped if the call was confirmed in the last three hours) and the 1-hour reminder;
+- asks the expert to log the outcome 30 minutes after a call (catching up for up to 30 hours);
+- retries failed messages and Shopify code syncs.
 
 ### Security
 

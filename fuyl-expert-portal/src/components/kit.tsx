@@ -40,9 +40,9 @@ export function Panel({ className, children, ...props }: React.ComponentProps<"s
 
 export function PanelHeader({ title, aside, className }: { title: React.ReactNode; aside?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("mb-5 flex items-center justify-between gap-4", className)}>
-      <h2 className="text-[18px] font-semibold tracking-tight sm:text-[19px]">{title}</h2>
-      {aside ? <div className="shrink-0 text-sm text-muted-foreground">{aside}</div> : null}
+    <div className={cn("mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1", className)}>
+      <h2 className="min-w-0 text-[18px] font-semibold tracking-tight sm:text-[19px]">{title}</h2>
+      {aside ? <div className="min-w-0 text-sm text-muted-foreground">{aside}</div> : null}
     </div>
   );
 }
@@ -85,10 +85,6 @@ export function PageHeader({ eyebrow, title, actions }: { eyebrow?: React.ReactN
       {actions ? <div className="flex flex-wrap items-end gap-3">{actions}</div> : null}
     </header>
   );
-}
-
-export function SampleNote({ children = "Sample data shown for design review." }: { children?: React.ReactNode }) {
-  return <p className="mt-8 text-sm text-muted-foreground">{children}</p>;
 }
 
 /** Table cell helpers styled like the designs. */

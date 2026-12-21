@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { env } from "@/server/env";
 
 /**
  * The plain FUYL page frame visitors see (booking, booking links, feedback, help).
@@ -24,7 +25,7 @@ export function VisitorShell({ children, help = "/help" }: { children: React.Rea
           <Link href="/book" className="text-[30px] leading-none font-semibold tracking-[0.18em]">
             FUYL
           </Link>
-          <a href="https://fuyl.in" className="text-[17px] font-medium underline underline-offset-4">
+          <a href={env().STORE_URL} className="text-[17px] font-medium underline underline-offset-4">
             Shop Complete+
           </a>
         </div>

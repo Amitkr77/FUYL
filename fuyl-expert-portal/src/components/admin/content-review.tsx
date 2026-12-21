@@ -38,9 +38,10 @@ export function ContentReview({ id, status, checklist }: { id: string; status: C
           ))}
         </fieldset>
       ) : null}
-      {status !== "archived" ? (
+      {/* The comment only goes anywhere with Approve or Ask for changes, so the box shows only when those buttons do. */}
+      {reviewing || status === "approved" ? (
         <div className="space-y-2">
-          <Label htmlFor={`c-${id}`}>Comment to the expert {reviewing ? "(required to ask for changes)" : ""}</Label>
+          <Label htmlFor={`c-${id}`}>Comment to the expert (required to ask for changes)</Label>
           <Textarea id={`c-${id}`} value={comment} onChange={(e) => setComment(e.target.value)} rows={2} className="bg-white/70" />
         </div>
       ) : null}

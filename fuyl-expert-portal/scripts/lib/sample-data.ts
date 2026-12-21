@@ -173,7 +173,7 @@ export function createSampleDb(now: Date): Db {
   requests.push(
     { id: id("req"), visitor: visitor("Rohit M.", ["energy"], "Hindi"), slotStart: at(0, "18:20"), mode: "video", expertId: "exp-ananya", status: "confirmed", createdAt: at(1, "10:00"), meetLink: "https://meet.google.com/abc-defg-hij" },
     { id: id("req"), visitor: visitor("Sneha K.", ["gut_health"], "English"), slotStart: at(0, "19:00"), mode: "video", expertId: "exp-ananya", status: "confirmed", createdAt: at(1, "11:00"), meetLink: "https://meet.google.com/klm-nopq-rst" },
-    { id: id("req"), visitor: visitor("Imran S.", ["fitness_recovery"], "English"), slotStart: at(0, "19:40"), mode: "phone", expertId: "exp-ananya", status: "requested", createdAt: at(0, "08:00") },
+    { id: id("req"), visitor: visitor("Imran S.", ["fitness_recovery"], "English"), slotStart: at(-1, "19:40"), mode: "phone", expertId: "exp-ananya", status: "requested", createdAt: at(0, "08:00") },
   );
   const nextMon = (() => {
     for (let d = 1; d <= 7; d++) if (new Date(`${addDays(today, d)}T00:00:00Z`).getUTCDay() === 1) return d;

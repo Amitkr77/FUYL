@@ -135,7 +135,7 @@ export function PlanAndCodes({ expert, plans, sync = [], shopify = false }: { ex
           {(expert.extraCodes ?? []).map((c) => (
             <span key={c} className="inline-flex items-center gap-1 rounded-full bg-mint px-3 py-1 font-mono text-sm text-mint-ink">
               {c}
-              <button type="button" aria-label={`Remove ${c}`} onClick={() => run(() => removeExtraCode(expert.id, c))}>
+              <button type="button" aria-label={`Remove ${c}`} onClick={() => window.confirm(`Remove ${c}? Customers can no longer use it${shopify ? ", and it's deleted from Shopify" : ""}.`) && run(() => removeExtraCode(expert.id, c))}>
                 <X className="size-3.5" />
               </button>
             </span>

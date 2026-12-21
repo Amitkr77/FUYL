@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "sonner";
 import { useAction } from "@/components/use-action";
 import type { ContentItem } from "@/lib/domain/types";
 import { CONTENT_TAGS } from "@/lib/content";
@@ -46,6 +47,11 @@ export function ContentUpload({ item }: { item?: ContentItem }) {
             onSubmit={(e) => {
               e.preventDefault();
               const fd = new FormData(e.currentTarget);
+              const f = fd.get("file");
+              if (f instanceof File && f.size > CONTENT_LIMIT_MB * 1024 * 1024) {
+                toast.error(`That file is ${(f.size / 1024 / 1024).toFixed(1)} MB. Files can be up to ${CONTENT_LIMIT_MB} MB; for longer videos, add a link instead.`);
+                return;
+              }
               run(() => submitContent(fd), () => setOpen(false));
             }}
           >

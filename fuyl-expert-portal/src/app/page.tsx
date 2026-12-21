@@ -1,36 +1,48 @@
 import Link from "next/link";
-import { Logo } from "@/components/kit";
+import { VisitorShell } from "@/components/visitor/shell";
 
-const FACES = [
-  { href: "/dashboard", title: "Expert portal", body: "Dashboard, consultations and availability, earnings and codes, recommendations, content." },
-  { href: "/join", title: "Become a FUYL expert", body: "Profession, profile, documents, agreement and payout details." },
-  { href: "/book", title: "Book a free consultation", body: "The website widget visitors use to request a 20-minute call." },
+const PATHS = [
+  {
+    href: "/book",
+    title: "Book a free consultation",
+    body: "A free 20-minute call with a nutritionist, dietitian or doctor, in your language. Pick a time and we'll match you with an expert.",
+    cta: "Pick a time",
+  },
+  {
+    href: "/join",
+    title: "Become a FUYL expert",
+    body: "For nutritionists, dietitians, doctors, trainers, yoga instructors and coaches. Take consultation leads and earn on the orders you refer.",
+    cta: "Apply",
+  },
+  {
+    href: "/login",
+    title: "Expert sign in",
+    body: "See your consultations, codes, earnings and payouts.",
+    cta: "Sign in",
+  },
 ];
 
 export default function Home() {
   return (
-    <main className="min-h-dvh">
-      <div className="bg-forest px-6 py-6 text-white sm:px-10">
-        <Logo tagline="Expert partner programme" inline />
-      </div>
-      <div className="mx-auto max-w-5xl px-6 py-12 sm:px-10">
-        <h1 className="text-[34px] font-semibold tracking-tight sm:text-[42px]">FUYL Expert Partner Portal</h1>
-        <p className="mt-2 max-w-2xl text-[17px] text-muted-foreground">
-          Nutritionists, dietitians, doctors, trainers, yoga instructors and coaches take Free Consultation leads, share their code and
-          earn on every FUYL Complete+ order they drive.
-        </p>
-        <ul className="mt-10 grid gap-5 md:grid-cols-3">
-          {FACES.map((f) => (
-            <li key={f.href}>
-              <Link href={f.href} className="block h-full glass rounded-[20px] p-6 transition-colors hover:border-pine">
-                <span className="block text-[20px] font-semibold">{f.title}</span>
-                <span className="mt-2 block text-muted-foreground">{f.body}</span>
-                <span className="mt-5 block font-semibold text-pine">Open →</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </main>
+    <VisitorShell help="/help">
+      <h1 className="text-[34px] leading-[1.15] font-semibold tracking-[-0.025em] sm:text-[40px]">FUYL experts</h1>
+      <p className="mt-3 text-[18px] text-muted-foreground">Real people to help you eat and live better, and a programme for the experts who do it.</p>
+      <ul className="mt-8 space-y-4">
+        {PATHS.map((p) => (
+          <li key={p.href}>
+            <Link href={p.href} className="glass block rounded-[20px] p-6 transition-colors hover:border-pine">
+              <span className="block text-[21px] font-semibold">{p.title}</span>
+              <span className="mt-1.5 block text-[16px] text-muted-foreground">{p.body}</span>
+              <span className="mt-4 block font-semibold text-pine">{p.cta}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-10 text-center text-[14px] text-muted-foreground">
+        <Link href="/admin/login" className="underline underline-offset-4">
+          FUYL team sign in
+        </Link>
+      </p>
+    </VisitorShell>
   );
 }

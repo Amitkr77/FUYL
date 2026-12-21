@@ -203,6 +203,8 @@ export interface CalendarEventInput {
   minutes: number;
   attendees: string[];
   meet: boolean;
+  /** A meeting link FUYL pasted, shown as the event's location. */
+  location?: string;
 }
 
 /** The service account uses GOOGLE_CALENDAR_ID; a connected account uses its own main calendar. */
@@ -217,6 +219,7 @@ export async function createEvent(e: CalendarEventInput): Promise<{ eventId: str
     start: { dateTime: e.start.toISOString(), timeZone: "Asia/Kolkata" },
     end: { dateTime: end.toISOString(), timeZone: "Asia/Kolkata" },
     attendees: e.attendees.filter(Boolean).map((email) => ({ email })),
+    ...(e.location ? { location: e.location } : {}),
     guestsCanSeeOtherGuests: false,
     ...(e.meet ? { conferenceData: { createRequest: { requestId: e.requestId, conferenceSolutionKey: { type: "hangoutsMeet" } } } } : {}),
   });

@@ -1,3 +1,4 @@
+import { env } from "@/server/env";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,7 +10,7 @@ import { PayoutSummaryView } from "@/components/join/steps";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, Stat, td, th } from "@/components/kit";
 import { AcceptingToggle, AvailabilityTarget, BookingRules, Overrides, WeeklySchedule } from "@/components/portal/availability";
 import type { Weekday } from "@/lib/domain/types";
-import { dayMonthLong, formatDob, formatPhone, GENDER_LABEL, inr, monthYear, professionName } from "@/lib/format";
+import { dayMonthLong, PAYOUT_LABEL, formatDob, formatPhone, GENDER_LABEL, inr, monthYear, professionName } from "@/lib/format";
 import { DOC_LABEL } from "@/lib/signup";
 import { slotsInWindows } from "@/lib/slots";
 import { getExpertDetail } from "@/server/admin-queries";
@@ -45,7 +46,7 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
           </Link>
         }
         title={e.fullName || "(no name yet)"}
-        actions={<Pill tone={STATUS_TONE[e.status]}>{statusLabel(e.status)}</Pill>}
+        actions={<Pill tone={STATUS_TONE[e.status]}>{statusLabel(e.status, Boolean(e.rejectedAt))}</Pill>}
       />
       {e.statusNote ? <p className="mb-5 rounded-xl bg-ember-wash p-4 text-ember-ink">Note: {e.statusNote}</p> : null}
       {e.reviewNote && e.status === "changes_requested" ? <p className="mb-5 rounded-xl bg-ember-wash p-4 text-ember-ink">Changes asked for: {e.reviewNote}</p> : null}
@@ -161,7 +162,7 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                 ) : null}
                 <PlanAndCodes expert={e} plans={d.plans} sync={d.codeSync} shopify={d.shopify} />
                 <p className="mt-4 text-sm text-muted-foreground">
-                  Link: fuyl.in/?ref={e.refSlug} · {stats.content} approved content items ·{" "}
+                  Link: {env().STORE_URL.replace(/^https?:\/\//, "").replace(/\/$/, "")}/?ref={e.refSlug} · {stats.content} approved content items ·{" "}
                   <Link href={`/admin/orders?expert=${e.id}`} className="text-pine hover:underline">
                     their orders
                   </Link>
@@ -216,7 +217,7 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                         </Link>
                       </td>
                       <td className={`${td} text-right tabular`}>{inr(p.net)}</td>
-                      <td className={td}>{p.status}</td>
+                      <td className={td}>{PAYOUT_LABEL[p.status]}</td>
                     </tr>
                   ))}
                 </tbody>

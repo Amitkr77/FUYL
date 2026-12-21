@@ -1,8 +1,9 @@
 "use client";
 
 import { CheckCircle2, Download, FileText, Loader2, Printer, Trash2, Upload } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { useSafeTransition } from "@/components/use-action";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -60,10 +61,15 @@ export function DocumentsStep({
 
 function DocRow({ type, required, files, locked }: { type: DocumentType; required: boolean; files: ExpertDocument[]; locked: boolean }) {
   const input = useRef<HTMLInputElement>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const has = files.length > 0;
 
   const upload = (file: File) => {
+    if (file.size > DOC_LIMIT_MB * 1024 * 1024) {
+      toast.error(`That file is ${(file.size / 1024 / 1024).toFixed(1)} MB. Documents can be up to ${DOC_LIMIT_MB} MB; try a smaller scan or photo.`);
+      if (input.current) input.current.value = "";
+      return;
+    }
     const fd = new FormData();
     fd.set("type", type);
     fd.set("file", file);
@@ -221,7 +227,7 @@ export function AgreementStep({
   const [ticked, setTicked] = useState<string[]>([]);
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const hasTerms = Boolean(plan?.terms?.trim());
   const current = acceptedVersion === agreement.version && termsAccepted;
   const all = agreement.clauses.every((c) => ticked.includes(c.id)) && (!hasTerms || ticked.includes("plan_terms"));
@@ -364,9 +370,20 @@ export function PayoutSummaryView({ payout }: { payout: PayoutSummary }) {
   );
 }
 
-export function PayoutForm({ payout, onSaved, submitLabel = "Save payout details" }: { payout: PayoutSummary | null; onSaved?: () => void; submitLabel?: string }) {
+export function PayoutForm({
+  payout,
+  tds,
+  onSaved,
+  submitLabel = "Save payout details",
+}: {
+  payout: PayoutSummary | null;
+  /** The current TDS settings, for the note under the form. */
+  tds: { percent: number; threshold: number };
+  onSaved?: () => void;
+  submitLabel?: string;
+}) {
   const [method, setMethod] = useState<"upi" | "bank">(payout?.method ?? "upi");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const form = useRef<HTMLFormElement>(null);
 
   return (
@@ -445,7 +462,7 @@ export function PayoutForm({ payout, onSaved, submitLabel = "Save payout details
           <Input id="billingAddress" name="billingAddress" defaultValue={payout?.billingAddress} maxLength={300} autoComplete="street-address" className={inputCls} />
         </div>
       </div>
-      <p className="text-[15px] text-muted-foreground">Your PAN and account number are stored encrypted. FUYL deducts 2% TDS under section 194H and issues a monthly statement.</p>
+      <p className="text-[15px] text-muted-foreground">Your PAN and account number are stored encrypted. FUYL deducts {tdsText(tds)} (section 194H), and sends a statement with every payout.</p>
       <Button type="submit" size="xl" disabled={pending} className="h-14 rounded-xl px-7">
         {pending ? "Saving…" : submitLabel}
       </Button>
@@ -453,7 +470,7 @@ export function PayoutForm({ payout, onSaved, submitLabel = "Save payout details
   );
 }
 
-export function PayoutStep({ payout, locked, onSaved }: { payout: PayoutSummary | null; locked: boolean; onSaved: () => void }) {
+export function PayoutStep({ payout, tds, locked, onSaved }: { payout: PayoutSummary | null; tds: { percent: number; threshold: number }; locked: boolean; onSaved: () => void }) {
   const [editing, setEditing] = useState(!payout);
   return (
     <StepCard title="Payout details" intro="Where FUYL sends your monthly commission.">
@@ -471,6 +488,7 @@ export function PayoutStep({ payout, locked, onSaved }: { payout: PayoutSummary 
       ) : (
         <PayoutForm
           payout={payout}
+          tds={tds}
           submitLabel="Save and continue"
           onSaved={() => {
             setEditing(false);

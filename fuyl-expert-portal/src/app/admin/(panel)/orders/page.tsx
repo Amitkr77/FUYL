@@ -14,6 +14,7 @@ const RULE: Record<string, string> = {
   consultation_lead: "Consultation lead",
   repeat: "Repeat customer",
   manual: "Set by admin",
+  self_order_blocked: "Self-order (blocked)",
   none: "No match",
 };
 const STATUS_TONE: Record<string, Tone> = { pending: "pending", approved: "approved", paid: "solid", reversed: "danger", unattributed: "neutral" };
@@ -34,7 +35,7 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : u
 async function Orders({ searchParams }: { searchParams: PageProps<"/admin/orders">["searchParams"] }) {
   const sp = await searchParams;
   const f = { expert: one(sp.expert), rule: one(sp.rule), days: one(sp.days), q: one(sp.q) };
-  const { rows, totals, experts, days } = await getOrders(f);
+  const { rows, totals, experts, assignable, days } = await getOrders(f);
   const field = "h-11 rounded-xl border border-line bg-white/70 px-3 text-[15px]";
   return (
     <>
@@ -140,7 +141,7 @@ async function Orders({ searchParams }: { searchParams: PageProps<"/admin/orders
                   <td className={td}>
                     <Pill tone={o.state === "returned" ? "danger" : (STATUS_TONE[o.status] ?? "neutral")}>{o.state === "returned" ? "Returned" : o.status}</Pill>
                   </td>
-                  <td className={td}>{o.paidOutIn || o.payoutId ? null : <OrderReassign orderId={o.id} storeOrderId={o.storeOrderId} current={o.expertId} experts={experts} />}</td>
+                  <td className={td}>{o.paidOutIn || o.payoutId ? null : <OrderReassign orderId={o.id} storeOrderId={o.storeOrderId} current={o.expertId} experts={assignable} />}</td>
                 </tr>
               ))}
             </tbody>

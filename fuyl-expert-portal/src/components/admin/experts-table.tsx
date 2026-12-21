@@ -11,7 +11,7 @@ export const STATUS_TONE: Record<string, Tone> = {
   paused: "pending",
   suspended: "danger",
 };
-export const statusLabel = (s: string) => s.replace("_", " ").replace(/^\w/, (c) => c.toUpperCase());
+export const statusLabel = (s: string, rejected?: boolean) => (rejected && s === "suspended" ? "Not approved" : s.replace("_", " ").replace(/^\w/, (c) => c.toUpperCase()));
 
 export function ExpertsTable({ rows, review = false }: { rows: ExpertListRow[]; review?: boolean }) {
   if (!rows.length) return <p className="py-8 text-center text-muted-foreground">Nobody here.</p>;
@@ -42,7 +42,7 @@ export function ExpertsTable({ rows, review = false }: { rows: ExpertListRow[]; 
               </td>
               <td className={td}>{professionName(r)}</td>
               <td className={td}>
-                <Pill tone={STATUS_TONE[r.status]}>{statusLabel(r.status)}</Pill>
+                <Pill tone={STATUS_TONE[r.status]}>{statusLabel(r.status, r.rejected)}</Pill>
               </td>
               {review ? (
                 <td className={td}>{r.submittedAt ? dayMonthLong(r.submittedAt) : "—"}</td>

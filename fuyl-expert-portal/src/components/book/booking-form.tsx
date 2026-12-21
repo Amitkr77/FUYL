@@ -2,6 +2,7 @@
 
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,6 @@ import { clock12, GOAL_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requestConsultation, sendOtp } from "@/server/actions";
 
-/** Promised confirmation time. Open decision in the spec ("booking hold time"); confirm with ops. */
-const CONFIRM_WITHIN = "4 working hours";
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LANGUAGES = ["English", "Hindi", "Marathi", "Gujarati", "Tamil", "Telugu", "Kannada", "Malayalam", "Bengali"];
@@ -37,7 +36,9 @@ const chip = (on: boolean) =>
     on ? "border-pine bg-mint text-forest" : "border-line bg-white/70 hover:border-sage",
   );
 
-export function BookingForm({ days }: { days: PoolDay[] }) {
+/** `confirmWithin`: the promise from Admin → Settings, e.g. "4 working hours". */
+export function BookingForm({ days, confirmWithin }: { days: PoolDay[]; confirmWithin: string }) {
+  const router = useRouter();
   const firstOpen = days.findIndex((d) => d.slots.length);
   const [dayIdx, setDayIdx] = useState(Math.max(firstOpen, 0));
   const [slot, setSlot] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export function BookingForm({ days }: { days: PoolDay[] }) {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
-  const [gender, setGender] = useState<(typeof GENDERS)[number][0]>("female");
+  const [gender, setGender] = useState<(typeof GENDERS)[number][0] | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [language, setLanguage] = useState("English");
   const [consent, setConsent] = useState(false);
@@ -65,8 +66,9 @@ export function BookingForm({ days }: { days: PoolDay[] }) {
         <CheckCircle2 className="mx-auto size-14 text-pine" aria-hidden />
         <h2 className="mt-4 text-[26px] font-semibold">Request received</h2>
         <p className="mt-2 text-[17px] text-muted-foreground">
-          We&apos;re holding <strong className="text-foreground">{done.when}</strong> for you while we match you with the right expert. You&apos;ll
-          get their name and a video link on WhatsApp and email once they confirm.
+          You asked for <strong className="text-foreground">{done.when}</strong>. We&apos;re matching you with the right expert and will send
+          their name and a video link on WhatsApp and email, usually within {confirmWithin}. If we can&apos;t make that time, we&apos;ll tell you
+          and help you pick another.
         </p>
         <p className="mt-5 text-[16px] text-muted-foreground">
           Something not right?{" "}
@@ -81,9 +83,15 @@ export function BookingForm({ days }: { days: PoolDay[] }) {
   const submit = () =>
     start(async () => {
       if (!chosen) return void toast.error("Pick a time first.");
+      if (!gender) return void toast.error("Choose an option for gender (\"Prefer not to say\" is fine).");
       const r = await requestConsultation({ slotStart: chosen.start, name, email, phone, otp, gender, goals, language, consent: consent as true });
-      if (r.ok) setDone({ when: whenLabel, id: r.id });
-      else toast.error(r.error);
+      if (r.ok) return void setDone({ when: whenLabel, id: r.id });
+      toast.error(r.error);
+      if (r.error.startsWith("Someone just took that slot")) {
+        // Show the times that are actually still free.
+        setSlot(null);
+        router.refresh();
+      }
     });
 
   const inputCls = "h-16 rounded-2xl bg-white/70 px-6 text-[18px]";
@@ -148,7 +156,7 @@ export function BookingForm({ days }: { days: PoolDay[] }) {
             })}
           </div>
         ) : (
-          <p className="mt-4 rounded-2xl bg-sand p-5 text-muted-foreground">No free times left in the next two weeks. Please check back soon.</p>
+          <p className="mt-4 rounded-2xl bg-sand p-5 text-muted-foreground">No free times on this day. Pick another day, or check back soon.</p>
         )}
       </section>
 
@@ -240,7 +248,7 @@ export function BookingForm({ days }: { days: PoolDay[] }) {
           {pending ? "Sending…" : chosen ? `Request ${whenLabel}` : "Pick a time to continue"}
         </Button>
         <p className="mt-4 text-center text-[15px] leading-relaxed text-muted-foreground">
-          Your slot is held while we assign an expert. We&apos;ll confirm with your expert&apos;s name on WhatsApp and email within {CONFIRM_WITHIN}.
+          We&apos;ll match you with an expert and confirm their name on WhatsApp and email, usually within {confirmWithin}.
         </p>
       </div>
     </form>

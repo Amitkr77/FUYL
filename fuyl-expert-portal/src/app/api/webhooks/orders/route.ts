@@ -58,7 +58,13 @@ export async function POST(req: Request) {
         ? { kind: "delivered", storeOrderId: parsed.order.id, at: new Date(parsed.order.at) }
         : { kind: "returned", storeOrderId: parsed.order.id, at: new Date(parsed.order.at) };
   try {
-    return Response.json({ ok: true, ...(await ingestOrderEvent(ev, "store")) });
+    const result = await ingestOrderEvent(ev, "store");
+    if (result.status === "unknown_order") {
+      // Delivered or returned before the order itself reached us: ask the store to retry later.
+      await forgetDelivery(parsed.id, "store");
+      return Response.json({ ok: false, error: "Order not found yet; retry later" }, { status: 409 });
+    }
+    return Response.json({ ok: true, ...result });
   } catch (err) {
     await forgetDelivery(parsed.id, "store");
     console.error("[webhook:orders]", err);

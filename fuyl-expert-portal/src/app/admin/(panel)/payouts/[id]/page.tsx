@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BatchActions, PayoutRowActions } from "@/components/admin/payout-actions";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, Stat, td, th } from "@/components/kit";
-import { dayMonthLong, inr, monthYear } from "@/lib/format";
+import { dayMonthLong, inr, monthYear, PAYOUT_LABEL } from "@/lib/format";
 import { getBatch } from "@/server/admin-queries";
 
 export const metadata: Metadata = { title: "Payout batch" };
@@ -79,7 +79,7 @@ async function Batch({ params }: { params: PageProps<"/admin/payouts/[id]">["par
                   <td className={`${td} text-right tabular`}>{inr(p.tds)}</td>
                   <td className={`${td} text-right font-semibold tabular`}>{inr(p.net)}</td>
                   <td className={td}>
-                    <Pill tone={p.status === "paid" ? "solid" : p.status === "failed" ? "danger" : p.status === "approved" ? "approved" : "pending"}>{p.status}</Pill>
+                    <Pill tone={p.status === "paid" ? "solid" : p.status === "failed" ? "danger" : p.status === "approved" ? "approved" : "pending"}>{PAYOUT_LABEL[p.status]}</Pill>
                     {p.utr ? <span className="block font-mono text-[13px]">{p.utr}</span> : null}
                     {p.failureReason ? <span className="block text-[13px] text-rose-ink">{p.failureReason}</span> : null}
                   </td>

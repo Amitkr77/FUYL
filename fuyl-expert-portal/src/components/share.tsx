@@ -4,10 +4,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const REF_BASE = "fuyl.in/?ref=";
+/** The referral link without "https://", for display. */
 
-export function shareText(code: string, slug: string) {
-  return `I recommend FUYL Complete+ to my clients. Use my code ${code} for a discount, or order here: https://${REF_BASE}${slug}\n\n(I'm a paid FUYL expert partner.)`;
+export function shareText(code: string, url: string) {
+  return `I recommend FUYL Complete+ to my clients. Use my code ${code} for a discount, or order here: ${url}\n\n(I'm a paid FUYL expert partner.)`;
 }
 
 async function copy(text: string, label: string) {
@@ -31,17 +31,17 @@ export function CopyButton({ text, label = "Copied", children = "Copy", ...props
 
 export function WhatsAppShareButton({
   code,
-  slug,
+  url,
   children = "Share on WhatsApp",
   className,
   ...props
-}: Props & { code: string; slug: string }) {
+}: Props & { code: string; url: string }) {
   return (
     <Button
       type="button"
       size="xl"
       className={cn(className)}
-      onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(shareText(code, slug))}`, "_blank", "noopener")}
+      onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(shareText(code, url))}`, "_blank", "noopener")}
       {...props}
     >
       {children}
@@ -49,21 +49,22 @@ export function WhatsAppShareButton({
   );
 }
 
-export function ShareLinkButton({ code, slug, ...props }: Props & { code: string; slug: string }) {
+export function ShareLinkButton({ code, url, ...props }: Props & { code: string; url: string }) {
   return (
     <Button
       type="button"
       variant="outline"
       size="xl"
       onClick={async () => {
-        const url = `https://${REF_BASE}${slug}`;
         if (navigator.share) {
           try {
-            await navigator.share({ title: "FUYL Complete+", text: shareText(code, slug), url });
-            return;
-          } catch {
-            /* cancelled: fall through to copy */
+            await navigator.share({ title: "FUYL Complete+", text: shareText(code, url), url });
+          } catch (err) {
+            // The person closed the share sheet: do nothing. Anything else: copy instead.
+            if (err instanceof DOMException && err.name === "AbortError") return;
+            copy(url, "Link");
           }
+          return;
         }
         copy(url, "Link");
       }}

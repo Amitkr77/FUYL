@@ -15,7 +15,8 @@ async function Sidebar() {
   await connectDB();
   const [applications, queue, content, support] = await Promise.all([
     ExpertModel.countDocuments({ status: "under_review" }),
-    RequestModel.countDocuments({ status: { $in: ["requested", "reassigned"] } }),
+    // Same count as the queue's Open tab: requests to confirm plus new times waiting on the visitor.
+    RequestModel.countDocuments({ status: { $in: ["requested", "reassigned", "rescheduled"] } }),
     ContentModel.countDocuments({ status: { $in: ["submitted", "in_review"] } }),
     SupportModel.countDocuments({ status: "open" }),
   ]);

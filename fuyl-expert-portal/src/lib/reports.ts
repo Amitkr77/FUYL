@@ -40,7 +40,7 @@ export const revenuePerLead = (r: Pick<ScoreRow, "revenue" | "assigned">) => (r.
 
 export function flagsFor(r: ScoreRow): Flag[] {
   const f: Flag[] = [];
-  if (!r.agreementCurrent) f.push({ level: "warn", text: "Hasn't accepted the latest agreement", action: "Payouts are on hold until they accept. Send a reminder." });
+  if (!r.agreementCurrent) f.push({ level: "warn", text: "Hasn't accepted the latest agreement", action: "Payouts are on hold until they accept. Send a reminder from Agreements." });
   if (r.consultationsOptIn && r.status === "active" && r.openSlotsNext7 === 0)
     f.push({ level: "warn", text: "No open consultation slots in the next 7 days", action: "Ask them to add hours, or turn off Free Consultations for now." });
   if (r.completed + r.noShow >= 5 && showRate(r) < 70)

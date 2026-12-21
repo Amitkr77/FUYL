@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, SampleNote, td, th, type Tone } from "@/components/kit";
+import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, td, th, type Tone } from "@/components/kit";
 import { AcceptingToggle, BookingRules, Overrides, WeeklySchedule } from "@/components/portal/availability";
 import { OutcomeButton } from "@/components/portal/outcome";
 import type { ConsultationRequest } from "@/lib/domain/types";
@@ -9,6 +9,9 @@ import { CONSULT_LABEL, GOAL_LABEL, inr, time12, weekdayDay, weekdayLong } from 
 import { istDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { getConsultations } from "@/server/queries";
+
+/** For the expert, a reassigned request is simply waiting for FUYL, and a rescheduled one for the visitor. */
+const consultLabel = (s: ConsultationRequest["status"]) => (s === "reassigned" ? CONSULT_LABEL.requested : s === "rescheduled" ? "New time offered" : CONSULT_LABEL[s]);
 
 export const metadata: Metadata = { title: "Consultations and availability" };
 
@@ -24,7 +27,7 @@ const TONE: Record<ConsultationRequest["status"], Tone> = {
   requested: "pending",
   confirmed: "confirmed",
   rescheduled: "info",
-  reassigned: "neutral",
+  reassigned: "pending",
   cancelled: "neutral",
   completed: "solid",
   no_show: "danger",
@@ -57,11 +60,28 @@ async function Consultations({ searchParams }: { searchParams: PageProps<"/consu
   return (
     <>
       <PageHeader
-        eyebrow="Free Consultations are 20 minutes. Visitors only see slots you open here."
-        title="Consultations and availability"
-        actions={<AcceptingToggle accepting={av.acceptingConsultations} />}
+        eyebrow={d.pool.consulting ? "Free Consultations are 20 minutes. Visitors only see slots you open here." : "Your Free Consultation history"}
+        title={d.pool.consulting ? "Consultations and availability" : "Consultations"}
+        actions={d.pool.consulting ? <AcceptingToggle accepting={av.acceptingConsultations} /> : undefined}
       />
 
+      {d.pool.reason ? (
+        <p className={cn("mb-6 rounded-2xl px-5 py-4 text-[16px]", d.pool.consulting ? "bg-ember-wash text-ember-ink" : "glass")}>
+          <span className="font-semibold">{d.pool.consulting ? "Visitors can't book you right now. " : ""}</span>
+          {d.pool.reason}
+          {d.pool.consulting && d.pool.reason.includes("Edit profile") ? (
+            <>
+              {" "}
+              <Link href="/profile/edit" className="font-semibold underline underline-offset-4">
+                Edit profile
+              </Link>
+            </>
+          ) : null}
+        </p>
+      ) : null}
+
+      {d.pool.consulting ? (
+      <>
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Panel>
           <PanelHeader title="Weekly schedule" aside="Times in IST" />
@@ -83,7 +103,7 @@ async function Consultations({ searchParams }: { searchParams: PageProps<"/consu
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <h2 className="text-[21px] font-semibold tracking-tight">Your slots on {weekdayLong(d.board.dateIso)}</h2>
           <ul className="flex flex-wrap gap-5 text-[15px] text-muted-foreground">
-            <li className="flex items-center gap-2"><span className="size-4 rounded border border-forest/25/40 bg-white/70" />Open</li>
+            <li className="flex items-center gap-2"><span className="size-4 rounded border border-forest/30 bg-white/70" />Open</li>
             <li className="flex items-center gap-2"><span className="size-4 rounded bg-ember-soft" />Requested, held</li>
             <li className="flex items-center gap-2"><span className="size-4 rounded bg-forest" />Confirmed</li>
           </ul>
@@ -116,7 +136,7 @@ async function Consultations({ searchParams }: { searchParams: PageProps<"/consu
                 key={s.time}
                 className={cn(
                   "grid h-14 place-items-center rounded-xl text-[17px] font-semibold tabular",
-                  s.state === "open" && "border border-forest/25/30 bg-white/70",
+                  s.state === "open" && "border border-forest/25 bg-white/70",
                   s.state === "held" && "bg-ember-soft text-ember-ink",
                   s.state === "confirmed" && "bg-forest text-white",
                 )}
@@ -131,6 +151,8 @@ async function Consultations({ searchParams }: { searchParams: PageProps<"/consu
           {av.rules.bufferMinutes ? ` with a ${av.rules.bufferMinutes}-minute gap, so a new slot starts every ${step} minutes.` : " back to back."}
         </p>
       </Panel>
+      </>
+      ) : null}
 
       <Panel className="mt-6">
         <PanelHeader title="Consultations" />
@@ -161,14 +183,18 @@ async function Consultations({ searchParams }: { searchParams: PageProps<"/consu
                         {r.visitor.goals.map((g) => GOAL_LABEL[g]).join(", ")}, {r.visitor.language}
                       </td>
                       <td className={td}>
-                        <Pill tone={TONE[r.status]}>{CONSULT_LABEL[r.status]}</Pill>
+                        <Pill tone={TONE[r.status]}>{consultLabel(r.status)}</Pill>
                       </td>
                       <td className={td}>
                         {r.status !== "completed" ? "—" : order ? <Pill tone="ordered">Ordered</Pill> : "Not yet"}
                       </td>
                       <td className={td}>
-                        {r.status === "requested" ? (
-                          <span className="text-muted-foreground">FUYL will call you</span>
+                        {r.status === "requested" || r.status === "reassigned" ? (
+                          <span className="text-muted-foreground">FUYL will confirm with you</span>
+                        ) : r.status === "rescheduled" ? (
+                          <span className="text-muted-foreground">
+                            {r.proposedSlotStart ? `New time offered: ${when({ ...r, slotStart: r.proposedSlotStart }, now)}. ` : ""}Waiting for the visitor
+                          </span>
                         ) : r.status === "confirmed" && !started ? (
                           <a href={calendarLink(r)} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4 hover:text-pine">
                             Add to calendar
@@ -195,7 +221,6 @@ async function Consultations({ searchParams }: { searchParams: PageProps<"/consu
           </div>
         )}
       </Panel>
-      <SampleNote />
     </>
   );
 }

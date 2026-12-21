@@ -1,4 +1,4 @@
-import { Bell, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/kit";
@@ -62,9 +62,6 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           <Logo tagline="Expert" inline />
         </Link>
         <div className="flex items-center gap-2">
-          <span className="grid size-11 place-items-center rounded-full bg-white/70 ring-1 ring-white" aria-label="Notifications">
-            <Bell className="size-5" aria-hidden />
-          </span>
           <form action={logout}>
             <button type="submit" className="grid size-11 place-items-center rounded-full bg-white/70 ring-1 ring-white" aria-label="Sign out">
               <LogOut className="size-5" aria-hidden />

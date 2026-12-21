@@ -23,7 +23,13 @@ export async function POST(req: Request) {
   const ev = fromShopify(topic, body);
   if (!ev) return Response.json({ ok: true, ignored: topic });
   try {
-    return Response.json({ ok: true, ...(await ingestOrderEvent(ev, "shopify")) });
+    const result = await ingestOrderEvent(ev, "shopify");
+    if (result.status === "unknown_order") {
+      // Delivered or returned before the order itself reached us: ask the store to retry later.
+      if (id) await forgetDelivery(id, "shopify");
+      return Response.json({ ok: false, error: "Order not found yet; retry later" }, { status: 409 });
+    }
+    return Response.json({ ok: true, ...result });
   } catch (err) {
     // Let Shopify retry: forget this delivery so the retry is processed.
     if (id) await forgetDelivery(id, "shopify");

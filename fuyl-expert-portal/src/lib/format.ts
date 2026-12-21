@@ -85,6 +85,9 @@ export function formatDob(iso?: string): string {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
+export const BATCH_LABEL: Record<"draft" | "approved" | "paid" | "closed", string> = { draft: "Draft", approved: "Approved, paying", paid: "Paid", closed: "Closed" };
+export const PAYOUT_LABEL: Record<"draft" | "approved" | "paid" | "failed", string> = { draft: "Draft", approved: "To pay", paid: "Paid", failed: "Failed" };
+
 export const SOURCE_LABEL: Record<OrderSource, string> = {
   code: "Your code",
   link: "Your link",
@@ -110,3 +113,4 @@ export const CONTENT_LABEL: Record<ContentStatus, string> = {
   published: "Published",
   archived: "Archived",
 };
+export const shortLink = (url: string) => url.replace(/^https?:\/\//, "");

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { GenerateBatch } from "@/components/admin/payout-actions";
 import { PageHeader, PageSkeleton, Panel, Pill, td, th } from "@/components/kit";
-import { dayMonthLong, inr, monthYear } from "@/lib/format";
+import { BATCH_LABEL, dayMonthLong, inr, monthYear } from "@/lib/format";
 import { getBatches } from "@/server/admin-queries";
 
 export const metadata: Metadata = { title: "Payouts" };
@@ -18,7 +18,7 @@ export default function PayoutsPage() {
 
 async function Batches() {
   const { batches, payoutDay } = await getBatches();
-  const open = batches.find((b) => b.status !== "paid");
+  const open = batches.find((b) => b.status === "draft" || b.status === "approved");
   return (
     <>
       <PageHeader
@@ -60,7 +60,7 @@ async function Batches() {
                     </Link>
                   </td>
                   <td className={td}>
-                    <Pill tone={b.status === "paid" ? "solid" : b.status === "approved" ? "approved" : "pending"}>{b.status === "draft" ? "Draft" : b.status === "approved" ? "Approved, paying" : "Paid"}</Pill>
+                    <Pill tone={b.status === "paid" ? "solid" : b.status === "approved" ? "approved" : b.status === "closed" ? "neutral" : "pending"}>{BATCH_LABEL[b.status]}</Pill>
                   </td>
                   <td className={`${td} text-right tabular`}>
                     {b.count}

@@ -61,6 +61,8 @@ export function supportVars(s: SupportRequest, expertName?: string) {
     category: SUPPORT_CATEGORY_LABEL[s.category],
     message: s.message,
     bookingLine: booking ? `\nConsultation: ${booking}` : "",
+    /** One-line booking for WhatsApp, which can't carry new lines. */
+    booking: booking || "none",
     urgentTag: s.urgent ? "URGENT · " : "",
     link: supportLink(s.id),
   };

@@ -77,7 +77,7 @@ export function StatementView({ s }: { s: Statement }) {
               </tr>
               <tr className="bg-sand">
                 <td className={`${td} text-[17px] font-semibold`} colSpan={5}>
-                  Paid to you
+                  {p.status === "paid" ? "Paid to you" : "Net payable"}
                 </td>
                 <td className={`${td} text-right text-[17px] font-semibold tabular`}>{inr(p.net)}</td>
               </tr>

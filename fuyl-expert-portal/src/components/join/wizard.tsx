@@ -2,8 +2,9 @@
 
 import { CheckCircle2, Circle, Clock } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
+import { useSafeTransition } from "@/components/use-action";
 import { Button } from "@/components/ui/button";
 import type { Profession } from "@/lib/domain/types";
 import { maskPhone } from "@/lib/phone";
@@ -28,7 +29,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
   const firstOpen = locked ? 4 : Math.max(0, stepDone.findIndex((d) => !d));
   const [step, setStep] = useState(firstOpen === -1 ? 4 : firstOpen);
   const [profession, setProfession] = useState<Profession>(expert.profession);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   const go = (i: number) => {
     setStep(i);
@@ -86,6 +87,13 @@ export function JoinWizard({ data }: { data: SignupData }) {
         })}
       </ol>
 
+      {step < 4 && expert.email && !expert.emailVerifiedAt ? (
+        <p className="glass mb-6 rounded-2xl px-5 py-4 text-[15px]">
+          <span className="font-semibold">Confirm {expert.email}</span>: we sent a link to it. You can keep going; the application is sent once it&apos;s confirmed.{" "}
+          <ResendVerification devLink={data.verifyLink} />
+        </p>
+      ) : null}
+
       {step === 0 ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
           <ProfileForm
@@ -121,6 +129,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
       {step === 3 ? (
         <PayoutStep
           payout={payout}
+          tds={agreement.tds}
           locked={locked}
           onSaved={() => {
             router.refresh();
@@ -157,7 +166,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
           </ul>
           {expert.email && !expert.emailVerifiedAt ? (
             <p className="mt-4">
-              <ResendVerification />
+              <ResendVerification devLink={data.verifyLink} />
             </p>
           ) : null}
           {locked ? null : (

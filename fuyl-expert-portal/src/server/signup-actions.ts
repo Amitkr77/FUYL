@@ -19,7 +19,7 @@ import { deleteFile, MAX_FILE_BYTES, putFile, sniffType, type StoredFile } from 
 import { AcceptanceModel, AdminModel, DocumentModel, ExpertModel, type PayoutDoc } from "./models";
 import { issueOtp, verifyOtp } from "./otp";
 import { currentAgreement, defaultPlanFor, planById } from "./queries";
-import { rateLimit, requestMeta } from "./rate-limit";
+import { rateLimitShared, requestMeta } from "./rate-limit";
 import { requireExpert } from "./session";
 
 const EDITABLE: Expert["status"][] = ["draft", "changes_requested"];
@@ -82,7 +82,7 @@ const DOC_TYPES = ["degree", "registration", "pan", "aadhaar", "other"] as const
 export async function uploadDocument(form: FormData): Promise<ActionResult> {
   const e = await draftExpert();
   if ("error" in e) return { ok: false, error: e.error };
-  if (!rateLimit(`upload:${e.id}`, 30, 60 * 60_000).ok) return { ok: false, error: "Too many uploads. Please try again later." };
+  if (!(await rateLimitShared(`upload:${e.id}`, 30, 60 * 60_000)).ok) return { ok: false, error: "Too many uploads. Please try again later." };
 
   const type = z.enum(DOC_TYPES).safeParse(form.get("type"));
   const file = form.get("file");
@@ -265,7 +265,7 @@ export async function resendVerification(): Promise<ActionResult> {
   const e = await requireExpert();
   if (!e.email) return { ok: false, error: "Add your email in your profile first." };
   if (e.emailVerifiedAt) return { ok: true, message: "Your email is already confirmed." };
-  if (!rateLimit(`verify:${e.id}`, 5, 60 * 60_000).ok) return { ok: false, error: "Please wait a while before asking again." };
+  if (!(await rateLimitShared(`verify:${e.id}`, 5, 60 * 60_000)).ok) return { ok: false, error: "Please wait a while before asking again." };
   await sendVerification(e);
   return { ok: true, message: `Link sent to ${e.email}` };
 }

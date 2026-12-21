@@ -10,7 +10,9 @@ import { maskPhone } from "@/lib/phone";
 import type { CommissionPlan } from "@/lib/domain/types";
 import { dayMonthLong, formatDob, formatPhone, GENDER_LABEL, inr, professionName } from "@/lib/format";
 import { planTermsPending } from "@/lib/signup";
-import { currentAgreement, getMe, getPayoutSummary } from "@/server/queries";
+import { devVerifyLink } from "@/server/email-verify";
+import { currentAgreement, getMe, getPayoutSummary, leadPool } from "@/server/queries";
+import { getSettings } from "@/server/settings";
 
 export const metadata: Metadata = { title: "Profile and agreement" };
 
@@ -45,13 +47,15 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 async function Profile() {
-  const [{ expert: e, plan }, payout, agreement] = await Promise.all([getMe(), getPayoutSummary(), currentAgreement()]);
+  const [{ expert: e, plan }, payout, agreement, settings] = await Promise.all([getMe(), getPayoutSummary(), currentAgreement(), getSettings()]);
   const termsPending = planTermsPending(e, plan);
+  const pool = leadPool(e);
+  const verifyLink = e.email && !e.emailVerifiedAt ? await devVerifyLink(e.id) : undefined;
   const outdated = e.agreementVersion !== agreement.version || termsPending;
   return (
     <>
       <PageHeader
-        eyebrow={`fuyl.in/experts/${e.refSlug}`}
+        eyebrow={`Your code ${e.code}`}
         title="Profile and agreement"
         actions={
           <>
@@ -62,6 +66,20 @@ async function Profile() {
           </>
         }
       />
+      {e.status === "paused" ? (
+        <div className="mb-6 rounded-2xl bg-ember-wash px-5 py-4 text-[16px] text-ember-ink">
+          <p className="font-semibold">FUYL has paused your account</p>
+          <p className="mt-1">
+            You won&apos;t get new Free Consultation leads while paused. Your code and link still work, and commission you earn is still paid. FUYL resumes
+            accounts; if you have questions, write to{" "}
+            <a href={`mailto:${settings.supportEmail}`} className="font-semibold underline">
+              {settings.supportEmail}
+            </a>
+            .
+          </p>
+          {e.statusNote ? <p className="mt-2">Note from FUYL: {e.statusNote}</p> : null}
+        </div>
+      ) : null}
       {outdated ? (
         <div className="mb-6">
           <ReacceptAgreement agreement={agreement} plan={plan} termsAccepted={!termsPending} acceptedVersion={e.agreementVersion} fullName={e.fullName} phoneMasked={maskPhone(e.phone)} />
@@ -88,7 +106,7 @@ async function Profile() {
                     {e.email}
                     {e.emailVerifiedAt ? null : (
                       <span className="block">
-                        <ResendVerification />
+                        <ResendVerification devLink={verifyLink} />
                       </span>
                     )}
                   </>
@@ -100,7 +118,19 @@ async function Profile() {
             <Row k="Gender" v={e.gender ? `${GENDER_LABEL[e.gender]} (not shown publicly)` : undefined} />
             <Row k="Instagram" v={e.instagram} />
             <Row k="Website" v={e.website} />
-            <Row k="Free Consultations" v={e.consultationsOptIn ? "Taking FUYL leads" : "Not taking leads"} />
+            <Row
+              k="Free Consultations"
+              v={
+                pool.inPool ? (
+                  "Taking FUYL leads"
+                ) : (
+                  <>
+                    Not taking leads
+                    <span className="block text-[14px] font-normal text-muted-foreground">{pool.reason}</span>
+                  </>
+                )
+              }
+            />
           </dl>
         </Panel>
         <div className="space-y-6">

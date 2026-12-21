@@ -4,7 +4,7 @@ import { connectDB } from "./db";
 import { showCodes } from "./env";
 import { OtpModel } from "./models";
 import { sendOtpMessage } from "./notify";
-import { rateLimit } from "./rate-limit";
+import { rateLimitShared } from "./rate-limit";
 
 export type OtpPurpose = "login" | "agreement" | "booking" | "admin_login";
 
@@ -21,8 +21,8 @@ export type IssueResult = { ok: true; devCode?: string } | { ok: false; error: s
 export async function issueOtp(purpose: OtpPurpose, phone: string, ip: string): Promise<IssueResult> {
   // In development every request comes from one machine (and tests reuse the sample numbers), so the limits are looser there.
   const dev = showCodes();
-  if (!rateLimit(`otp:phone:${phone}`, dev ? 50 : 5, 60 * 60_000).ok) return { ok: false, error: "Too many codes for this number. Try again in an hour." };
-  if (!rateLimit(`otp:ip:${ip}`, dev ? 500 : 20, 60 * 60_000).ok) return { ok: false, error: "Too many attempts from this network. Try again later." };
+  if (!(await rateLimitShared(`otp:phone:${phone}`, dev ? 50 : 5, 60 * 60_000)).ok) return { ok: false, error: "Too many codes for this number. Try again in an hour." };
+  if (!(await rateLimitShared(`otp:ip:${ip}`, dev ? 500 : 20, 60 * 60_000)).ok) return { ok: false, error: "Too many attempts from this network. Try again later." };
 
   await connectDB();
   const _id = keyOf(purpose, phone);

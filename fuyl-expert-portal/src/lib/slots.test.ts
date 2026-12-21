@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Availability, ConsultationRequest } from "./domain/types";
-import { cutWindows, openSlotsForExpert, pooledSlots, scheduledSlots, slotBoard } from "./slots";
+import { clashes, cutWindows, expertCanTake, openSlotsForExpert, pooledSlots, scheduledSlots, slotBoard } from "./slots";
 import { istInstant } from "./time";
 
 const empty = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
@@ -113,5 +113,30 @@ describe("slotBoard", () => {
     expect(board.find((s) => s.time === "10:30")?.state).toBe("confirmed");
     expect(board.find((s) => s.time === "11:30")?.state).toBe("held");
     expect(board.find((s) => s.time === "10:00")?.state).toBe("open");
+  });
+});
+
+describe("expertCanTake", () => {
+  const at = (t: string) => istInstant(MON, t).toISOString();
+  it("ignores notice and booking horizon, so FUYL can place a call any time it's in the schedule", () => {
+    // "now" is far in the past: the horizon and notice rules would hide every slot from visitors.
+    expect(expertCanTake(av({ rules: { ...av().rules, horizonDays: 1, minNoticeHours: 1000 } }), at("10:30"), [])).toBe(true);
+  });
+  it("refuses times outside the schedule or clashing with another call", () => {
+    expect(expertCanTake(av(), at("14:00"), [])).toBe(false);
+    expect(expertCanTake(av(), at("10:30"), [req("10:30", "confirmed")])).toBe(false);
+    expect(expertCanTake(av(), at("10:30"), [req("10:30", "cancelled")])).toBe(true);
+  });
+  it("treats a new time waiting for the visitor's answer as taken, and its old time as free", () => {
+    const pending = { ...req("10:00", "rescheduled"), proposedSlotStart: at("12:00") };
+    expect(expertCanTake(av(), at("12:00"), [pending])).toBe(false);
+    expect(expertCanTake(av(), at("10:00"), [pending])).toBe(true);
+    expect(openSlotsForExpert(av(), MON, [pending], NOW)).not.toContain("12:00");
+  });
+  it("a released hold no longer blocks the slot, but clashes() still sees confirmed calls", () => {
+    const released = { ...req("10:30", "requested"), holdReleasedAt: NOW.toISOString() };
+    expect(expertCanTake(av(), at("10:30"), [released])).toBe(true);
+    expect(clashes(av(), at("10:40"), [req("10:30", "confirmed")])).toBe(true);
+    expect(clashes(av(), at("11:00"), [req("10:30", "confirmed")])).toBe(false);
   });
 });

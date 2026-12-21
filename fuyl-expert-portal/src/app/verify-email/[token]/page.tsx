@@ -24,7 +24,11 @@ async function Result({ params }: { params: PageProps<"/verify-email/[token]">["
     <div className="glass rounded-[20px] p-7">
       <h1 className="text-[26px] font-semibold">{r.ok ? "Email confirmed" : "This link has expired"}</h1>
       <p className="mt-2 text-[16px] text-muted-foreground">
-        {r.ok ? `Thanks! ${r.email} is confirmed.` : "Links work once, for 48 hours. Sign in and ask for a new one from your profile."}
+        {r.ok
+          ? r.already
+            ? `${r.email} is already confirmed. Nothing more to do.`
+            : `Thanks! ${r.email} is confirmed.`
+          : "This link is no longer valid: links last 48 hours, and only the newest one works. Sign in and ask for a new one from your profile."}
       </p>
       <Link href="/login" className="mt-6 inline-block font-semibold text-pine hover:underline">
         Continue to your portal

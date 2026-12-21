@@ -72,6 +72,7 @@ const ExpertSchema = schema(
     refSlug: { type: String, unique: true, sparse: true },
     emailVerifiedAt: Date,
     statusNote: String,
+    rejectedAt: Date,
     approvedAt: Date,
     agreementVersion: String,
     agreementAcceptedAt: Date,
@@ -207,6 +208,8 @@ const RequestSchema = schema(
     proposedSlotStart: Date,
     calendarEventId: String,
     remindersSent: { type: [String], default: undefined },
+    /** When the visitor was thanked and sent the expert's code (sent once). */
+    thankedAt: Date,
     feedback: { rating: Number, comment: String, at: Date },
   },
   opts,
@@ -397,6 +400,8 @@ const PayoutSchema2 = schema(
     financialYear: String,
     method: String,
     payoutLabel: String,
+    /** Where to pay, copied when the batch is prepared so the bank file matches what the batch shows. Hidden by default. */
+    payTo: { type: { method: String, upiId: String, accountName: String, bankAccountEnc: String, bankLast4: String, ifsc: String }, select: false },
     status: { type: String, index: true },
     utr: String,
     paidAt: Date,
@@ -420,9 +425,12 @@ const BatchSchema = schema(
     net: Number,
     count: Number,
     skipped: Schema.Types.Mixed,
+    /** Set while the batch is draft or approved; the unique index allows only one open batch at a time. */
+    open: Boolean,
   },
   opts,
 );
+BatchSchema.index({ open: 1 }, { unique: true, partialFilterExpression: { open: true } });
 export const BatchModel = model<Record<string, unknown>>("PayoutBatch", BatchSchema, "payout_batches");
 
 /* --------------------------- Plans: history ------------------------------ */
@@ -490,6 +498,7 @@ const NotificationSchema = schema(
     vars: Schema.Types.Mixed,
     requestId: { type: String, index: true },
     expertId: { type: String, index: true },
+    replyTo: String,
     status: { type: String, index: true },
     error: String,
     attempts: { type: Number, default: 0 },
@@ -516,3 +525,8 @@ export const TokenModel = model<{ _id: string; kind: string; subjectId: string; 
 const WebhookEventSchema = schema({ _id: str, source: String, topic: String, receivedAt: { type: Date, default: Date.now } }, opts);
 WebhookEventSchema.index({ receivedAt: 1 }, { expireAfterSeconds: 30 * 86_400 });
 export const WebhookEventModel = model<{ _id: string; source: string; topic: string; receivedAt: Date }>("WebhookEvent", WebhookEventSchema, "webhook_events");
+
+/** Shared request counters for rate limits (fixed window); documents expire with their window. */
+const RateLimitSchema = schema({ _id: str, count: { type: Number, default: 0 }, expiresAt: { type: Date, required: true } }, opts);
+RateLimitSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+export const RateLimitModel = model<{ _id: string; count: number; expiresAt: Date }>("RateLimit", RateLimitSchema, "rate_limits");

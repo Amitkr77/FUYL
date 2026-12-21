@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { Availability, BookingRules, ConsultationRequest, DateOverride, Goal, TimeWindow, Weekday } from "@/lib/domain/types";
 import { toE164 } from "@/lib/phone";
-import { pooledSlots } from "@/lib/slots";
+import { occupies, pooledSlots } from "@/lib/slots";
 import { istDate, toMinutes } from "@/lib/time";
 import { adminFor } from "./admin-session";
 import { audit } from "./audit";
@@ -17,7 +17,7 @@ import { connectDB } from "./db";
 import { ExpertModel, PlanModel, RecommendationModel, RequestModel } from "./models";
 import { issueOtp, verifyOtp } from "./otp";
 import { poolExperts } from "./queries";
-import { rateLimit, requestMeta } from "./rate-limit";
+import { rateLimitShared, requestMeta } from "./rate-limit";
 import { PRODUCT } from "@/lib/products";
 import { plainAll } from "./serialize";
 import { requireActiveExpert } from "./session";
@@ -170,7 +170,7 @@ const recommendSchema = z.object({
 
 export async function sendRecommendation(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   const e = await requireActiveExpert();
-  if (!rateLimit(`rec:${e.id}`, 30, 60 * 60_000).ok) return { ok: false, error: "That's a lot of messages in an hour. Please try again later." };
+  if (!(await rateLimitShared(`rec:${e.id}`, 30, 60 * 60_000)).ok) return { ok: false, error: "That's a lot of messages in an hour. Please try again later." };
   const raw = Object.fromEntries(form) as Record<string, string>;
   const p = recommendSchema.safeParse(raw);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the form." };
@@ -217,7 +217,8 @@ export async function sendRecommendation(_: ActionResult | null, form: FormData)
     { expertId: e.id },
   );
   await audit({ actor: e.id, action: "recommendation.sent", object: recId, after: { delivery: sent.status } });
-  if (sent.status === "failed") return { ok: false, error: "Saved, but the WhatsApp message couldn't be sent. FUYL will retry it." };
+  // The recommendation is saved either way; reporting success stops a second, duplicate send.
+  if (sent.status === "failed") return done(`Saved. WhatsApp didn't go through just now, so FUYL will retry sending it to ${v.clientName}.`);
   return done(`Sent to ${v.clientName} on WhatsApp`);
 }
 
@@ -252,17 +253,17 @@ export async function requestConsultation(input: z.input<typeof bookingSchema>):
   const phone = toE164(v.phone);
   if (!phone) return { ok: false, error: "Enter a 10-digit Indian mobile number." };
   const { ip } = await requestMeta();
-  if (!rateLimit(`book:${ip}`, 10, 60 * 60_000).ok) return { ok: false, error: "Too many requests. Please try again later." };
+  if (!(await rateLimitShared(`book:${ip}`, 10, 60 * 60_000)).ok) return { ok: false, error: "Too many requests. Please try again later." };
 
   // Check the slot is still free before spending the OTP.
   await connectDB();
   const slotStart = new Date(v.slotStart);
   const now = new Date();
   const day = istDate(slotStart);
-  const sameDay = plainAll<ConsultationRequest>(
-    await RequestModel.find({ slotStart: { $gte: new Date(slotStart.getTime() - 86_400_000), $lte: new Date(slotStart.getTime() + 86_400_000) } }).lean(),
-  );
-  const free = pooledSlots(await poolExperts(), sameDay, day, now).some((s) => s.start === slotStart.toISOString());
+  const near = { $gte: new Date(slotStart.getTime() - 86_400_000), $lte: new Date(slotStart.getTime() + 86_400_000) };
+  const nearby = async () => plainAll<ConsultationRequest>(await RequestModel.find({ $or: [{ slotStart: near }, { proposedSlotStart: near }] }).lean());
+  const experts = await poolExperts();
+  const free = pooledSlots(experts, await nearby(), day, now).some((s) => s.start === slotStart.toISOString());
   if (!free) return { ok: false, error: "Someone just took that slot. Please pick another time." };
 
   const otp = await verifyOtp("booking", phone, v.otp);
@@ -279,6 +280,17 @@ export async function requestConsultation(input: z.input<typeof bookingSchema>):
     createdAt: now,
     holdUntil: new Date(now.getTime() + settings.holdHours * 3_600_000),
   });
+  // Two visitors can pass the check above at the same moment. Count again now both are saved:
+  // the earliest requests keep the places that exist, a later one over capacity is withdrawn.
+  const all = await nearby();
+  const iso = slotStart.toISOString();
+  const isHeldHere = (r: ConsultationRequest) => !r.expertId && occupies(r) && r.slotStart === iso;
+  const places = pooledSlots(experts, all.filter((r) => !isHeldHere(r)), day, now).find((s) => s.start === iso)?.capacity ?? 0;
+  const queue = all.filter(isHeldHere).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  if (queue.findIndex((r) => r.id === id) >= places) {
+    await RequestModel.deleteOne({ _id: id });
+    return { ok: false, error: "Someone just took that slot. Please pick another time." };
+  }
   await audit({ actor: "visitor", action: "consultation.requested", object: id, ip });
   await onRequestCreated(id);
   done("Request received");

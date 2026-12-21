@@ -22,7 +22,8 @@ export function OrderReassign({
   experts: { id: string; name: string; code?: string }[];
 }) {
   const [open, setOpen] = useState(false);
-  const [expertId, setExpertId] = useState(current ?? experts[0]?.id ?? "none");
+  // Nothing is pre-selected, so saving can't credit the wrong expert by accident.
+  const [expertId, setExpertId] = useState("");
   const [source, setSource] = useState<"code" | "link" | "fuyl_lead">("code");
   const [reason, setReason] = useState("");
   const { pending, run } = useAction();
@@ -35,7 +36,10 @@ export function OrderReassign({
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Attribution for order {storeOrderId}</DialogTitle>
-            <DialogDescription>Commission is worked out again on the expert&apos;s current plan. The change and your reason go in the audit log.</DialogDescription>
+            <DialogDescription>
+              Commission is worked out again on the expert&apos;s current plan, as a first or repeat order for them. Only active and paused experts are listed. The change and your reason go in
+              the audit log.
+            </DialogDescription>
           </DialogHeader>
           <form
             className="space-y-4"
@@ -47,16 +51,21 @@ export function OrderReassign({
             <div className="space-y-2">
               <Label htmlFor={`re-e-${orderId}`}>Expert</Label>
               <select id={`re-e-${orderId}`} className={select} value={expertId} onChange={(e) => setExpertId(e.target.value)}>
-                <option value="none">No expert (unattributed)</option>
-                {experts.map((x) => (
+                <option value="" disabled>
+                  Choose…
+                </option>
+                {current ? <option value="none">No expert (unattributed)</option> : null}
+                {experts
+                  .filter((x) => x.id !== current)
+                  .map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
                     {x.code ? ` (${x.code})` : ""}
                   </option>
-                ))}
+                  ))}
               </select>
             </div>
-            {expertId !== "none" ? (
+            {expertId && expertId !== "none" ? (
               <div className="space-y-2">
                 <Label htmlFor={`re-s-${orderId}`}>Source</Label>
                 <select id={`re-s-${orderId}`} className={select} value={source} onChange={(e) => setSource(e.target.value as typeof source)}>
@@ -74,7 +83,7 @@ export function OrderReassign({
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={pending || reason.trim().length < 5}>
+              <Button type="submit" disabled={pending || !expertId || reason.trim().length < 5}>
                 Save
               </Button>
             </DialogFooter>

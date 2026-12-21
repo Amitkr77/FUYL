@@ -57,7 +57,7 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/admin/queue">
         param="view"
         fallback="open"
         options={[
-          { value: "open", label: "To confirm", count: counts.open },
+          { value: "open", label: "Open", count: counts.open },
           { value: "upcoming", label: "Confirmed", count: counts.upcoming },
           { value: "closed", label: "Closed (14 days)" },
         ]}
@@ -91,7 +91,7 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/admin/queue">
                     <p className="text-[14px] text-muted-foreground">Goals: {r.visitor.goals.map((g) => GOAL_LABEL[g]).join(", ") || "—"}</p>
                   </div>
                   <div className="flex flex-col items-end gap-1 text-right">
-                    <Pill tone={past && r.status === "confirmed" ? "pending" : TONE[r.status]}>{past && r.status === "confirmed" ? "Log outcome" : LABEL[r.status]}</Pill>
+                    <Pill tone={past && r.status === "confirmed" ? "pending" : past && view === "open" && r.status !== "rescheduled" ? "danger" : TONE[r.status]}>{past && r.status === "confirmed" ? "Log outcome" : past && view === "open" && r.status !== "rescheduled" ? "Time passed" : LABEL[r.status]}</Pill>
                     {view === "open" ? (
                       <span className="text-[13px] text-muted-foreground">
                         Waiting {waited(r.waitingMinutes)}

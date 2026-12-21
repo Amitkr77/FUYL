@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { PageSkeleton, Pill, Panel, PanelHeader, SampleNote, Stat, td, th, type Tone } from "@/components/kit";
-import { CopyButton, REF_BASE, ShareLinkButton, WhatsAppShareButton } from "@/components/share";
+import { PageSkeleton, Pill, Panel, PanelHeader, Stat, td, th, type Tone } from "@/components/kit";
+import { CopyButton, ShareLinkButton, WhatsAppShareButton } from "@/components/share";
+import { shortLink } from "@/lib/format";
 import { buttonVariants } from "@/components/ui/button";
 import type { CommissionStatus, ConsultationRequest } from "@/lib/domain/types";
 import { CONSULT_LABEL, dayMonth, GOAL_LABEL, greeting, inr, longDate, monthYear, SOURCE_LABEL, time12 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getDashboard } from "@/server/queries";
+
+/** For the expert, a reassigned request is simply waiting for FUYL, and a rescheduled one for the visitor. */
+const consultLabel = (s: ConsultationRequest["status"]) => (s === "reassigned" ? CONSULT_LABEL.requested : s === "rescheduled" ? "New time offered" : CONSULT_LABEL[s]);
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -44,7 +48,6 @@ async function Dashboard() {
       <div className="lg:hidden">
         <Mobile d={data} />
       </div>
-      <SampleNote />
     </>
   );
 }
@@ -69,8 +72,24 @@ function ConsultAction({ r, now }: { r: ConsultationRequest; now: Date }) {
       </a>
     );
   }
-  const tone: Tone = r.status === "requested" ? "pending" : r.status === "no_show" ? "danger" : r.status === "completed" ? "solid" : "confirmed";
-  return <Pill tone={tone}>{CONSULT_LABEL[r.status]}</Pill>;
+  const tone: Tone = ["requested", "reassigned", "rescheduled"].includes(r.status) ? "pending" : r.status === "no_show" ? "danger" : r.status === "completed" ? "solid" : "confirmed";
+  return <Pill tone={tone}>{consultLabel(r.status)}</Pill>;
+}
+
+/** The call still to come today (or under way): not finished, missed or cancelled. */
+function nextCall(d: Data) {
+  return d.consultationsToday.find((r) => Date.parse(r.slotStart) + 20 * 60_000 >= d.now.getTime() && !["completed", "no_show", "cancelled"].includes(r.status));
+}
+
+/** "Next payout" figure: an open batch's amount, else the estimate. */
+function payoutFigure(w: Data["wallet"]) {
+  if (w.inBatch) return { net: w.inBatch.net, note: w.inBatch.status === "approved" ? "Being paid now" : "In this month's batch" };
+  if (w.hold) return { net: 0, note: w.hold };
+  return { net: w.nextPayout.net, note: w.nextPayout.tds ? `After ${inr(w.nextPayout.tds)} TDS` : "No TDS yet this year" };
+}
+
+function NoOrders() {
+  return <p className="rounded-xl bg-muted p-5 text-muted-foreground">No orders yet. Share your code or link with clients; their orders show up here.</p>;
 }
 
 function orderWhen(iso: string, now: Date) {
@@ -113,7 +132,7 @@ function Desktop({ d }: { d: Data }) {
           </h1>
         </div>
         <div className="flex gap-3">
-          <ShareLinkButton code={expert.code} slug={expert.refSlug} className="h-14 rounded-2xl border border-forest/25 px-7 text-[17px]" />
+          <ShareLinkButton code={expert.code} url={d.refUrl} className="h-14 rounded-2xl border border-forest/25 px-7 text-[17px]" />
           <Link href="/recommend" className={cn(buttonVariants({ size: "xl" }), "h-14 rounded-2xl px-7 text-[17px]")}>
             Recommend FUYL Complete+
           </Link>
@@ -121,7 +140,7 @@ function Desktop({ d }: { d: Data }) {
       </header>
 
       <div className="grid gap-5 xl:grid-cols-4 sm:grid-cols-2">
-        <Stat dark label="Today's earnings" value={inr(d.today.earnings)} sub={`${d.today.orders} orders · pending until delivery + ${plan.holdDays} days`} />
+        <Stat dark label="Today's earnings" value={inr(d.today.earnings)} sub={`${d.today.orders} order${d.today.orders === 1 ? "" : "s"} · approved ${plan.holdDays} days after delivery`} />
         <Stat label={`${monthYear(now).split(" ")[0]} so far`} value={inr(d.month.total)} sub={`${inr(d.month.approved)} approved · ${inr(d.month.pending)} pending`} />
         <Stat label="New FUYL leads today" value={d.leadsToday.total} sub={`${d.leadsToday.confirmed} confirmed · ${d.leadsToday.awaiting} awaiting FUYL`} />
         <Stat label="Lead conversion, 30 days" value={`${d.funnel.conversion}%`} sub={`${d.funnel.ordered} orders from ${d.funnel.completed} consultations`} />
@@ -135,7 +154,7 @@ function Desktop({ d }: { d: Data }) {
           </div>
           <Funnel f={d.funnel} />
           <p className="mt-6 text-[15px] text-muted-foreground">
-            {d.funnel.noShow} no-show{d.funnel.noShow === 1 ? "" : "s"} this month. Tip: send a recommendation within 24 hours of the call.
+            {d.funnel.noShow} no-show{d.funnel.noShow === 1 ? "" : "s"} in the last 30 days. Tip: send a recommendation within 24 hours of the call.
           </p>
         </Panel>
 
@@ -166,6 +185,9 @@ function Desktop({ d }: { d: Data }) {
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.8fr_1fr]">
         <Panel>
           <PanelHeader title="Latest orders" aside={<Link href="/earnings" className="text-[16px] text-foreground underline underline-offset-4">All earnings</Link>} />
+          {d.latestOrders.length === 0 ? (
+            <NoOrders />
+          ) : (
           <div className="-mx-4 overflow-x-auto">
             <table className="w-full min-w-[640px] whitespace-nowrap [&_td]:px-3 [&_th]:px-3">
               <thead className="border-b border-line">
@@ -196,6 +218,7 @@ function Desktop({ d }: { d: Data }) {
               </tbody>
             </table>
           </div>
+          )}
         </Panel>
 
         <Panel>
@@ -208,11 +231,8 @@ function Desktop({ d }: { d: Data }) {
             <CopyButton text={expert.code} label="Code" className="h-14 rounded-xl border border-forest/25 px-5 text-[16px]" />
           </div>
           <div className="mt-5 flex items-center justify-between gap-4 rounded-2xl bg-muted px-6 py-4">
-            <span className="min-w-0 truncate text-[17px]">
-              {REF_BASE}
-              {expert.refSlug}
-            </span>
-            <WhatsAppShareButton code={expert.code} slug={expert.refSlug} className="h-14 rounded-xl px-5 text-[16px]" />
+            <span className="min-w-0 truncate text-[17px]">{shortLink(d.refUrl)}</span>
+            <WhatsAppShareButton code={expert.code} url={d.refUrl} className="h-14 rounded-xl px-5 text-[16px]" />
           </div>
           <p className="mt-5 text-[15px] text-muted-foreground">Please mention you earn a commission when you recommend FUYL.</p>
         </Panel>
@@ -225,7 +245,8 @@ function Desktop({ d }: { d: Data }) {
 
 function Mobile({ d }: { d: Data }) {
   const { expert, plan, now } = d;
-  const next = d.consultationsToday.find((r) => Date.parse(r.slotStart) + 20 * 60_000 >= now.getTime() && r.status !== "completed");
+  const next = nextCall(d);
+  const payout = payoutFigure(d.wallet);
   const mins = next ? Math.round((Date.parse(next.slotStart) - now.getTime()) / 60_000) : 0;
   return (
     <div>
@@ -237,7 +258,10 @@ function Mobile({ d }: { d: Data }) {
         <section className="glass-dark rounded-[24px] p-6 text-white">
           <div className="flex items-baseline justify-between">
             <p className="text-[15px] text-white/70">Today&apos;s earnings</p>
-            <p className="text-[14px] text-[#f6c9a8]">{d.today.orders} orders pending</p>
+            <p className="text-[14px] text-[#f6c9a8]">
+              {d.today.orders} order{d.today.orders === 1 ? "" : "s"}
+              {d.today.pending ? ` · ${d.today.pending} pending` : ""}
+            </p>
           </div>
           <p className="mt-2 text-[44px] font-semibold tracking-[-0.02em] tabular">{inr(d.today.earnings)}</p>
           <div className="mt-4 grid grid-cols-2 gap-3">
@@ -247,7 +271,8 @@ function Mobile({ d }: { d: Data }) {
             </div>
             <div className="rounded-2xl bg-white/10 p-4">
               <p className="text-sm text-white/70">Next payout</p>
-              <p className="text-[22px] font-semibold tabular">{inr(d.wallet.nextPayout.net)}</p>
+              <p className="text-[22px] font-semibold tabular">{inr(payout.net)}</p>
+              <p className="mt-0.5 text-[13px] leading-snug text-white/70">{payout.note}</p>
             </div>
           </div>
         </section>
@@ -276,14 +301,15 @@ function Mobile({ d }: { d: Data }) {
                   <span className="block text-muted-foreground">{consultMeta(next)} call</span>
                 </span>
               </div>
-              {next.meetLink && next.status === "confirmed" ? (
+              {joinable(next, now) ? (
                 <a href={next.meetLink} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ size: "xl" }), "mt-5 h-14 w-full rounded-2xl text-[17px]")}>
                   Join video call
                 </a>
               ) : (
-                <Pill tone="pending" className="mt-5">
-                  {CONSULT_LABEL[next.status]}
-                </Pill>
+                <p className="mt-5 flex flex-wrap items-center gap-3">
+                  <Pill tone={next.status === "confirmed" ? "confirmed" : "pending"}>{consultLabel(next.status)}</Pill>
+                  {next.status === "confirmed" && next.meetLink ? <span className="text-[15px] text-muted-foreground">The Join button appears 10 minutes before the call.</span> : null}
+                </p>
               )}
             </>
           ) : (
@@ -295,8 +321,8 @@ function Mobile({ d }: { d: Data }) {
           <p className="text-muted-foreground">Your code · {plan.customerDiscountPercent}% off for clients</p>
           <p className="mt-1 text-[36px] font-semibold tracking-[0.12em]">{expert.code}</p>
           <div className="mt-4 grid grid-cols-2 gap-3">
-            <WhatsAppShareButton code={expert.code} slug={expert.refSlug} className="h-12 rounded-xl px-2 text-[15px]">WhatsApp</WhatsAppShareButton>
-            <CopyButton text={`https://${REF_BASE}${expert.refSlug}`} label="Link" className="h-12 rounded-xl border border-forest/25">
+            <WhatsAppShareButton code={expert.code} url={d.refUrl} className="h-12 rounded-xl px-2 text-[15px]">WhatsApp</WhatsAppShareButton>
+            <CopyButton text={d.refUrl} label="Link" className="h-12 rounded-xl border border-forest/25">
               Copy link
             </CopyButton>
           </div>
@@ -309,6 +335,11 @@ function Mobile({ d }: { d: Data }) {
               See all
             </Link>
           </div>
+          {d.latestOrders.length === 0 ? (
+            <div className="mt-3">
+              <NoOrders />
+            </div>
+          ) : null}
           <ul className="mt-3 divide-y divide-line">
             {d.latestOrders.slice(0, 3).map((o) => (
               <li key={o.id} className="flex items-center justify-between py-4">

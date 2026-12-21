@@ -35,6 +35,13 @@ export async function generateBatch(actor: string, now = new Date()): Promise<Re
   const period = istDate(now).slice(0, 7);
   const open = await BatchModel.findOne({ status: { $in: ["draft", "approved"] } }).lean<{ period: string }>();
   if (open) return { ok: false, error: `The ${monthYear(`${open.period}-01T12:00:00+05:30`)} batch is still open. Finish or discard it first.` };
+  // Claim the single open-batch slot first, so two admins preparing at once can't both reserve the same orders.
+  const batchId = newId("bat");
+  try {
+    await BatchModel.create({ _id: batchId, period, status: "draft", open: true, createdAt: now, createdBy: actor, gross: 0, tds: 0, net: 0, count: 0, skipped: [] });
+  } catch {
+    return { ok: false, error: "Another batch is being prepared right now. Reload the page." };
+  }
 
   const settings = await loadSettings();
   const fy = financialYear(now);
@@ -42,9 +49,8 @@ export async function generateBatch(actor: string, now = new Date()): Promise<Re
   const plans = new Map(plainAll<CommissionPlan>(await PlanModel.find().lean()).map((p) => [p.id, p]));
   const experts = await ExpertModel.find({ status: { $in: ["active", "paused", "suspended"] }, commissionPlanId: { $exists: true } })
     .select("+payout")
-    .lean<{ _id: string; fullName: string; commissionPlanId: string; agreementVersion?: string; planTerms?: Expert["planTerms"]; payoutLabel?: string; payout?: PayoutDoc }[]>();
+    .lean<{ _id: string; fullName: string; status: string; commissionPlanId: string; agreementVersion?: string; planTerms?: Expert["planTerms"]; payoutLabel?: string; payout?: PayoutDoc }[]>();
 
-  const batchId = newId("bat");
   const skipped: PayoutBatch["skipped"] = [];
   const payouts: Record<string, unknown>[] = [];
   const reserve: { payoutId: string; orderIds: string[]; clawIds: string[] }[] = [];
@@ -61,11 +67,13 @@ export async function generateBatch(actor: string, now = new Date()): Promise<Re
     const gross = earnedRows.reduce((s, o) => s + commissionOf(plan, o), 0) - clawRows.reduce((s, o) => s + commissionOf(plan, o), 0);
     if (!earnedRows.length && !clawRows.length) continue;
     const skip = (reason: string) => skipped.push({ expertId: e._id, name: e.fullName, reason, amount: gross });
-    if (latest && e.agreementVersion !== latest._id) {
+    // Suspended experts can't sign in to accept new terms, but commission they already earned is still paid.
+    const canAccept = e.status !== "suspended";
+    if (canAccept && latest && e.agreementVersion !== latest._id) {
       skip(`Waiting for agreement ${latest._id} to be accepted`);
       continue;
     }
-    if (planTermsPending(e, plan)) {
+    if (canAccept && planTermsPending(e, plan)) {
       skip(`Waiting for the ${plan?.name} terms (version ${plan?.termsVersion ?? 1}) to be accepted`);
       continue;
     }
@@ -96,14 +104,19 @@ export async function generateBatch(actor: string, now = new Date()): Promise<Re
       financialYear: fy,
       method: e.payout.method,
       payoutLabel: e.payoutLabel,
+      payTo: { method: e.payout.method, upiId: e.payout.upiId, accountName: e.payout.accountName, bankAccountEnc: e.payout.bankAccountEnc, bankLast4: e.payout.bankLast4, ifsc: e.payout.ifsc },
       status: "draft",
     });
     reserve.push({ payoutId, orderIds: earnedRows.map((o) => o.id), clawIds: clawRows.map((o) => o.id) });
   }
 
-  if (!payouts.length && !skipped.length) return { ok: false, error: "No approved commission to pay yet." };
+  if (!payouts.length) {
+    await BatchModel.deleteOne({ _id: batchId });
+    if (!skipped.length) return { ok: false, error: "No approved commission to pay yet." };
+    return { ok: false, error: `Nobody can be paid yet. Held back: ${skipped.map((s) => `${s.name} (${s.reason.charAt(0).toLowerCase()}${s.reason.slice(1)})`).join("; ")}.` };
+  }
   const sum = (k: "gross" | "tds" | "net") => payouts.reduce((s, p) => s + (p[k] as number), 0);
-  await BatchModel.create({ _id: batchId, period, status: "draft", createdAt: now, createdBy: actor, gross: sum("gross"), tds: sum("tds"), net: sum("net"), count: payouts.length, skipped });
+  await BatchModel.updateOne({ _id: batchId }, { $set: { gross: sum("gross"), tds: sum("tds"), net: sum("net"), count: payouts.length, skipped } });
   if (payouts.length) await PayoutModel.insertMany(payouts);
   for (const r of reserve) {
     if (r.orderIds.length) await OrderModel.updateMany({ _id: { $in: r.orderIds }, payoutId: { $exists: false } }, { $set: { payoutId: r.payoutId } });
@@ -127,7 +140,7 @@ export async function discardBatch(batchId: string, actor: string): Promise<Resu
   const ids = (await PayoutModel.find({ batchId }, { _id: 1 }).lean<{ _id: string }[]>()).map((p) => p._id);
   await release(ids);
   await PayoutModel.deleteMany({ batchId });
-  await BatchModel.deleteOne({ _id: batchId });
+  await BatchModel.deleteOne({ _id: batchId, status: "draft" });
   await audit({ actor, action: "payout.batch_discarded", object: batchId });
   return { ok: true, message: "Batch discarded; its orders are back in the pool." };
 }
@@ -137,27 +150,38 @@ export async function approveBatch(batchId: string, actor: string): Promise<Resu
   const res = await BatchModel.updateOne({ _id: batchId, status: "draft" }, { $set: { status: "approved", approvedAt: new Date(), approvedBy: actor } });
   if (!res.modifiedCount) return { ok: false, error: "Only a draft batch can be approved." };
   await PayoutModel.updateMany({ batchId, status: "draft" }, { $set: { status: "approved" } });
-  await audit({ actor, action: "payout.batch_approved", object: batchId });
-  return { ok: true, message: "Batch approved. Pay each expert, then record the UTRs." };
+  // A payout the TDS catch-up reduced to ₹0 needs no transfer: settle it now.
+  const nil = await PayoutModel.find({ batchId, status: "approved", net: { $lte: 0 } }, { _id: 1 }).lean<{ _id: string }[]>();
+  for (const p of nil) await settle(p._id, "NIL-TDS-ONLY");
+  await audit({ actor, action: "payout.batch_approved", object: batchId, after: { settledWithoutTransfer: nil.length } });
+  await closeIfDone(batchId);
+  return {
+    ok: true,
+    message: `Batch approved. Pay each expert, then record the UTRs.${nil.length ? ` ${nil.length} payout${nil.length === 1 ? " was" : "s were"} ₹0 after TDS and ${nil.length === 1 ? "is" : "are"} marked settled.` : ""}`,
+  };
 }
 
 async function closeIfDone(batchId: string) {
   const left = await PayoutModel.countDocuments({ batchId, status: { $in: ["draft", "approved"] } });
-  if (!left) await BatchModel.updateOne({ _id: batchId, status: "approved" }, { $set: { status: "paid" } });
+  if (left) return;
+  const paid = await PayoutModel.countDocuments({ batchId, status: "paid" });
+  await BatchModel.updateOne({ _id: batchId, status: "approved" }, { $set: { status: paid ? "paid" : "closed" }, $unset: { open: 1 } });
+}
+
+/** Mark a payout paid and its orders paid out. Returns the payout, or null if it wasn't approved and unpaid. */
+async function settle(payoutId: string, utr: string): Promise<Payout | null> {
+  const p = await PayoutModel.findOneAndUpdate({ _id: payoutId, status: "approved" }, { $set: { status: "paid", utr, paidAt: new Date() } }, { returnDocument: "after" }).lean();
+  if (!p) return null;
+  await OrderModel.updateMany({ payoutId }, { $set: { paidOutIn: payoutId } });
+  return plain<Payout>(p);
 }
 
 export async function markPaid(payoutId: string, utr: string, actor: string): Promise<Result> {
   const clean = utr.trim().toUpperCase();
   if (!/^[A-Z0-9]{6,30}$/.test(clean)) return { ok: false, error: `"${utr}" doesn't look like a UTR (6–30 letters and digits).` };
   await connectDB();
-  const p = await PayoutModel.findOneAndUpdate(
-    { _id: payoutId, status: "approved" },
-    { $set: { status: "paid", utr: clean, paidAt: new Date() } },
-    { returnDocument: "after" },
-  ).lean();
-  if (!p) return { ok: false, error: "Only an approved, unpaid payout can be marked paid." };
-  const payout = plain<Payout>(p);
-  await OrderModel.updateMany({ payoutId }, { $set: { paidOutIn: payoutId } });
+  const payout = await settle(payoutId, clean);
+  if (!payout) return { ok: false, error: "Only an approved, unpaid payout can be marked paid." };
   await closeIfDone(payout.batchId);
   await audit({ actor, action: "payout.paid", object: payoutId, after: { utr: clean, net: payout.net } });
 

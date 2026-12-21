@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, Stat } from "@/components/kit";
-import { inr } from "@/lib/format";
+import { BATCH_LABEL, inr, monthYear } from "@/lib/format";
 import { getOverview } from "@/server/admin-queries";
 import { supportCounts } from "@/server/support";
 
@@ -57,9 +57,9 @@ async function Overview({ searchParams }: { searchParams: PageProps<"/admin">["s
               <li>
                 <Link href={`/admin/payouts/${d.todo.openBatch._id}`} className="flex items-center gap-4 py-3 text-[16px] hover:text-pine">
                   <span className="w-12 text-right">
-                    <Pill tone="pending">{d.todo.openBatch.status}</Pill>
+                    <Pill tone="pending">{BATCH_LABEL[d.todo.openBatch.status as keyof typeof BATCH_LABEL] ?? d.todo.openBatch.status}</Pill>
                   </span>
-                  Payout batch for {d.todo.openBatch.period} is open
+                  {monthYear(`${d.todo.openBatch.period}-01T12:00:00+05:30`)} payout batch is open
                 </Link>
               </li>
             ) : null}

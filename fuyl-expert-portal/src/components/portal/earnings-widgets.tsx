@@ -4,7 +4,8 @@ import { QRCodeCanvas } from "qrcode.react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useActionState, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CopyButton, REF_BASE, WhatsAppShareButton } from "@/components/share";
+import { CopyButton, WhatsAppShareButton } from "@/components/share";
+import { shortLink } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -45,9 +46,8 @@ export function EarningsFilters({ month, months, source }: { month: string; mont
   );
 }
 
-export function ShareCard({ code, slug }: { code: string; slug: string }) {
+export function ShareCard({ code, slug, url }: { code: string; slug: string; url: string }) {
   const wrap = useRef<HTMLDivElement>(null);
-  const url = `https://${REF_BASE}${slug}`;
   const download = () => {
     const canvas = wrap.current?.querySelector("canvas");
     if (!canvas) return;
@@ -64,14 +64,14 @@ export function ShareCard({ code, slug }: { code: string; slug: string }) {
         </div>
         <div className="min-w-0">
           <p className="text-[30px] font-semibold tracking-[0.12em]">{code}</p>
-          <p className="truncate text-[16px] text-muted-foreground">{REF_BASE}{slug}</p>
+          <p className="truncate text-[16px] text-muted-foreground">{shortLink(url)}</p>
           <button type="button" onClick={download} className="mt-1 text-[16px] font-semibold underline underline-offset-4 hover:text-pine">
             Download QR for your clinic
           </button>
         </div>
       </div>
       <div className="mt-5 grid grid-cols-3 gap-3">
-        <WhatsAppShareButton code={code} slug={slug} className="h-14 rounded-xl text-[16px]">WhatsApp</WhatsAppShareButton>
+        <WhatsAppShareButton code={code} url={url} className="h-14 rounded-xl text-[16px]">WhatsApp</WhatsAppShareButton>
         <CopyButton
           text={url}
           label="Link"

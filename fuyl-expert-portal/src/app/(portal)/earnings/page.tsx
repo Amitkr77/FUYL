@@ -38,15 +38,39 @@ async function Earnings({ searchParams }: { searchParams: PageProps<"/earnings">
       />
 
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Pending" value={inr(d.summary.pending)} sub={<span className="text-muted-foreground">{d.summary.pendingCount} orders in hold period</span>} />
-        <Stat label="Approved, not yet paid" value={inr(d.wallet.approved)} sub={<span className="text-muted-foreground">{d.wallet.approvedCount} orders</span>} />
-        <Stat label="Reversed" value={inr(d.summary.reversed)} sub={<span className="text-muted-foreground">{d.summary.reversedCount} {d.summary.reversedCount === 1 ? "return" : "returns"}</span>} />
         <Stat
-          dark
-          label={`Next payout · ${dayMonthLong(`${d.wallet.nextPayoutOn}T12:00:00+05:30`)}`}
-          value={inr(d.wallet.nextPayout.net)}
-          sub={d.wallet.belowMinimum ? `Below the ${inr(plan.minPayout)} minimum; rolls to next cycle` : `${d.wallet.nextPayout.tds ? `After ${inr(d.wallet.nextPayout.tds)} TDS` : "No TDS yet this year"}${expert.payoutLabel ? ` · to ${expert.payoutLabel}` : ""}`}
+          label="Pending"
+          value={inr(d.summary.pending)}
+          sub={<span className="text-muted-foreground">{d.summary.pendingCount} orders not yet delivered, or in the {plan.holdDays}-day return window</span>}
         />
+        <Stat
+          label="Approved, not yet paid"
+          value={inr(d.wallet.approved)}
+          sub={
+            <span className="text-muted-foreground">
+              {d.wallet.approvedCount} orders{d.wallet.clawback ? ` · ${inr(d.wallet.clawback)} returns taken off` : ""}
+            </span>
+          }
+        />
+        <Stat label="Reversed" value={inr(d.summary.reversed)} sub={<span className="text-muted-foreground">{d.summary.reversedCount} {d.summary.reversedCount === 1 ? "return" : "returns"}</span>} />
+        {d.wallet.inBatch ? (
+          <Stat
+            dark
+            label={d.wallet.inBatch.status === "approved" ? "Being paid now" : "In this month's payout batch"}
+            value={inr(d.wallet.inBatch.net)}
+            sub={`${d.wallet.inBatch.status === "approved" ? "FUYL is sending this" : "FUYL is preparing this batch"}${expert.payoutLabel ? ` · to ${expert.payoutLabel}` : ""}`}
+          />
+        ) : (
+          <Stat
+            dark
+            label={`Next payout · ${dayMonthLong(`${d.wallet.nextPayoutOn}T12:00:00+05:30`)}`}
+            value={inr(d.wallet.nextPayout.net)}
+            sub={
+              d.wallet.hold ??
+              `${d.wallet.nextPayout.tds ? `After ${inr(d.wallet.nextPayout.tds)} TDS` : "No TDS yet this year"}${expert.payoutLabel ? ` · to ${expert.payoutLabel}` : ""}`
+            }
+          />
+        )}
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
@@ -110,7 +134,7 @@ async function Earnings({ searchParams }: { searchParams: PageProps<"/earnings">
         <div className="space-y-6">
           <Panel>
             <PanelHeader title="Share FUYL" className="mb-4" />
-            <ShareCard code={expert.code} slug={expert.refSlug} />
+            <ShareCard code={expert.code} slug={expert.refSlug} url={d.refUrl} />
           </Panel>
           <Panel>
             <PanelHeader title="Recommend to a client" className="mb-4" />

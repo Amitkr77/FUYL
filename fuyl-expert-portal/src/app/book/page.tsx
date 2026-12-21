@@ -4,6 +4,7 @@ import { BookingForm } from "@/components/book/booking-form";
 import { Skeleton } from "@/components/kit";
 import { VisitorShell } from "@/components/visitor/shell";
 import { getBookingPool } from "@/server/queries";
+import { getSettings } from "@/server/settings";
 
 export const metadata: Metadata = {
   title: "Book a free consultation",
@@ -24,6 +25,13 @@ export default function BookPage() {
 }
 
 async function Pool() {
-  const { days } = await getBookingPool();
-  return <BookingForm days={days} />;
+  const [{ days }, settings] = await Promise.all([getBookingPool(), getSettings()]);
+  if (!days.some((d) => d.slots.length)) {
+    return (
+      <p className="glass rounded-[20px] p-6 text-[17px] text-muted-foreground">
+        All our experts are booked for the coming days. Please check back tomorrow, or write to us from the help page and we&apos;ll find you a time.
+      </p>
+    );
+  }
+  return <BookingForm days={days} confirmWithin={settings.confirmWithin} />;
 }

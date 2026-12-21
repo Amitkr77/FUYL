@@ -1,8 +1,9 @@
 "use client";
 
 import { Dumbbell, HeartPulse, MessageSquareText, PersonStanding, Soup, Sparkles, Stethoscope, type LucideIcon } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { useSafeTransition } from "@/components/use-action";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -204,7 +205,7 @@ export function ProfileForm({
   const [langs, setLangs] = useState<string[]>(initial.languages?.length ? initial.languages : ["English"]);
   const [bio, setBio] = useState(initial.shortBio ?? "");
   const [consults, setConsults] = useState(fresh ? true : initial.consultationsOptIn);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const form = useRef<HTMLFormElement>(null);
   const info = PROFESSIONS[profession];
   const canConsult = info.consults !== "No";
@@ -217,7 +218,7 @@ export function ProfileForm({
     start(async () => {
       const r = save ? await save(fd) : await saveProfile(null, fd);
       if (!r.ok) return void toast.error(r.error);
-      toast.success(andContinue ? "Saved" : (r.message ?? "Saved"));
+      toast.success(r.message ?? "Saved");
       onSaved?.(andContinue);
     });
   };
@@ -336,10 +337,14 @@ export function ProfileForm({
                 id="qualification"
                 name="qualification"
                 key={profession}
-                defaultValue={info.qualifications.includes(initial.qualification) ? initial.qualification : ""}
+                defaultValue={profession === initial.profession && initial.qualification ? initial.qualification : ""}
                 className={selectCls}
               >
                 <NativeSelectOption value="" disabled>Choose…</NativeSelectOption>
+                {/* Keep a saved qualification that isn't in today's list, so saving doesn't blank it. */}
+                {profession === initial.profession && initial.qualification && !info.qualifications.includes(initial.qualification) ? (
+                  <NativeSelectOption value={initial.qualification}>{initial.qualification}</NativeSelectOption>
+                ) : null}
                 {info.qualifications.map((q) => (
                   <NativeSelectOption key={q} value={q}>{q}</NativeSelectOption>
                 ))}

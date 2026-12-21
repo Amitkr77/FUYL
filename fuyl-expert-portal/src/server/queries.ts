@@ -1,6 +1,8 @@
 import "server-only";
 import { connection } from "next/server";
 import { commissionFor, commissionStatus } from "@/lib/commission";
+import { inr } from "@/lib/format";
+import { planTermsPending } from "@/lib/signup";
 import { financialYear, tdsFor } from "@/lib/tds";
 import type {
   ActiveExpert,
@@ -15,12 +17,13 @@ import type {
   Payout,
   Profession,
   Recommendation,
-  Settings,
   Weekday,
 } from "@/lib/domain/types";
 import { pooledSlots, slotBoard, slotsInWindows } from "@/lib/slots";
 import { addDays, istDate, istInstant, weekdayOf } from "@/lib/time";
 import { connectDB } from "./db";
+import { devVerifyLink } from "./email-verify";
+import { env } from "./env";
 import {
   AcceptanceModel,
   AgreementModel,
@@ -73,9 +76,12 @@ async function fyTotals(expertId: string, now: Date) {
   return { gross: r[0]?.gross ?? 0, tds: r[0]?.tds ?? 0 };
 }
 
-export async function getMe(): Promise<{ expert: ActiveExpert; plan: CommissionPlan; now: Date }> {
+/** The expert's referral link on the store (STORE_URL), the same one FUYL's messages send. */
+export const refLink = (slug: string) => `${env().STORE_URL.replace(/\/$/, "")}/?ref=${slug}`;
+
+export async function getMe(): Promise<{ expert: ActiveExpert; plan: CommissionPlan; now: Date; refUrl: string }> {
   const expert = await requireActiveExpert();
-  return { expert, plan: await planById(expert.commissionPlanId), now: new Date() };
+  return { expert, plan: await planById(expert.commissionPlanId), now: new Date(), refUrl: refLink(expert.refSlug) };
 }
 
 function nextPayoutDate(now: Date, day: number): IsoDate {
@@ -86,18 +92,58 @@ function nextPayoutDate(now: Date, day: number): IsoDate {
   return `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-${dd}`;
 }
 
-/** What's approved and what the next payout will be, with TDS worked out the way the batch does (yearly threshold, catch-up). */
-function wallet(plan: CommissionPlan, all: OrderRow[], now: Date, s: Pick<Settings, "payoutDay" | "tdsPercent" | "tdsThreshold">, fy: { gross: number; tds: number }) {
-  const approved = all.filter((o) => o.status === "approved");
-  const gross = sum(approved);
-  const payable = gross >= plan.minPayout;
+export interface Wallet {
+  /** Approved commission not yet in a payout batch. */
+  approved: number;
+  approvedCount: number;
+  /** Commission on paid orders that were later returned; taken off the next payout. */
+  clawback: number;
+  nextPayoutOn: IsoDate;
+  /** What the next batch would pay, worked out the way the batch does. Zero while held. */
+  nextPayout: { gross: number; tds: number; net: number };
+  tdsPercent: number;
+  /** Why the next batch would hold this payout back, in the expert's words. */
+  hold?: string;
+  belowMinimum: boolean;
+  /** A payout already in this month's open batch. */
+  inBatch?: { net: number; status: "draft" | "approved" };
+}
+
+/**
+ * The expert's wallet, computed the way generateBatch (src/server/payouts.ts) does:
+ * approved orders not yet reserved by a batch, less clawbacks, the same holds,
+ * and TDS with the yearly threshold and catch-up. Orders already in an open
+ * batch are shown separately, not counted again.
+ */
+export async function wallet(expert: ActiveExpert, plan: CommissionPlan, all: OrderRow[], now: Date): Promise<Wallet> {
+  const s = await getSettings();
+  const [fy, open, latest, payoutDoc] = await Promise.all([
+    fyTotals(expert.id, now),
+    PayoutModel.findOne({ expertId: expert.id, status: { $in: ["draft", "approved"] } }, { net: 1, status: 1 }).lean<{ net: number; status: "draft" | "approved" }>(),
+    AgreementModel.findOne({}, { _id: 1 }).sort({ publishedAt: -1 }).lean<{ _id: string }>(),
+    ExpertModel.findById(expert.id).select("+payout").lean<{ payout?: PayoutDoc }>(),
+  ]);
+  const approved = all.filter((o) => o.status === "approved" && !o.payoutId);
+  const clawback = sum(all.filter((o) => o.state === "returned" && o.paidOutIn && !o.clawedBackIn));
+  const gross = sum(approved) - clawback;
+  let hold: string | undefined;
+  if (approved.length || clawback) {
+    if (latest && expert.agreementVersion !== latest._id) hold = "Accept the new partner agreement on your profile to be paid.";
+    else if (planTermsPending(expert, plan)) hold = `Accept the ${plan.name} terms on your profile to be paid.`;
+    else if (!payoutDoc?.payout?.method) hold = "Add your payout details on your profile to be paid.";
+    else if (gross < plan.minPayout) hold = gross < 0 ? "Returns are more than your new commission; the difference carries to next month." : `Below the ${inr(plan.minPayout)} minimum; rolls over to next month.`;
+  }
   return {
-    approved: gross,
+    approved: sum(approved),
     approvedCount: approved.length,
+    clawback,
     nextPayoutOn: nextPayoutDate(now, s.payoutDay),
-    nextPayout: payable ? tdsFor({ gross, fyGrossBefore: fy.gross, fyTdsBefore: fy.tds, percent: s.tdsPercent, threshold: s.tdsThreshold }) : { gross: 0, tds: 0, net: 0 },
+    // fyTotals already includes an open batch's payout, so the estimate's TDS isn't counted twice.
+    nextPayout: !hold && gross > 0 ? tdsFor({ gross, fyGrossBefore: fy.gross, fyTdsBefore: fy.tds, percent: s.tdsPercent, threshold: s.tdsThreshold }) : { gross: 0, tds: 0, net: 0 },
     tdsPercent: s.tdsPercent,
-    belowMinimum: !payable,
+    hold,
+    belowMinimum: Boolean(approved.length) && gross < plan.minPayout,
+    inBatch: open ? { net: open.net, status: open.status } : undefined,
   };
 }
 
@@ -109,7 +155,7 @@ async function funnel(expertId: string, now: Date, days: number) {
   const ordered = completed.filter((r) => r.convertedOrderId);
   return {
     assigned: leads.length,
-    confirmed: leads.filter((r) => !["requested", "cancelled"].includes(r.status)).length,
+    confirmed: leads.filter((r) => ["confirmed", "completed", "no_show"].includes(r.status)).length,
     completed: completed.length,
     noShow: leads.filter((r) => r.status === "no_show").length,
     recommended: completed.filter((r) => r.recommendedAt).length,
@@ -124,7 +170,7 @@ function istDayRange(date: IsoDate) {
 }
 
 export async function getDashboard() {
-  const { expert, plan, now } = await getMe();
+  const { expert, plan, now, refUrl } = await getMe();
   const today = istDate(now);
   const all = await rows(expert, plan, now);
   const live = all.filter((o) => o.status !== "reversed");
@@ -139,7 +185,8 @@ export async function getDashboard() {
     expert,
     plan,
     now,
-    today: { earnings: sum(todays), orders: todays.length },
+    refUrl,
+    today: { earnings: sum(todays), orders: todays.length, pending: todays.filter((o) => o.status === "pending").length },
     month: {
       total: sum(month),
       approved: sum(month.filter((o) => o.status === "approved" || o.status === "paid")),
@@ -148,19 +195,20 @@ export async function getDashboard() {
     leadsToday: {
       total: leadsToday.length,
       confirmed: leadsToday.filter((r) => r.status === "confirmed").length,
-      awaiting: leadsToday.filter((r) => r.status === "requested").length,
+      // "reassigned" is also waiting for FUYL to confirm; "rescheduled" waits for the visitor to accept a new time.
+      awaiting: leadsToday.filter((r) => r.status === "requested" || r.status === "reassigned" || r.status === "rescheduled").length,
     },
     funnel: await funnel(expert.id, now, 30),
     consultationsToday,
     latestOrders: all.slice(0, 5),
-    wallet: wallet(plan, all, now, await getSettings(), await fyTotals(expert.id, now)),
+    wallet: await wallet(expert, plan, all, now),
   };
 }
 
 export type EarningsSource = "all" | "own" | "fuyl";
 
 export async function getEarnings(period: string | undefined, source: EarningsSource) {
-  const { expert, plan, now } = await getMe();
+  const { expert, plan, now, refUrl } = await getMe();
   const all = await rows(expert, plan, now);
   const months = [...new Set([istDate(now).slice(0, 7), ...all.map((o) => istDate(o.placedAt).slice(0, 7))])].sort().reverse();
   const month = period && months.includes(period) ? period : istDate(now).slice(0, 7);
@@ -192,11 +240,12 @@ export async function getEarnings(period: string | undefined, source: EarningsSo
   return {
     expert,
     plan,
+    refUrl,
     month,
     months,
     source,
     summary: { pending: sum(pendingAll), pendingCount: pendingAll.length, reversed: sum(reversedMonth), reversedCount: reversedMonth.length },
-    wallet: wallet(plan, all, now, await getSettings(), await fyTotals(expert.id, now)),
+    wallet: await wallet(expert, plan, all, now),
     dayRows,
     total,
     orders: inMonth,
@@ -229,11 +278,10 @@ export async function getConsultations(boardDate?: string) {
     await RequestModel.find({ expertId: expert.id, slotStart: { $gte: new Date(now.getTime() - 45 * 86_400_000) } }).lean(),
   );
 
-  let date = boardDate && /^\d{4}-\d{2}-\d{2}$/.test(boardDate) ? boardDate : "";
-  if (!date) {
-    for (let d = 1; d <= 14 && !date; d++) if (slotBoard(av, addDays(today, d), mine).length) date = addDays(today, d);
-    date ||= addDays(today, 1);
-  }
+  // The board covers every day visitors can book: today through the booking horizon.
+  const boardDates = Array.from({ length: Math.min(Math.max(av.rules.horizonDays, 1), 30) + 1 }, (_, i) => addDays(today, i));
+  let date = boardDate && boardDates.includes(boardDate) ? boardDate : "";
+  if (!date) date = boardDates.find((d) => slotBoard(av, d, mine).length) ?? boardDates[1] ?? today;
 
   const cutoff = now.getTime() - 3_600_000;
   const upcoming = mine.filter((r) => Date.parse(r.slotStart) >= cutoff && r.status !== "cancelled").sort((a, b) => a.slotStart.localeCompare(b.slotStart));
@@ -247,7 +295,8 @@ export async function getConsultations(boardDate?: string) {
     availability: av,
     week: WEEK_ORDER.map((d) => ({ day: d, windows: av.weekly[d], slots: slotsInWindows(av.weekly[d], av) })),
     board: { date, slots: slotBoard(av, date, mine), dateIso: istInstant(date, "12:00").toISOString() },
-    boardDates: Array.from({ length: 14 }, (_, i) => addDays(today, i + 1)),
+    boardDates,
+    pool: leadPool(expert),
     consultations: [...upcoming, ...recent],
     orders: Object.fromEntries(orders.map((o) => [o.id, o])),
   };
@@ -270,7 +319,33 @@ export async function getContent() {
   return { expert, items: plainAll<ContentItem>(items) };
 }
 
-/** Pool of experts visitors can be matched with. */
+const CONSULTING_PROFESSIONS: Profession[] = ["nutritionist", "dietitian", "doctor"];
+
+/**
+ * Whether visitors can be matched with this expert, in the same terms as
+ * POOL_FILTER below, and if not, why (for the expert's own pages).
+ */
+export function leadPool(e: Pick<Expert, "status" | "profession" | "consultationsOptIn" | "availability">): { inPool: boolean; consulting: boolean; reason?: string } {
+  const consulting = CONSULTING_PROFESSIONS.includes(e.profession);
+  const hasHours =
+    Object.values(e.availability.weekly).some((w) => w.length > 0) || e.availability.overrides.some((o) => o.kind === "extra" && o.windows.length > 0);
+  const reason = !consulting
+    ? "Free Consultations are for nutritionists, dietitians and doctors. Your code and link still earn commission."
+    : e.status === "paused"
+      ? "Your account is paused, so FUYL isn't sending you new leads."
+      : e.status !== "active"
+        ? "Your account isn't active yet, so FUYL can't send you leads."
+      : !e.consultationsOptIn
+        ? "You chose not to take FUYL leads. Turn it on in Edit profile."
+        : !e.availability.acceptingConsultations
+          ? "Accepting Free Consultations is turned off."
+          : !hasHours
+            ? "You haven't opened any hours yet, so visitors can't book you."
+            : undefined;
+  return { inPool: !reason, consulting, reason };
+}
+
+/** Pool of experts visitors can be matched with. Keep in step with leadPool above. */
 export const POOL_FILTER = {
   status: "active",
   consultationsOptIn: true,
@@ -291,7 +366,13 @@ export async function getBookingPool() {
   const pool = await poolExperts();
   const horizon = Math.max(0, ...pool.map((e) => e.availability.rules.horizonDays));
   const requests = plainAll<ConsultationRequest>(
-    await RequestModel.find({ slotStart: { $gte: now, $lte: new Date(now.getTime() + (horizon + 1) * 86_400_000) } }).lean(),
+    // Include new times waiting on a visitor's answer, so a proposed time isn't offered to someone else.
+    await RequestModel.find({
+      $or: [
+        { slotStart: { $gte: now, $lte: new Date(now.getTime() + (horizon + 1) * 86_400_000) } },
+        { proposedSlotStart: { $gte: now, $lte: new Date(now.getTime() + (horizon + 1) * 86_400_000) } },
+      ],
+    }).lean(),
   );
   const days: { date: IsoDate; weekday: Weekday; slots: { time: string; start: string }[] }[] = [];
   for (let d = 0; d <= horizon && days.length < 10; d++) {
@@ -354,6 +435,7 @@ export async function getSignup() {
     expert.commissionPlanId ? planById(expert.commissionPlanId) : defaultPlanFor(expert.profession),
     AcceptanceModel.findOne({ expertId: expert.id }).sort({ acceptedAt: -1 }).lean(),
   ]);
+  const verifyLink = expert.email && !expert.emailVerifiedAt ? await devVerifyLink(expert.id) : undefined;
   const p = payoutDoc?.payout;
   const payout: PayoutSummary | null = p?.method
     ? { method: p.method, upiId: p.upiId, accountName: p.accountName, bankLast4: p.bankLast4, ifsc: p.ifsc, panLast4: p.panLast4, gstin: p.gstin, billingAddress: p.billingAddress }
@@ -366,6 +448,8 @@ export async function getSignup() {
     agreement,
     plan,
     acceptance: acceptance ? plain<{ version: string; acceptedAt: string }>(acceptance) : null,
+    /** Development/demo only: the unsent email confirmation link. */
+    verifyLink,
   };
 }
 

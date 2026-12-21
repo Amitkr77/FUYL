@@ -9,7 +9,7 @@ export const NAV = [
   { href: "/dashboard", label: "Dashboard", short: "Home", icon: Home },
   { href: "/consultations", label: "Consultations and availability", short: "Calls", icon: CalendarDays },
   { href: "/earnings", label: "Earnings and codes", short: "Earnings", icon: TrendingUp },
-  { href: "/recommend", label: "Recommend to a client", short: "Recommend", icon: Plus },
+  { href: "/recommend", label: "Recommend to a client", short: "Refer", icon: Plus },
   { href: "/content", label: "My content", short: "Content", icon: FileVideo },
   { href: "/profile", label: "Profile and agreement", short: "Profile", icon: User },
 ] as const;
@@ -44,7 +44,8 @@ export function SidebarNav() {
   );
 }
 
-const MOBILE = [NAV[0], NAV[1], NAV[3], NAV[2], NAV[5]];
+/** Every page, so nothing is out of reach on a phone (the header has no menu). */
+const MOBILE = [NAV[0], NAV[1], NAV[2], NAV[3], NAV[4], NAV[5]];
 
 export function BottomNav() {
   const isActive = useActive();
@@ -53,7 +54,7 @@ export function BottomNav() {
       aria-label="Portal"
       className="glass fixed inset-x-3 bottom-3 z-40 rounded-[24px] bg-white/85! pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="grid grid-cols-6">
         {MOBILE.map(({ href, short, icon: Icon }) => {
           const active = isActive(href);
           return (
@@ -62,11 +63,11 @@ export function BottomNav() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center gap-1 py-2.5 text-[12px] font-medium",
+                  "flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium",
                   active ? "text-forest" : "text-muted-foreground",
                 )}
               >
-                <Icon className="size-6" strokeWidth={active ? 2.2 : 1.6} aria-hidden />
+                <Icon className="size-[22px]" strokeWidth={active ? 2.2 : 1.6} aria-hidden />
                 {short}
               </Link>
             </li>

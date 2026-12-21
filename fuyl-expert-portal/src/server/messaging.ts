@@ -87,7 +87,7 @@ async function sendEmail(to: string, t: MessageTemplate, vars: Vars, replyTo?: s
 export interface NotifyMeta {
   requestId?: string;
   expertId?: string;
-  /** Email only: where replies go (not stored). */
+  /** Email only: where replies go. Stored so a retried email keeps it. */
   replyTo?: string;
 }
 
@@ -117,6 +117,7 @@ export async function notify(templateId: string, recipient: string | undefined, 
       recipient,
       vars: secret ? undefined : vars,
       ...meta,
+      replyTo: t.channel === "email" ? replyTo : undefined,
       status: result.status,
       error: result.status === "failed" ? result.error : undefined,
       providerId: result.status === "sent" ? result.providerId : undefined,
@@ -140,12 +141,12 @@ export async function retryFailed(limit = 50): Promise<number> {
     createdAt: { $gte: new Date(Date.now() - 86_400_000) },
   })
     .limit(limit)
-    .lean<{ _id: string; templateId: string; recipient: string; vars?: Vars }[]>();
+    .lean<{ _id: string; templateId: string; recipient: string; vars?: Vars; replyTo?: string }[]>();
   let ok = 0;
   for (const n of failed) {
     const t = await templateById(n.templateId);
     if (!t) continue;
-    const r = await deliver(t.channel, n.recipient, t, n.vars ?? {});
+    const r = await deliver(t.channel, n.recipient, t, n.vars ?? {}, n.replyTo);
     await NotificationModel.updateOne(
       { _id: n._id },
       { $inc: { attempts: 1 }, $set: r.status === "failed" ? { error: r.error } : { status: r.status, sentAt: new Date(), error: undefined } },

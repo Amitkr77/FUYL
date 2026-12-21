@@ -118,6 +118,7 @@ export interface ExpertListRow {
   professionOther?: string;
   city: string;
   status: Expert["status"];
+  rejected?: boolean;
   plan?: string;
   code?: string;
   submittedAt?: string;
@@ -139,15 +140,21 @@ export async function getExperts(filter: { q?: string; status?: string }) {
   const experts = plainAll<Expert>(await ExpertModel.find(query).sort({ submittedAt: -1, fullName: 1 }).limit(300).lean());
   const ids = experts.map((e) => e.id);
   const since = new Date(now.getTime() - 30 * DAY);
-  const [orders, leads, plans] = await Promise.all([
-    OrderModel.aggregate<{ _id: string; n: number; c: number }>([
-      { $match: { expertId: { $in: ids }, placedAt: { $gte: since }, state: { $ne: "returned" } } },
-      { $group: { _id: "$expertId", n: { $sum: 1 }, c: { $sum: { $ifNull: ["$commission", 0] } } } },
+  const [orderDocs, leads, plans] = await Promise.all([
+    OrderModel.find({ expertId: { $in: ids }, placedAt: { $gte: since }, state: { $ne: "returned" } }).lean(),
+    // A lead counts in the 30 days its call time falls in, the same as on the expert page and in Reports.
+    RequestModel.aggregate<{ _id: string; n: number }>([
+      { $match: { expertId: { $in: ids }, slotStart: { $gte: since, $lte: now } } },
+      { $group: { _id: "$expertId", n: { $sum: 1 } } },
     ]),
-    RequestModel.aggregate<{ _id: string; n: number }>([{ $match: { expertId: { $in: ids }, createdAt: { $gte: since } } }, { $group: { _id: "$expertId", n: { $sum: 1 } } }]),
     plansById(),
   ]);
-  const o = new Map(orders.map((x) => [x._id, x]));
+  const planOf = new Map(experts.map((e) => [e.id, e.commissionPlanId ? plans.get(e.commissionPlanId) : undefined]));
+  const o = new Map<string, { n: number; c: number }>();
+  for (const x of plainAll<Order>(orderDocs)) {
+    const cur = o.get(x.expertId!) ?? { n: 0, c: 0 };
+    o.set(x.expertId!, { n: cur.n + 1, c: cur.c + commissionOf(planOf.get(x.expertId!), x) });
+  }
   const l = new Map(leads.map((x) => [x._id, x.n]));
   const counts = await ExpertModel.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]);
   const rows: ExpertListRow[] = experts.map((e) => ({
@@ -158,6 +165,7 @@ export async function getExperts(filter: { q?: string; status?: string }) {
     professionOther: e.professionOther,
     city: e.city,
     status: e.status,
+    rejected: Boolean(e.rejectedAt),
     plan: e.commissionPlanId ? plans.get(e.commissionPlanId)?.name : undefined,
     code: e.code,
     submittedAt: e.submittedAt,
@@ -375,7 +383,7 @@ export async function getOrders(f: { expert?: string; rule?: string; days?: stri
   if (f.q?.trim()) query.storeOrderId = new RegExp(f.q.trim().replace(/[^\w-]/g, ""), "i");
   const orders = plainAll<Order>(await OrderModel.find(query).sort({ placedAt: -1 }).limit(500).lean());
   const plans = await plansById();
-  const experts = plainAll<Expert>(await ExpertModel.find({ code: { $exists: true } }, { fullName: 1, commissionPlanId: 1, code: 1 }).sort({ fullName: 1 }).lean());
+  const experts = plainAll<Expert>(await ExpertModel.find({ code: { $exists: true } }, { fullName: 1, commissionPlanId: 1, code: 1, status: 1 }).sort({ fullName: 1 }).lean());
   const byId = new Map(experts.map((e) => [e.id, e]));
   const rows: AdminOrderRow[] = orders.map((o) => {
     const e = o.expertId ? byId.get(o.expertId) : undefined;
@@ -393,7 +401,9 @@ export async function getOrders(f: { expert?: string; rule?: string; days?: stri
     commission: rows.filter((r) => r.state !== "returned").reduce((s, r) => s + r.commission, 0),
     unattributed: rows.filter((r) => !r.expertId).length,
   };
-  return { rows, totals, experts: experts.map((e) => ({ id: e.id, name: e.fullName, code: e.code })), days };
+  // Orders can only be moved to experts the store would credit: active or paused.
+  const assignable = experts.filter((e) => e.status === "active" || e.status === "paused");
+  return { rows, totals, experts: experts.map((e) => ({ id: e.id, name: e.fullName, code: e.code })), assignable: assignable.map((e) => ({ id: e.id, name: e.fullName, code: e.code })), days };
 }
 
 /* --------------------------------- Payouts --------------------------------- */
@@ -419,7 +429,7 @@ export async function getBatch(id: string) {
 /** Bank details for the payment file. Decrypted only here, for super admins exporting an approved batch. */
 export async function batchBankRows(id: string) {
   await start("super_admin");
-  const payouts = plainAll<Payout>(await PayoutModel.find({ batchId: id, status: "approved" }).lean());
+  const payouts = plainAll<Payout & { payTo?: PayoutDoc }>(await PayoutModel.find({ batchId: id, status: "approved" }).select("+payTo").lean());
   const experts = await ExpertModel.find({ _id: { $in: payouts.map((p) => p.expertId) } })
     .select("+payout")
     .lean<{ _id: string; fullName: string; code?: string; payout?: PayoutDoc }[]>();
@@ -453,7 +463,7 @@ export async function getReports() {
   const plans = await plansById();
   const [orders, requests, recs, content] = await Promise.all([
     OrderModel.find({ expertId: { $exists: true }, placedAt: { $gte: since } }).lean(),
-    RequestModel.find({ createdAt: { $gte: since } }).lean(),
+    RequestModel.find({ slotStart: { $gte: since, $lte: now } }).lean(),
     RecommendationModel.find({ sentAt: { $gte: since } }).lean(),
     ContentModel.aggregate<{ _id: string; n: number }>([{ $match: { status: { $in: ["approved", "published"] } } }, { $group: { _id: "$expertId", n: { $sum: 1 } } }]),
   ]);

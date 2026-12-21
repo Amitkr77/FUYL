@@ -26,14 +26,6 @@ const TYPE: Record<ContentType, string> = {
   testimonial: "Testimonial",
 };
 
-const KIT = [
-  "Approved product photos",
-  "Logo pack",
-  "Ingredient explainers",
-  "Approved-claims sheet",
-  "Caption templates",
-  "WhatsApp message templates",
-];
 
 export default function ContentPage() {
   return (
@@ -104,16 +96,23 @@ async function Content() {
           </ul>
         </Panel>
         <Panel>
-          <PanelHeader title="FUYL content kit" />
-          <p className="mb-4 text-muted-foreground">Recommend FUYL in words FUYL has already cleared.</p>
-          <ul className="divide-y divide-line">
-            {KIT.map((k) => (
-              <li key={k} className="flex items-center justify-between py-3.5">
-                <span className="text-[16px]">{k}</span>
-                <span className="text-sm text-muted-foreground">Coming soon</span>
-              </li>
-            ))}
-          </ul>
+          <PanelHeader title="How review works" />
+          <ol className="space-y-4 text-[16px]">
+            <li>
+              <span className="font-semibold">1. You upload.</span> <span className="text-muted-foreground">A file or a link, and where FUYL may use it.</span>
+            </li>
+            <li>
+              <span className="font-semibold">2. FUYL checks it.</span>{" "}
+              <span className="text-muted-foreground">Mainly for health claims the law doesn&apos;t allow, like &ldquo;cures diabetes&rdquo;.</span>
+            </li>
+            <li>
+              <span className="font-semibold">3. You hear back by email.</span>{" "}
+              <span className="text-muted-foreground">Approved, or sent back with a note. Fix it and send it again from this page.</span>
+            </li>
+            <li>
+              <span className="font-semibold">4. FUYL publishes it.</span> <span className="text-muted-foreground">Only where you allowed, credited to you.</span>
+            </li>
+          </ol>
         </Panel>
       </div>
     </>

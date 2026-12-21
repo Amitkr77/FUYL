@@ -47,13 +47,18 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.confirmed.email": em({
     description: "Visitor: consultation confirmed with expert and link",
     subject: "Confirmed: your FUYL Free Consultation on {{date}}",
-    body: "Hi {{name}},\n\nYour 20-minute Free Consultation with {{expertName}} is confirmed for {{date}} at {{time}} IST.\n\nJoin: {{meetLink}}\n\nA calendar invite is on its way.\n\nNeed help? {{helpLink}}\n\nTeam FUYL",
+    body: "Hi {{name}},\n\nYour 20-minute Free Consultation with {{expertName}} is confirmed for {{date}} at {{time}} IST.\n\nJoin: {{meetLink}}\n\n{{inviteLine}}\n\nNeed help? {{helpLink}}\n\nTeam FUYL",
   }),
   "visitor.new_time.whatsapp": wa({
     description: "Visitor: FUYL proposes a new time, with accept link",
     providerName: "fuyl_consult_new_time",
     body: "Hi {{name}}, your expert can't make {{oldTime}}. Can you do {{date}} at {{time}} IST instead? Accept or decline here: {{acceptLink}}",
     params: ["name", "oldTime", "date", "time", "acceptLink"],
+  }),
+  "visitor.new_time.email": em({
+    description: "Visitor: FUYL proposes a new time, with accept link",
+    subject: "A new time for your FUYL Free Consultation",
+    body: "Hi {{name}},\n\nYour expert can't make {{oldTime}}. Can you do {{date}} at {{time}} IST instead?\n\nAccept or decline here: {{acceptLink}}\n\nNeed help? {{helpLink}}\n\nTeam FUYL",
   }),
   "visitor.reminder_24h.whatsapp": wa({
     description: "Visitor: reminder 24 hours before",
@@ -158,6 +163,11 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
     subject: "Your FUYL expert account: {{status}}",
     body: "Hi {{name}},\n\nYour FUYL expert account is now {{status}}.\n\n{{note}}\n\nQuestions? Reply to this email.\n\nTeam FUYL",
   }),
+  "expert.plan_terms.email": em({
+    description: "Expert: their commission plan's terms need accepting (new plan, or the terms changed)",
+    subject: "Please accept your FUYL plan terms",
+    body: "Hi {{name}},\n\nYour commission plan is {{plan}}, and its terms (version {{version}}) need your acceptance. Your earnings keep accruing, but payouts wait until you accept them.\n\nRead and accept: {{portalLink}}\n\nTeam FUYL",
+  }),
   "expert.new_agreement.email": em({
     description: "Expert: a new agreement version needs accepting",
     subject: "Please accept the updated FUYL partner agreement",
@@ -240,8 +250,8 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "admin.support_urgent.whatsapp": wa({
     description: "Admin: urgent help request (joining problem around call time)",
     providerName: "fuyl_admin_support_urgent",
-    body: "Urgent help request {{ref}}: {{category}}. {{name}}, {{phone}}{{bookingLine}}. Open: {{link}}",
-    params: ["ref", "category", "name", "phone", "bookingLine", "link"],
+    body: "Urgent help request {{ref}}: {{category}}. {{name}}, {{phone}}. Consultation: {{booking}}. Open: {{link}}",
+    params: ["ref", "category", "name", "phone", "booking", "link"],
   }),
   "admin.application.email": em({
     description: "Admin: an expert sent their profile for review",

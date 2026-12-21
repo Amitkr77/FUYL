@@ -3,10 +3,10 @@
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAction } from "@/components/use-action";
 import type { AdminUser, Settings } from "@/lib/domain/types";
-import { addAdmin, disconnectGoogleAction, saveSettings, updateAdmin } from "@/server/admin-actions";
+import { addAdmin, disconnectGoogleAction, saveSettings, setAdminEmail, updateAdmin } from "@/server/admin-actions";
 import type { CalendarStatus } from "@/server/calendar";
 import { dayMonthLong } from "@/lib/format";
-import { ActButton } from "./ui";
+import { ActButton, AskButton } from "./ui";
 
 const field = "h-11 w-full rounded-xl border border-line bg-white/70 px-3 text-[15px]";
 
@@ -48,11 +48,36 @@ export function AddAdminForm() {
   );
 }
 
+function EmailButton({ a }: { a: AdminUser }) {
+  return (
+    <AskButton
+      label={a.email ? "Change email" : "Add email"}
+      title={`${a.name}'s email`}
+      description="Used for test emails and team alerts. Leave empty to remove it."
+      field="Email"
+      placeholder="name@fuyl.in"
+      optional
+      initial={a.email ?? ""}
+      onSubmit={(v) => setAdminEmail(a.id, v)}
+    />
+  );
+}
+
 export function AdminRowActions({ a, self }: { a: AdminUser; self: boolean }) {
-  if (self) return <span className="text-[14px] text-muted-foreground">You</span>;
+  if (self)
+    return (
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <span className="text-[14px] text-muted-foreground">You</span>
+        <EmailButton a={a} />
+      </div>
+    );
   return (
     <div className="flex flex-wrap justify-end gap-2">
-      <ActButton action={() => updateAdmin(a.id, { role: a.role === "super_admin" ? "admin" : "super_admin" })}>
+      <EmailButton a={a} />
+      <ActButton
+        action={() => updateAdmin(a.id, { role: a.role === "super_admin" ? "admin" : "super_admin" })}
+        confirm={a.role === "super_admin" ? `Make ${a.name} an admin? They lose access to Team, Settings, plans and payout approval.` : `Make ${a.name} a super admin? They can change plans, settings, the team and approve payouts.`}
+      >
         {a.role === "super_admin" ? "Make admin" : "Make super admin"}
       </ActButton>
       <ActButton

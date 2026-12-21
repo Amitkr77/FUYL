@@ -42,7 +42,9 @@ function refOf(o: ShopifyOrder): string | undefined {
  * Map a Shopify webhook to an order event.
  *   orders/create          → placed
  *   fulfillments/create|update with shipment_status "delivered" → delivered
- *   orders/cancelled, refunds/create → returned (commission reversed)
+ *   orders/cancelled → returned (commission reversed)
+ *   refunds/create → returned only when the goods refunded cover the order; shipping-only
+ *                    or partial refunds keep the commission (recorded in the audit log)
  * The commission base is the subtotal after discounts, excluding shipping,
  * less tax when prices include GST.
  */
@@ -83,8 +85,20 @@ export function fromShopify(topic: string, body: Record<string, unknown>): Store
     return { kind: "returned", storeOrderId: String(o.id), at: new Date(o.cancelled_at ?? Date.now()) };
   }
   if (topic === "refunds/create") {
-    const r = body as { order_id?: number | string; created_at?: string };
-    return r.order_id ? { kind: "returned", storeOrderId: String(r.order_id), at: new Date(r.created_at ?? Date.now()) } : null;
+    const r = body as {
+      order_id?: number | string;
+      created_at?: string;
+      refund_line_items?: { subtotal?: number | string }[];
+    };
+    if (!r.order_id) return null;
+    const items = r.refund_line_items ?? [];
+    // No goods refunded (shipping or an amount only): nothing to reverse.
+    if (!items.length) return null;
+    const toNum = (v?: number | string) => (typeof v === "number" ? v : num(v));
+    // Line subtotals may include GST when the shop's prices do; using them as they are errs towards
+    // treating a refund as full, which is the safe side for clawing back commission.
+    const refundedValue = items.reduce((s, i) => s + toNum(i.subtotal), 0);
+    return { kind: "returned", storeOrderId: String(r.order_id), at: new Date(r.created_at ?? Date.now()), refundedValue };
   }
   return null;
 }

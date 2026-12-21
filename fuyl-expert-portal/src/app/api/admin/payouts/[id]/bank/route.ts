@@ -23,7 +23,8 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/admin/payouts/[
   const lines = [header.map(cell).join(",")];
   for (const p of payouts) {
     const e = experts.get(p.expertId);
-    const pay = e?.payout;
+    // The details captured when the batch was prepared (older batches: the expert's current details).
+    const pay = p.payTo?.method ? p.payTo : e?.payout;
     let account = "";
     try {
       account = pay?.bankAccountEnc ? decrypt(pay.bankAccountEnc) : "";
