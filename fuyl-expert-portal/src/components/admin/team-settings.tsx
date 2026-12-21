@@ -1,9 +1,11 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useAction } from "@/components/use-action";
 import type { AdminUser, Settings } from "@/lib/domain/types";
-import { addAdmin, saveSettings, updateAdmin } from "@/server/admin-actions";
+import { addAdmin, disconnectGoogleAction, saveSettings, updateAdmin } from "@/server/admin-actions";
+import type { CalendarStatus } from "@/server/calendar";
+import { dayMonthLong } from "@/lib/format";
 import { ActButton } from "./ui";
 
 const field = "h-11 w-full rounded-xl border border-line bg-white/70 px-3 text-[15px]";
@@ -111,5 +113,46 @@ export function SettingsForm({ s }: { s: Settings }) {
         Save settings
       </Button>
     </form>
+  );
+}
+
+/** Admin → Settings: how consultation Meet links get made. */
+export function GoogleCalendarCard({ status, redirectUri, result }: { status: CalendarStatus; redirectUri: string; result?: { ok: boolean; reason?: string } }) {
+  return (
+    <div className="space-y-3 text-[15px]">
+      {result ? (
+        <p className={result.ok ? "rounded-xl bg-muted/60 p-3" : "rounded-xl bg-rose p-3 text-rose-ink"} role="status">
+          {result.ok ? "Google account connected. Confirming a video call now creates the Meet link and calendar invite." : `Couldn't connect: ${result.reason ?? "Google sign-in failed."}`}
+        </p>
+      ) : null}
+      {status.mode === "service_account" ? (
+        <p>Connected through the Google Workspace service account. Confirming a video call creates the Meet link and sends the calendar invite.</p>
+      ) : status.mode === "oauth" ? (
+        <>
+          <p>
+            Connected as <span className="font-medium">{status.email ?? "a Google account"}</span> since {dayMonthLong(status.connectedAt)}. Confirming a video call creates
+            the event on this account&apos;s calendar with a Meet link, and invites the customer and the expert.
+          </p>
+          <ActButton action={disconnectGoogleAction} confirm="Disconnect Google? Confirming calls will ask for a meeting link until you connect again.">
+            Disconnect
+          </ActButton>
+        </>
+      ) : status.canConnect ? (
+        <>
+          <p className="text-muted-foreground">
+            Not connected, so confirming a video call asks for a meeting link. Connect the Google account that should host the calls, ideally a shared one such as
+            admin@fuyl.in, not a personal account.
+          </p>
+          <a href="/api/admin/google/connect" className={buttonVariants({ size: "sm" })}>
+            Connect Google account
+          </a>
+        </>
+      ) : (
+        <p className="text-muted-foreground">
+          Not set up. Add GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET from a Google Cloud OAuth client, with this redirect URI:{" "}
+          <span className="break-all font-medium text-foreground">{redirectUri}</span>. The README has the steps.
+        </p>
+      )}
+    </div>
   );
 }

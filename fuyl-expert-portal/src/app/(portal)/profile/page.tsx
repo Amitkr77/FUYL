@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { maskPhone } from "@/lib/phone";
 import type { CommissionPlan } from "@/lib/domain/types";
 import { dayMonthLong, formatDob, formatPhone, GENDER_LABEL, inr, professionName } from "@/lib/format";
+import { planTermsPending } from "@/lib/signup";
 import { currentAgreement, getMe, getPayoutSummary } from "@/server/queries";
 
 export const metadata: Metadata = { title: "Profile and agreement" };
@@ -45,7 +46,8 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 
 async function Profile() {
   const [{ expert: e, plan }, payout, agreement] = await Promise.all([getMe(), getPayoutSummary(), currentAgreement()]);
-  const outdated = e.agreementVersion !== agreement.version;
+  const termsPending = planTermsPending(e, plan);
+  const outdated = e.agreementVersion !== agreement.version || termsPending;
   return (
     <>
       <PageHeader
@@ -62,7 +64,7 @@ async function Profile() {
       />
       {outdated ? (
         <div className="mb-6">
-          <ReacceptAgreement agreement={agreement} plan={plan} acceptedVersion={e.agreementVersion} fullName={e.fullName} phoneMasked={maskPhone(e.phone)} />
+          <ReacceptAgreement agreement={agreement} plan={plan} termsAccepted={!termsPending} acceptedVersion={e.agreementVersion} fullName={e.fullName} phoneMasked={maskPhone(e.phone)} />
         </div>
       ) : null}
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">

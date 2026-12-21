@@ -3,13 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { commissionFor } from "@/lib/commission";
-import type { AdminUser, CommissionPlan, ContentStatus, Expert, ExpertStatus, Settings } from "@/lib/domain/types";
+import type { AdminUser, CommissionPlan, ContentStatus, Expert, ExpertStatus, Profession, Settings } from "@/lib/domain/types";
+import { PROFESSION_LABEL } from "@/lib/format";
 import { CLAIMS_CHECKLIST } from "@/lib/content";
 import { toE164 } from "@/lib/phone";
 import { variablesOf } from "@/lib/templates";
 import type { ActionResult } from "./actions";
 import { adminFor } from "./admin-session";
 import { audit } from "./audit";
+import { disconnectGoogle } from "./calendar";
 import { assignExpert, cancelRequest, confirmRequest, onCompleted, proposeTime } from "./consultations";
 import { newId } from "./crypto";
 import { connectDB } from "./db";
@@ -33,6 +35,7 @@ import { CONSULTING, PROFILE_FIELDS, profileSchema } from "./profile-schema";
 import { requestMeta } from "./rate-limit";
 import { plain } from "./serialize";
 import { DEFAULT_SETTINGS } from "./settings";
+import { syncExpertCodes, syncMessage, syncPlanCodes } from "./shopify-discounts";
 import { defaultTemplate } from "./template-defaults";
 
 /** Admin server actions. Every one checks the admin session and role itself and writes the audit log. */
@@ -104,12 +107,14 @@ export async function approveExpert(id: string, input: { planId: string; code?: 
   if (!res.modifiedCount) return fail("Someone else just changed this application.");
   await DocumentModel.updateMany({ expertId: id, verifiedAt: { $exists: false } }, { $set: { verifiedAt: new Date(), verifiedBy: a.id } });
   await audit({ actor: a.id, action: "expert.approved", object: id, after: { plan: plan.id, code, refSlug } });
+  // Create the code in Shopify before the welcome message tells them to share it.
+  const sync = await syncExpertCodes(id);
 
   const link = `${env().STORE_URL.replace(/^https?:\/\//, "")}/?ref=${refSlug}`;
   const v = { name: e.fullName.split(" ")[0], code, link, portalLink: appUrl("/dashboard"), discount: plan.customerDiscountPercent, planName: plan.name };
   await notify("expert.welcome.whatsapp", e.phone, v, { expertId: id });
   await notify("expert.welcome.email", e.email, v, { expertId: id });
-  return ok(`${e.fullName} approved with code ${code}. Welcome messages sent.`);
+  return ok(`${e.fullName} approved with code ${code}. Welcome messages sent.${syncMessage(sync)}`);
 }
 
 export async function requestChanges(id: string, note: string): Promise<ActionResult> {
@@ -145,7 +150,8 @@ export async function setExpertStatus(id: string, status: Extract<ExpertStatus, 
   await audit({ actor: a.id, action: `expert.${status === "active" ? "reactivated" : status}`, object: id, before: { status: before }, after: { status, note: clean } });
   const label = before === "under_review" && status === "suspended" ? "not approved" : status === "active" ? "active again" : status;
   await notify("expert.status.email", e.email, { name: e.fullName.split(" ")[0], status: label, note: clean }, { expertId: id });
-  return ok(`${e.fullName} is now ${label}.`);
+  const sync = e.code ? await syncExpertCodes(id) : null;
+  return ok(`${e.fullName} is now ${label}.${sync ? syncMessage(sync) : ""}`);
 }
 
 export async function assignPlan(expertId: string, planId: string): Promise<ActionResult> {
@@ -156,7 +162,8 @@ export async function assignPlan(expertId: string, planId: string): Promise<Acti
   if (!e || !plan) return fail("Expert or plan not found.");
   await ExpertModel.updateOne({ _id: expertId }, { $set: { commissionPlanId: planId } });
   await audit({ actor: a.id, action: "expert.plan_assigned", object: expertId, before: { plan: e.commissionPlanId }, after: { plan: planId } });
-  return ok(`${plan.name} applies to ${e.fullName}'s new orders. Earlier orders keep their commission.`);
+  const sync = e.code ? await syncExpertCodes(expertId) : null;
+  return ok(`${plan.name} applies to ${e.fullName}'s new orders. Earlier orders keep their commission.${sync ? syncMessage(sync) : ""}`);
 }
 
 export async function addExtraCode(expertId: string, raw: string): Promise<ActionResult> {
@@ -168,7 +175,7 @@ export async function addExtraCode(expertId: string, raw: string): Promise<Actio
   const res = await ExpertModel.updateOne({ _id: expertId, code: { $exists: true } }, { $addToSet: { extraCodes: code } });
   if (!res.matchedCount) return fail("Approve the expert before adding campaign codes.");
   await audit({ actor: a.id, action: "expert.code_added", object: expertId, after: { code } });
-  return ok(`${code} added. Create the same code in the store so customers can use it.`);
+  return ok(`${code} added.${syncMessage(await syncExpertCodes(expertId))}`);
 }
 
 export async function removeExtraCode(expertId: string, code: string): Promise<ActionResult> {
@@ -176,7 +183,18 @@ export async function removeExtraCode(expertId: string, code: string): Promise<A
   if (!isAdmin(a)) return a;
   await ExpertModel.updateOne({ _id: expertId }, { $pull: { extraCodes: code } });
   await audit({ actor: a.id, action: "expert.code_removed", object: expertId, before: { code } });
-  return ok(`${code} removed.`);
+  return ok(`${code} removed.${syncMessage(await syncExpertCodes(expertId))}`);
+}
+
+/** Admin: push this expert's codes to Shopify now (after fixing a failure). */
+export async function syncCodesAction(expertId: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const r = await syncExpertCodes(expertId);
+  await audit({ actor: a.id, action: "expert.codes_synced", object: expertId, after: r });
+  if (!r.configured) return fail("Shopify isn't connected. Set SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_TOKEN.");
+  if (r.failed) return fail(`Shopify sync failed: ${r.error}`);
+  return ok(r.synced ? `${r.synced} code${r.synced === 1 ? "" : "s"} in sync with Shopify.` : "No codes to sync yet.");
 }
 
 export async function setDocumentVerified(docId: string, verified: boolean): Promise<ActionResult> {
@@ -320,8 +338,9 @@ const planSchema = z
   .object({
     id: z.string().optional(),
     name: z.string().trim().min(3).max(60),
-    categories: z.array(z.enum(["nutritionist", "dietitian", "doctor", "gym_trainer", "yoga_instructor", "life_coach"])),
+    categories: z.array(z.enum(Object.keys(PROFESSION_LABEL) as [Profession, ...Profession[]])),
     note: z.string().trim().max(300).optional(),
+    terms: z.string().trim().max(10_000, "Keep plan terms under 10,000 characters.").optional(),
     feeType: z.enum(["flat", "percent", "flat_plus_percent"]),
     flatFee: z.coerce.number().min(0).max(10000),
     ownPercent: z.coerce.number().min(0).max(50),
@@ -338,7 +357,7 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
   const a = await guard("super_admin");
   if (!isAdmin(a)) return a;
   const raw = Object.fromEntries(form) as Record<string, string>;
-  const p = planSchema.safeParse({ ...raw, categories: form.getAll("categories"), id: raw.id || undefined, note: raw.note || undefined });
+  const p = planSchema.safeParse({ ...raw, categories: form.getAll("categories"), id: raw.id || undefined, note: raw.note || undefined, terms: raw.terms || undefined });
   if (!p.success) return fail(p.error.issues[0]?.message ?? "Check the plan.");
   const v = p.data;
   const repeat: CommissionPlan["repeat"] =
@@ -347,6 +366,7 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
     name: v.name,
     categories: v.categories,
     note: v.note,
+    terms: v.terms ?? "",
     feeType: v.feeType,
     flatFee: v.feeType === "percent" ? 0 : v.flatFee,
     ownPercent: v.feeType === "flat" ? 0 : v.ownPercent,
@@ -359,16 +379,20 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
   // A profession's default plan is unique: take the categories off other plans.
   if (v.categories.length) await PlanModel.updateMany({ _id: { $ne: v.id }, categories: { $in: v.categories } }, { $pull: { categories: { $in: v.categories } } });
   if (v.id) {
-    const before = await PlanModel.findById(v.id).lean<Record<string, unknown> & { version?: number }>();
+    const before = await PlanModel.findById(v.id).lean<Record<string, unknown> & { version?: number; terms?: string; termsVersion?: number; customerDiscountPercent?: number }>();
     if (!before) return fail("Plan not found.");
     const version = (before.version ?? 1) + 1;
+    const termsChanged = (before.terms ?? "").trim() !== body.terms;
+    const termsVersion = termsChanged && body.terms ? (before.termsVersion ?? 0) + 1 : (before.termsVersion ?? (body.terms ? 1 : 0));
     await PlanVersionModel.create({ _id: newId("plv"), planId: v.id, version: before.version ?? 1, plan: before, changedBy: a.id, changedAt: new Date() });
-    await PlanModel.updateOne({ _id: v.id }, { $set: { ...body, version } });
-    await audit({ actor: a.id, action: "plan.updated", object: v.id, before, after: { ...body, version } });
-    return ok(`${v.name} saved as version ${version}. It applies to new orders; earlier orders keep their commission.`);
+    await PlanModel.updateOne({ _id: v.id }, { $set: { ...body, version, termsVersion } });
+    await audit({ actor: a.id, action: "plan.updated", object: v.id, before, after: { ...body, version, termsVersion } });
+    if (before.customerDiscountPercent !== body.customerDiscountPercent) await syncPlanCodes(v.id);
+    const reaccept = termsChanged && body.terms ? " Experts on it are asked to accept the new terms; their payouts wait until they do." : "";
+    return ok(`${v.name} saved as version ${version}. It applies to new orders; earlier orders keep their commission.${reaccept}`);
   }
   const id = newId("plan");
-  await PlanModel.create({ _id: id, ...body, version: 1 });
+  await PlanModel.create({ _id: id, ...body, version: 1, termsVersion: body.terms ? 1 : 0 });
   await audit({ actor: a.id, action: "plan.created", object: id, after: body });
   return ok(`${v.name} created.`);
 }
@@ -381,6 +405,7 @@ export async function applyPlanToCategories(planId: string): Promise<ActionResul
   if (!plan?.categories.length) return fail("Give the plan at least one profession first.");
   const res = await ExpertModel.updateMany({ profession: { $in: plan.categories }, code: { $exists: true }, commissionPlanId: { $ne: planId } }, { $set: { commissionPlanId: planId } });
   await audit({ actor: a.id, action: "plan.applied_to_categories", object: planId, after: { categories: plan.categories, experts: res.modifiedCount } });
+  if (res.modifiedCount) await syncPlanCodes(planId);
   return ok(`${plan.name} now applies to ${res.modifiedCount} more experts' new orders.`);
 }
 
@@ -587,6 +612,18 @@ const settingsSchema = z.object({
   supportEmail: z.email("Enter a valid support email."),
   supportReplyWithin: z.string().trim().min(2, "Say how soon you reply, e.g. 1 working day.").max(40),
 });
+
+/** Forget the connected Google account; confirming then asks for a meeting link again. */
+export async function disconnectGoogleAction(): Promise<ActionResult> {
+  const a = await guard("super_admin");
+  if (!isAdmin(a)) return a;
+  const gone = await disconnectGoogle();
+  if (!gone) return fail("No Google account is connected.");
+  const { ip } = await requestMeta();
+  await audit({ actor: a.id, action: "google.disconnected", object: "google_calendar", before: { email: gone.email }, ip });
+  revalidatePath("/admin/settings");
+  return ok(`Disconnected ${gone.email ?? "the Google account"}. Confirming a call now asks for a meeting link.`);
+}
 
 export async function saveSettings(form: FormData): Promise<ActionResult> {
   const a = await guard("super_admin");

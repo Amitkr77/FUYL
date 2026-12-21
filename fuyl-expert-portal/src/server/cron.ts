@@ -1,4 +1,5 @@
 import "server-only";
+import { retryFailedCodes } from "./shopify-discounts";
 import type { ConsultationRequest, Expert } from "@/lib/domain/types";
 import { audit } from "./audit";
 import { alertAdmins, varsFor } from "./consultations";
@@ -17,7 +18,7 @@ import { plain, plainAll } from "./serialize";
  */
 export async function runCron(now = new Date()) {
   await connectDB();
-  const out = { holdsReleased: 0, reminders: 0, outcomePrompts: 0, retried: 0 };
+  const out = { holdsReleased: 0, reminders: 0, outcomePrompts: 0, retried: 0, codesRetried: 0 };
 
   // 1. Hold expiry.
   const expired = plainAll<ConsultationRequest>(
@@ -71,5 +72,7 @@ export async function runCron(now = new Date()) {
 
   // 4. Retries.
   out.retried = await retryFailed();
+  // Shopify discount codes that failed to sync.
+  out.codesRetried = await retryFailedCodes();
   return out;
 }

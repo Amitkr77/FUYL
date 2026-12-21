@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { Profession } from "@/lib/domain/types";
 import { maskPhone } from "@/lib/phone";
-import { missing } from "@/lib/signup";
+import { missing, planTermsPending } from "@/lib/signup";
 import { ResendVerification } from "@/components/portal/resend-verify";
 import { cn } from "@/lib/utils";
 import type { getSignup } from "@/server/queries";
@@ -23,7 +23,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
   const { expert, documents, payout, agreement, plan, acceptance } = data;
   const router = useRouter();
   const locked = expert.status === "under_review" || expert.status === "suspended";
-  const m = missing({ expert, documents, payoutMethod: payout?.method, agreementVersion: agreement.version });
+  const m = missing({ expert, plan, documents, payoutMethod: payout?.method, agreementVersion: agreement.version });
   const stepDone = [!m.profile.length, !m.documents.length, !m.agreement.length, !m.payout.length, expert.status === "under_review"];
   const firstOpen = locked ? 4 : Math.max(0, stepDone.findIndex((d) => !d));
   const [step, setStep] = useState(firstOpen === -1 ? 4 : firstOpen);
@@ -109,6 +109,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
           agreement={agreement}
           plan={plan}
           acceptedVersion={expert.agreementVersion}
+          termsAccepted={!planTermsPending(expert, plan)}
           acceptedAt={acceptance?.acceptedAt}
           fullName={expert.fullName}
           phoneMasked={maskPhone(expert.phone)}

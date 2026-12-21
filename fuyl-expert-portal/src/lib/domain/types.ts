@@ -73,6 +73,10 @@ export interface CommissionPlan {
   categories: Profession[];
   /** Shown instead of rates when the plan isn't a per-order commission (doctors). */
   note?: string;
+  /** The plan's own terms and conditions, accepted with the partner agreement. */
+  terms?: string;
+  /** Goes up only when `terms` changes, so experts re-accept only then. */
+  termsVersion?: number;
   feeType: FeeType;
   flatFee: number;
   /** % on expert-sourced orders (own clients via code or link). */
@@ -123,6 +127,8 @@ export interface Expert {
   approvedAt?: string;
   agreementVersion?: string;
   agreementAcceptedAt?: string;
+  /** The plan terms the expert last accepted. */
+  planTerms?: { planId: string; termsVersion: number; acceptedAt: string };
   consultationsOptIn: boolean;
   submittedAt?: string;
   /** FUYL's note when status is changes_requested. */

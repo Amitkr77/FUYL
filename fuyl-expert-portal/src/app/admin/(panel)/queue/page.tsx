@@ -63,7 +63,7 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/admin/queue">
         ]}
       />
       {!calendar && view === "open" ? (
-        <p className="mb-4 rounded-xl bg-dusk p-4 text-[15px] text-dusk-ink">Google Calendar isn&apos;t connected, so confirming asks for a meeting link. The README explains how to connect it.</p>
+        <p className="mb-4 rounded-xl bg-dusk p-4 text-[15px] text-dusk-ink">Google Calendar isn&apos;t connected, so confirming asks for a meeting link. A super admin can connect a Google account in Settings.</p>
       ) : null}
       {rows.length === 0 ? (
         <Panel>

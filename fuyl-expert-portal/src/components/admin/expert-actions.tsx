@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import type { CodeSyncRow } from "@/server/shopify-discounts";
 import { useAction } from "@/components/use-action";
 import { ProfileForm, type ProfileInitial } from "@/components/join/profile-step";
 import type { CommissionPlan, Expert } from "@/lib/domain/types";
@@ -18,6 +19,7 @@ import {
   requestChanges,
   setDocumentVerified,
   setExpertStatus,
+  syncCodesAction,
 } from "@/server/admin-actions";
 import { ActButton, AskButton } from "./ui";
 
@@ -104,7 +106,9 @@ export function StatusActions({ expert }: { expert: Expert }) {
   );
 }
 
-export function PlanAndCodes({ expert, plans }: { expert: Expert; plans: CommissionPlan[] }) {
+const SYNC_TONE = { synced: "bg-mint text-mint-ink", failed: "bg-rose text-rose-ink", not_configured: "bg-white/70 text-muted-foreground ring-1 ring-line" } as const;
+
+export function PlanAndCodes({ expert, plans, sync = [], shopify = false }: { expert: Expert; plans: CommissionPlan[]; sync?: CodeSyncRow[]; shopify?: boolean }) {
   const [planId, setPlanId] = useState(expert.commissionPlanId ?? "");
   const { pending, run } = useAction();
   return (
@@ -140,7 +144,7 @@ export function PlanAndCodes({ expert, plans }: { expert: Expert; plans: Commiss
             <AskButton
               label="+ Campaign code"
               title="Add a campaign code"
-              description="Orders using it credit this expert. Create the same code in the store too."
+              description="Orders using it credit this expert. It's created in Shopify at the plan's client discount."
               field="Code"
               placeholder="e.g. ANANYADIWALI"
               submitLabel="Add code"
@@ -151,6 +155,39 @@ export function PlanAndCodes({ expert, plans }: { expert: Expert; plans: Commiss
           )}
         </div>
       </div>
+      {expert.code ? (
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-[15px] font-semibold">In Shopify</p>
+            <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => syncCodesAction(expert.id))}>
+              Sync codes
+            </Button>
+          </div>
+          {!shopify ? (
+            <p className="text-sm text-muted-foreground">Shopify isn&apos;t connected (SHOPIFY_STORE_DOMAIN, SHOPIFY_ADMIN_TOKEN), so codes must be created in Shopify by hand.</p>
+          ) : null}
+          <ul className="space-y-1.5 text-sm">
+            {[expert.code, ...(expert.extraCodes ?? [])].map((c) => {
+              const row = sync.find((r) => r.code === c);
+              const status = row?.status ?? "not_configured";
+              const text =
+                status === "synced"
+                  ? `${row!.active ? "Live" : "Turned off"} at ${row!.percent}% off`
+                  : status === "failed"
+                    ? `Failed: ${row?.error ?? "unknown error"}`
+                    : shopify
+                      ? "Not synced yet"
+                      : "Not in Shopify";
+              return (
+                <li key={c} className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono">{c}</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-[12.5px] ${SYNC_TONE[status]}`}>{text}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }

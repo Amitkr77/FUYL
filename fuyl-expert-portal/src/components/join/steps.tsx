@@ -140,7 +140,26 @@ function repeatText(plan: CommissionPlan) {
   return `No commission on a client's orders after ${r.months} months`;
 }
 
-export function PlanCard({ plan }: { plan: CommissionPlan | null }) {
+/** "2% TDS once your commission this financial year passes ₹20,000" */
+export const tdsText = (tds: { percent: number; threshold: number }) =>
+  tds.percent ? `${tds.percent}% TDS once your commission this financial year (April to March) passes ${inr(tds.threshold)}` : "no TDS";
+
+/** The plan's own terms, in a scrolling box. */
+export function PlanTerms({ plan }: { plan: Pick<CommissionPlan, "name" | "terms" | "termsVersion"> }) {
+  if (!plan.terms?.trim()) return null;
+  return (
+    <div className="mt-5">
+      <h3 className="mb-3 text-[17px] font-semibold">
+        {plan.name} terms <span className="font-normal text-muted-foreground">· version {plan.termsVersion ?? 1}</span>
+      </h3>
+      <div tabIndex={0} className="max-h-64 overflow-y-auto rounded-xl border border-line bg-white/70 p-5 text-[15px] leading-relaxed whitespace-pre-line" aria-label="Plan terms">
+        {plan.terms}
+      </div>
+    </div>
+  );
+}
+
+export function PlanCard({ plan, tds }: { plan: CommissionPlan | null; tds?: { percent: number; threshold: number } }) {
   if (!plan) return <p className="rounded-xl bg-muted/70 p-5 text-[16px]">FUYL assigns your commercial terms during review.</p>;
   if (plan.note)
     return (
@@ -154,7 +173,7 @@ export function PlanCard({ plan }: { plan: CommissionPlan | null }) {
     ["FUYL Free Consultation leads", `${plan.flatFee ? `${inr(plan.flatFee)} + ` : ""}${plan.fuylLeadPercent}% of the order`],
     ["Repeat orders", repeatText(plan)],
     ["Your clients' discount", `${plan.customerDiscountPercent}% off with your code`],
-    ["Payout", `Monthly, after a ${plan.holdDays}-day return window; minimum ${inr(plan.minPayout)}; 2% TDS`],
+    ["Payout", `Monthly, after a ${plan.holdDays}-day return window; minimum ${inr(plan.minPayout)}${tds ? `; ${tdsText(tds)}` : ""}`],
   ];
   return (
     <div className="rounded-xl border border-line bg-white/70">
@@ -181,9 +200,12 @@ export function AgreementStep({
   phoneMasked,
   locked,
   onAccepted,
+  termsAccepted = true,
 }: {
   agreement: AgreementView;
   plan: CommissionPlan | null;
+  /** False when the plan has terms the expert hasn't accepted in their current version. */
+  termsAccepted?: boolean;
   acceptedVersion?: string;
   acceptedAt?: string;
   fullName: string;
@@ -195,8 +217,9 @@ export function AgreementStep({
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [pending, start] = useTransition();
-  const current = acceptedVersion === agreement.version;
-  const all = agreement.clauses.every((c) => ticked.includes(c.id));
+  const hasTerms = Boolean(plan?.terms?.trim());
+  const current = acceptedVersion === agreement.version && termsAccepted;
+  const all = agreement.clauses.every((c) => ticked.includes(c.id)) && (!hasTerms || ticked.includes("plan_terms"));
 
   const send = () =>
     start(async () => {
@@ -207,7 +230,7 @@ export function AgreementStep({
     });
   const accept = () =>
     start(async () => {
-      const r = await acceptAgreement({ version: agreement.version, clauses: ticked, code });
+      const r = await acceptAgreement({ version: agreement.version, clauses: ticked.filter((t) => t !== "plan_terms"), code, termsVersion: hasTerms ? (plan?.termsVersion ?? 1) : undefined });
       if (!r.ok) return void toast.error(r.error);
       toast.success("Agreement accepted");
       setCode("");
@@ -219,7 +242,8 @@ export function AgreementStep({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         <div>
           <h3 className="mb-3 text-[17px] font-semibold">Your commercials</h3>
-          <PlanCard plan={plan} />
+          <PlanCard plan={plan} tds={agreement.tds} />
+          {plan ? <PlanTerms plan={plan} /> : null}
         </div>
         <div className="min-w-0">
           <div className="mb-3 flex items-center justify-between gap-3">
@@ -243,9 +267,13 @@ export function AgreementStep({
         </p>
       ) : locked ? null : (
         <div className="mt-6 space-y-4">
-          {acceptedVersion ? (
+          {acceptedVersion && acceptedVersion !== agreement.version ? (
             <p className="rounded-xl bg-ember-wash p-4 text-[15px] text-ember-ink">
               FUYL published a new version of the agreement. You accepted version {acceptedVersion}; please read and accept version {agreement.version}.
+            </p>
+          ) : acceptedVersion && !termsAccepted ? (
+            <p className="rounded-xl bg-ember-wash p-4 text-[15px] text-ember-ink">
+              Your commission plan has new terms ({plan?.name}, version {plan?.termsVersion ?? 1}). Please read them and accept again. Payouts wait until you do.
             </p>
           ) : null}
           <fieldset className="space-y-3">
@@ -260,6 +288,16 @@ export function AgreementStep({
                 <span>{c.label}</span>
               </label>
             ))}
+            {hasTerms ? (
+              <label className="flex items-start gap-3 rounded-xl bg-muted/60 p-4 text-[16px]">
+                <Checkbox
+                  className="mt-0.5 size-5 rounded"
+                  checked={ticked.includes("plan_terms")}
+                  onCheckedChange={(v) => setTicked((t) => (v ? [...t, "plan_terms"] : t.filter((x) => x !== "plan_terms")))}
+                />
+                <span>I have read and accept the {plan?.name} terms (version {plan?.termsVersion ?? 1}).</span>
+              </label>
+            ) : null}
           </fieldset>
           <div className="flex flex-wrap items-end gap-3">
             <Button type="button" variant="outline" size="xl" disabled={!all || pending || !fullName} onClick={send} className="h-14 rounded-xl border border-forest/25">

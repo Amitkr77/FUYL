@@ -152,7 +152,14 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
               </div>
               <Panel>
                 <PanelHeader title="Plan and codes" aside={d.plan ? `${d.plan.name} · v${d.plan.version ?? 1}` : undefined} />
-                <PlanAndCodes expert={e} plans={d.plans} />
+                {d.plan?.terms?.trim() ? (
+                  <p className={d.termsPending ? "mb-4 rounded-xl bg-ember-wash p-3 text-[15px] text-ember-ink" : "mb-4 text-[15px] text-muted-foreground"}>
+                    {d.termsPending
+                      ? `Hasn't accepted the ${d.plan.name} plan terms (version ${d.plan.termsVersion ?? 1}) yet. Payouts wait until they do.`
+                      : `Accepted the ${d.plan.name} plan terms (version ${e.planTerms?.termsVersion ?? 1})${e.planTerms?.acceptedAt ? ` on ${dayMonthLong(e.planTerms.acceptedAt)}` : ""}.`}
+                  </p>
+                ) : null}
+                <PlanAndCodes expert={e} plans={d.plans} sync={d.codeSync} shopify={d.shopify} />
                 <p className="mt-4 text-sm text-muted-foreground">
                   Link: fuyl.in/?ref={e.refSlug} · {stats.content} approved content items ·{" "}
                   <Link href={`/admin/orders?expert=${e.id}`} className="text-pine hover:underline">

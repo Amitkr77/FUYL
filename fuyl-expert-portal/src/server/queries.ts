@@ -43,7 +43,7 @@ export interface OrderRow extends Order {
   status: CommissionStatus;
 }
 
-async function planById(id: string): Promise<CommissionPlan> {
+export async function planById(id: string): Promise<CommissionPlan> {
   const p = await PlanModel.findById(id).lean();
   if (!p) throw new Error(`Commission plan ${id} not found`);
   return plain<CommissionPlan>(p);
@@ -320,6 +320,8 @@ export interface AgreementView {
   body: string;
   clauses: { id: string; label: string }[];
   publishedAt: string;
+  /** Current TDS settings, for the commission card. */
+  tds: { percent: number; threshold: number };
 }
 
 export async function currentAgreement(): Promise<AgreementView> {
@@ -327,8 +329,9 @@ export async function currentAgreement(): Promise<AgreementView> {
   await connectDB();
   const a = await AgreementModel.findOne().sort({ publishedAt: -1 }).lean();
   if (!a) throw new Error("No partner agreement published. Run `npm run seed`.");
-  const v = plain<Omit<AgreementView, "version"> & { id: string }>(a);
-  return { version: v.id, title: v.title, body: v.body, clauses: v.clauses, publishedAt: v.publishedAt };
+  const v = plain<Omit<AgreementView, "version" | "tds"> & { id: string }>(a);
+  const s = await getSettings();
+  return { version: v.id, title: v.title, body: v.body, clauses: v.clauses, publishedAt: v.publishedAt, tds: { percent: s.tdsPercent, threshold: s.tdsThreshold } };
 }
 
 export async function agreementByVersion(version: string): Promise<AgreementView | null> {
@@ -336,8 +339,9 @@ export async function agreementByVersion(version: string): Promise<AgreementView
   await connectDB();
   const a = await AgreementModel.findById(version).lean();
   if (!a) return null;
-  const v = plain<Omit<AgreementView, "version"> & { id: string }>(a);
-  return { version: v.id, title: v.title, body: v.body, clauses: v.clauses, publishedAt: v.publishedAt };
+  const v = plain<Omit<AgreementView, "version" | "tds"> & { id: string }>(a);
+  const s = await getSettings();
+  return { version: v.id, title: v.title, body: v.body, clauses: v.clauses, publishedAt: v.publishedAt, tds: { percent: s.tdsPercent, threshold: s.tdsThreshold } };
 }
 
 export async function getSignup() {

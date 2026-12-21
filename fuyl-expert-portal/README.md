@@ -54,8 +54,10 @@ Every variable is described in [.env.example](.env.example).
 | `APP_URL` | Public URL, used in links in messages. |
 | `WHATSAPP_PROVIDER` | `log` prints messages to the console (development). `meta` sends through the WhatsApp Cloud API with `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`. **With `log` in production nothing is sent, so nobody can sign in.** |
 | `EMAIL_SMTP_URL`, `EMAIL_FROM` | Transactional email over SMTP. Empty: printed to the console in development, failed (and retried) in production. |
-| `GOOGLE_SERVICE_ACCOUNT_KEY`, `GOOGLE_CALENDAR_ID`, `GOOGLE_CALENDAR_SUBJECT` | Calendar invites and Meet links on confirmation. Empty: admins paste a meeting link when confirming. |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Lets a super admin connect a Google account in Admin → Settings, so confirming a call creates the Meet link and calendar invite. |
+| `GOOGLE_SERVICE_ACCOUNT_KEY`, `GOOGLE_CALENDAR_ID`, `GOOGLE_CALENDAR_SUBJECT` | The Google Workspace alternative (service account); used instead of the connected account when set. With neither, admins paste a meeting link when confirming. |
 | `SHOPIFY_WEBHOOK_SECRET`, `STORE_WEBHOOK_SECRET` | Signing secrets for the order webhooks. |
+| `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_ADMIN_TOKEN`, `SHOPIFY_API_VERSION` | Creates and updates each expert's discount codes in Shopify. Empty: codes are recorded but must be made in Shopify by hand. |
 | `CRON_SECRET` | Bearer token for `/api/cron`. Required in production. |
 | `STORE_URL` | Where referral and recommendation links land (default `https://fuyl.in`). |
 | `DEMO_MODE`, `DEMO_PASSWORD` | `DEMO_MODE=true` makes a production deployment behave like development for sign-in: codes appear on screen and WhatsApp/email are only recorded (see Admin → Messages). A banner says so on every page. `DEMO_PASSWORD` puts the whole site behind the browser's password prompt (any username), except the webhooks and `/api/cron`, which have their own secrets. **In demo mode anyone who gets past the password can sign in as any expert or admin; never put real data in it.** |
@@ -152,9 +154,18 @@ Sign-in is a WhatsApp OTP to a number on the team list. Admins run the day to da
 
 **Email.** Any SMTP service (SES, Postmark, Zoho, Google Workspace) through `EMAIL_SMTP_URL`.
 
-**Google Calendar and Meet.** Create a service account and give it access to the calendar. To send invites to visitors and create Meet links, use Google Workspace with domain-wide delegation for the `https://www.googleapis.com/auth/calendar` scope and set `GOOGLE_CALENDAR_SUBJECT` to the user it acts as. If the calendar call fails, the admin is asked for a link instead.
+**Google Calendar and Meet.** Confirming a video call creates a calendar event with a Meet link and invites the customer and the expert. Two ways to connect:
 
-**Scheduled job.** `GET /api/cron` with `Authorization: Bearer $CRON_SECRET`, every 1 to 5 minutes (Vercel Cron, crontab, Cloud Scheduler, or `npm run cron`). It releases unconfirmed holds after the hold time and alerts the team, sends 24-hour and 1-hour reminders, asks experts to log outcomes 30 minutes after a call, and retries failed messages.
+1. **Connected account (recommended).** In Google Cloud, enable the Google Calendar API, set up the OAuth consent screen (add the `calendar.events` scope; publish it, or add the hosting account as a test user), and create an OAuth client of type *Web application* with the redirect URI `<APP_URL>/api/google/callback` (for example `https://fuyl-expert.vercel.app/api/google/callback`). Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`, then a super admin clicks **Connect Google account** in Admin → Settings and signs in with the account that should host the calls (a shared one such as admin@fuyl.in). The refresh token is stored encrypted with `PII_ENCRYPTION_KEY`; **Disconnect** revokes it. While the consent screen is in *Testing*, Google expires the connection after 7 days.
+2. **Service account (Google Workspace).** Give a service account domain-wide delegation for the `https://www.googleapis.com/auth/calendar` scope and set `GOOGLE_SERVICE_ACCOUNT_KEY` and `GOOGLE_CALENDAR_SUBJECT`. It takes precedence over a connected account.
+
+If the calendar call fails, the admin is asked for a link instead.
+
+**Shopify discount codes.** Each expert's code and campaign codes are kept as real Shopify discount codes at their plan's client discount: created on approval, updated when the plan or its percentage changes, turned off on suspension, and deleted when a campaign code is removed. Create a custom app in Shopify admin (Settings → Apps → Develop apps) with the `write_discounts` Admin API scope, install it, and set `SHOPIFY_STORE_DOMAIN` (e.g. `fuyl.myshopify.com`) and `SHOPIFY_ADMIN_TOKEN`. A code that already exists in Shopify is taken over. The expert's admin page shows each code's status and has **Sync codes**; failures are retried by the scheduled job.
+
+**Plan terms.** A commission plan can carry its own terms and conditions. Experts accept them with the agreement at signup; when the text changes, the plan's terms version goes up and every expert on it must accept again on their profile page. Payouts wait until they have.
+
+**Scheduled job.** `GET /api/cron` with `Authorization: Bearer $CRON_SECRET`, every 1 to 5 minutes (Vercel Cron, crontab, Cloud Scheduler, or `npm run cron`). It releases unconfirmed holds after the hold time and alerts the team, sends 24-hour and 1-hour reminders, asks experts to log outcomes 30 minutes after a call, and retries failed messages and Shopify code syncs.
 
 ### Security
 

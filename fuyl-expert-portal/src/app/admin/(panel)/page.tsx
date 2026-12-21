@@ -72,7 +72,8 @@ async function Overview({ searchParams }: { searchParams: PageProps<"/admin">["s
               [
                 ["WhatsApp (Meta Cloud API)", d.integrations.whatsapp, "Messages are only printed in development"],
                 ["Email (SMTP)", d.integrations.email, "Emails are only printed in development"],
-                ["Google Calendar and Meet", d.integrations.calendar, "Paste a meeting link when confirming"],
+                ["Google Calendar and Meet", d.integrations.calendar, "Connect a Google account in Settings; until then, paste a meeting link when confirming"],
+                ["Shopify discount codes", d.integrations.shopify, "Expert codes aren't created in Shopify until the store is connected"],
                 ["Store order webhooks", d.integrations.store, "No orders arrive until a webhook secret is set"],
                 ["Scheduled jobs (cron)", d.integrations.cron, "Hold expiry and reminders need /api/cron every 5 minutes"],
               ] as const

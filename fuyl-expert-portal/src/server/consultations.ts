@@ -4,7 +4,7 @@ import { GOAL_LABEL, longDate, time12 } from "@/lib/format";
 import { openSlotsForExpert } from "@/lib/slots";
 import { istDate } from "@/lib/time";
 import { audit } from "./audit";
-import { calendarConfigured, cancelEvent, createEvent } from "./calendar";
+import { calendarReady, cancelEvent, createEvent } from "./calendar";
 import { randomToken, sha256 } from "./crypto";
 import { connectDB } from "./db";
 import { env } from "./env";
@@ -129,7 +129,7 @@ export async function confirmRequest(id: string, actor: string, manualLink?: str
 
   let meetLink = manualLink?.trim() || undefined;
   let calendarEventId: string | undefined;
-  if (calendarConfigured()) {
+  if (await calendarReady()) {
     try {
       const ev = await createEvent({
         requestId: r.id,

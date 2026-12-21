@@ -75,6 +75,7 @@ const ExpertSchema = schema(
     approvedAt: Date,
     agreementVersion: String,
     agreementAcceptedAt: Date,
+    planTerms: Schema.Types.Mixed,
     consultationsOptIn: { type: Boolean, default: false },
     submittedAt: Date,
     reviewNote: String,
@@ -139,6 +140,11 @@ const AcceptanceSchema = schema(
     version: { type: String, required: true },
     name: String,
     clauses: [String],
+    /** The commission plan and its terms as accepted (a copy, so later edits don't change the record). */
+    planId: String,
+    planVersion: Number,
+    termsVersion: Number,
+    terms: String,
     acceptedAt: { type: Date, default: Date.now },
     ip: String,
     userAgent: String,
@@ -154,6 +160,8 @@ const PlanSchema = schema(
     version: { type: Number, default: 1 },
     categories: [String],
     note: String,
+    terms: String,
+    termsVersion: Number,
     feeType: String,
     flatFee: Number,
     ownPercent: Number,
@@ -325,6 +333,26 @@ const AuditSchema = schema(
   opts,
 );
 export const AuditModel = model<Record<string, unknown>>("AuditLog", AuditSchema, "audit_log");
+
+/* ----------------------- Shopify discount codes -------------------------- */
+
+const DiscountCodeSchema = schema(
+  {
+    _id: str, // the code, e.g. "ANANYA10"
+    expertId: { type: String, index: true },
+    shopifyId: String,
+    percent: Number,
+    active: Boolean,
+    /** synced | failed | not_configured */
+    status: { type: String, index: true },
+    error: String,
+    attempts: { type: Number, default: 0 },
+    syncedAt: Date,
+    updatedAt: Date,
+  },
+  opts,
+);
+export const DiscountCodeModel = model<Record<string, unknown>>("DiscountCode", DiscountCodeSchema, "discount_codes");
 
 /* -------------------------------- Support -------------------------------- */
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toE164, maskPhone } from "./phone";
-import { missing, requiredDocs } from "./signup";
+import { missing, planTermsPending, requiredDocs } from "./signup";
 
 const expert = {
   fullName: "Ananya Rao",
@@ -69,5 +69,25 @@ describe("phone", () => {
   });
   it("masks all but the edges", () => {
     expect(maskPhone("+919876500001")).toBe("+91 98XXX X0001");
+  });
+});
+
+describe("planTermsPending", () => {
+  const plan = { id: "plan_diet", terms: "Codes may not be posted on coupon sites.", termsVersion: 2 };
+  const accepted = (planId: string, termsVersion: number) => ({ planTerms: { planId, termsVersion, acceptedAt: "2026-12-01T00:00:00.000Z" } });
+  it("never applies to a plan without terms", () => {
+    expect(planTermsPending({}, { ...plan, terms: "  " })).toBe(false);
+    expect(planTermsPending({}, null)).toBe(false);
+  });
+  it("is pending until the current version of this plan's terms is accepted", () => {
+    expect(planTermsPending({}, plan)).toBe(true);
+    expect(planTermsPending(accepted("plan_diet", 1), plan)).toBe(true);
+    expect(planTermsPending(accepted("plan_other", 2), plan)).toBe(true);
+    expect(planTermsPending(accepted("plan_diet", 2), plan)).toBe(false);
+  });
+  it("blocks the agreement step at signup", () => {
+    const m = missing({ expert, documents: [{ type: "degree" }, { type: "pan" }], payoutMethod: "upi", agreementVersion: "v1.0", plan });
+    expect(m.agreement).toEqual(["accept your plan terms"]);
+    expect(m.complete).toBe(false);
   });
 });

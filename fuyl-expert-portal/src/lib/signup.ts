@@ -1,4 +1,4 @@
-import type { DocumentType, Expert, ExpertDocument, Profession } from "./domain/types";
+import type { CommissionPlan, DocumentType, Expert, ExpertDocument, Profession } from "./domain/types";
 
 export const DOC_LABEL: Record<DocumentType, string> = {
   degree: "Degree or certificate",
@@ -16,8 +16,17 @@ export function requiredDocs(profession: Profession, payoutMethod?: "upi" | "ban
 
 export const YEARS = ["Less than 1 year", "1 – 3 years", "3 – 5 years", "5 – 10 years", "10+ years"] as const;
 
+/** Does the expert still need to accept this plan's terms? Plans without terms never need it. */
+export function planTermsPending(expert: Pick<Expert, "planTerms">, plan: Pick<CommissionPlan, "id" | "terms" | "termsVersion"> | null | undefined): boolean {
+  if (!plan?.terms?.trim()) return false;
+  const t = expert.planTerms;
+  return !t || t.planId !== plan.id || t.termsVersion < (plan.termsVersion ?? 1);
+}
+
 export interface SignupState {
-  expert: Pick<Expert, "fullName" | "dateOfBirth" | "gender" | "professionOther" | "city" | "qualification" | "shortBio" | "languages" | "profession" | "registrationNumber" | "email" | "emailVerifiedAt" | "agreementVersion">;
+  /** The plan the expert is on, or their profession's default; its terms are accepted with the agreement. */
+  plan?: Pick<CommissionPlan, "id" | "terms" | "termsVersion"> | null;
+  expert: Pick<Expert, "planTerms" | "fullName" | "dateOfBirth" | "gender" | "professionOther" | "city" | "qualification" | "shortBio" | "languages" | "profession" | "registrationNumber" | "email" | "emailVerifiedAt" | "agreementVersion">;
   documents: Pick<ExpertDocument, "type">[];
   payoutMethod?: "upi" | "bank";
   agreementVersion: string;
@@ -41,7 +50,7 @@ export function missing(s: SignupState) {
 
   const have = new Set(s.documents.map((d) => d.type));
   const documents = requiredDocs(e.profession, s.payoutMethod).filter((t) => !have.has(t)).map((t) => DOC_LABEL[t].toLowerCase());
-  const agreement = e.agreementVersion === s.agreementVersion ? [] : ["accept the current agreement"];
+  const agreement = e.agreementVersion !== s.agreementVersion ? ["accept the current agreement"] : planTermsPending(e, s.plan) ? ["accept your plan terms"] : [];
   const payout = s.payoutMethod ? [] : ["payout details"];
   return { profile, documents, agreement, payout, complete: !profile.length && !documents.length && !agreement.length && !payout.length };
 }

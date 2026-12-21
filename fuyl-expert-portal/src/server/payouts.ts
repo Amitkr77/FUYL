@@ -1,7 +1,8 @@
 import "server-only";
 import { commissionFor } from "@/lib/commission";
-import type { CommissionPlan, Order, Payout, PayoutBatch } from "@/lib/domain/types";
+import type { CommissionPlan, Expert, Order, Payout, PayoutBatch } from "@/lib/domain/types";
 import { dayMonthLong, inr, monthYear } from "@/lib/format";
+import { planTermsPending } from "@/lib/signup";
 import { financialYear, tdsFor } from "@/lib/tds";
 import { istDate } from "@/lib/time";
 import { audit } from "./audit";
@@ -41,7 +42,7 @@ export async function generateBatch(actor: string, now = new Date()): Promise<Re
   const plans = new Map(plainAll<CommissionPlan>(await PlanModel.find().lean()).map((p) => [p.id, p]));
   const experts = await ExpertModel.find({ status: { $in: ["active", "paused", "suspended"] }, commissionPlanId: { $exists: true } })
     .select("+payout")
-    .lean<{ _id: string; fullName: string; commissionPlanId: string; agreementVersion?: string; payoutLabel?: string; payout?: PayoutDoc }[]>();
+    .lean<{ _id: string; fullName: string; commissionPlanId: string; agreementVersion?: string; planTerms?: Expert["planTerms"]; payoutLabel?: string; payout?: PayoutDoc }[]>();
 
   const batchId = newId("bat");
   const skipped: PayoutBatch["skipped"] = [];
@@ -62,6 +63,10 @@ export async function generateBatch(actor: string, now = new Date()): Promise<Re
     const skip = (reason: string) => skipped.push({ expertId: e._id, name: e.fullName, reason, amount: gross });
     if (latest && e.agreementVersion !== latest._id) {
       skip(`Waiting for agreement ${latest._id} to be accepted`);
+      continue;
+    }
+    if (planTermsPending(e, plan)) {
+      skip(`Waiting for the ${plan?.name} terms (version ${plan?.termsVersion ?? 1}) to be accepted`);
       continue;
     }
     if (!e.payout?.method) {

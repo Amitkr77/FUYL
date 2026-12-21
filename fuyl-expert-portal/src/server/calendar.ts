@@ -1,13 +1,21 @@
 import "server-only";
 import { createSign } from "node:crypto";
+import { decrypt, encrypt } from "./crypto";
+import { connectDB } from "./db";
 import { env } from "./env";
+import { SettingsModel } from "./models";
 
 /**
  * Google Calendar and Meet (spec: "On Confirm the system creates a Google
- * Meet link and calendar invite"). Uses a service account with domain-wide
- * delegation acting as GOOGLE_CALENDAR_SUBJECT, so invites come from a FUYL
- * Workspace user and Meet links can be created. Without configuration,
- * admins paste a meeting link when confirming.
+ * Meet link and calendar invite"). Two ways to connect:
+ *
+ * 1. Connected Google account (OAuth): a super admin clicks "Connect Google
+ *    account" in Admin → Settings. Events are created on that account's
+ *    calendar, with a Meet link. Needs GOOGLE_OAUTH_CLIENT_ID/SECRET.
+ * 2. Service account with domain-wide delegation acting as
+ *    GOOGLE_CALENDAR_SUBJECT (Google Workspace only). Takes precedence.
+ *
+ * Without either, admins paste a meeting link when confirming.
  */
 
 interface ServiceKey {
@@ -26,14 +34,131 @@ function key(): ServiceKey | null {
   return k.client_email && k.private_key ? k : null;
 }
 
-export const calendarConfigured = () => Boolean(env().GOOGLE_SERVICE_ACCOUNT_KEY);
+/* ------------------------- Connected Google account ----------------------- */
+
+const CONNECTION_ID = "google_calendar";
+const SCOPES = "openid email https://www.googleapis.com/auth/calendar.events";
+
+interface Connection {
+  refreshToken: string; // encrypted
+  email?: string;
+  connectedAt: string;
+  connectedBy: string;
+}
+
+export const oauthConfigured = () => Boolean(env().GOOGLE_OAUTH_CLIENT_ID && env().GOOGLE_OAUTH_CLIENT_SECRET);
+export const oauthRedirectUri = () => `${env().APP_URL.replace(/\/$/, "")}/api/google/callback`;
+
+async function connection(): Promise<Connection | null> {
+  await connectDB();
+  const doc = await SettingsModel.findById(CONNECTION_ID).lean();
+  const v = doc?.value as Partial<Connection> | undefined;
+  return v?.refreshToken ? (v as Connection) : null;
+}
+
+export type CalendarStatus =
+  | { mode: "service_account" }
+  | { mode: "oauth"; email?: string; connectedAt: string }
+  | { mode: "none"; canConnect: boolean };
+
+/** How Meet links are made right now, for Admin → Settings. */
+export async function calendarStatus(): Promise<CalendarStatus> {
+  if (key()) return { mode: "service_account" };
+  const c = oauthConfigured() ? await connection() : null;
+  if (c) return { mode: "oauth", email: c.email, connectedAt: c.connectedAt };
+  return { mode: "none", canConnect: oauthConfigured() };
+}
+
+/** True when confirming a consultation can create the event and Meet link itself. */
+export async function calendarReady(): Promise<boolean> {
+  return (await calendarStatus()).mode !== "none";
+}
+
+/** Google's consent screen. `state` ties the answer to this browser. */
+export function googleAuthUrl(state: string): string {
+  const q = new URLSearchParams({
+    client_id: env().GOOGLE_OAUTH_CLIENT_ID ?? "",
+    redirect_uri: oauthRedirectUri(),
+    response_type: "code",
+    scope: SCOPES,
+    access_type: "offline",
+    prompt: "consent",
+    include_granted_scopes: "true",
+    state,
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
+}
+
+async function tokenRequest(params: Record<string, string>) {
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: env().GOOGLE_OAUTH_CLIENT_ID ?? "", client_secret: env().GOOGLE_OAUTH_CLIENT_SECRET ?? "", ...params }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body = (await res.json().catch(() => ({}))) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+    id_token?: string;
+    scope?: string;
+    error?: string;
+    error_description?: string;
+  };
+  if (!res.ok || !body.access_token) throw new Error(`Google sign-in failed: ${body.error_description ?? body.error ?? res.status}`);
+  return body;
+}
+
+/** Finish the consent flow: swap the code for a refresh token and keep it, encrypted. */
+export async function connectGoogle(code: string, adminId: string): Promise<{ email?: string }> {
+  const t = await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: oauthRedirectUri() });
+  if (!t.refresh_token) throw new Error("Google didn't return a refresh token. Remove FUYL's access at myaccount.google.com/permissions and connect again.");
+  if (!t.scope?.includes("calendar.events")) throw new Error("Calendar access wasn't granted. Connect again and tick the calendar permission.");
+  // The id_token came straight from Google's token endpoint over TLS, so its payload can be read without checking the signature.
+  let email: string | undefined;
+  try {
+    email = (JSON.parse(Buffer.from(t.id_token?.split(".")[1] ?? "", "base64url").toString("utf8")) as { email?: string }).email;
+  } catch {
+    email = undefined;
+  }
+  const value: Connection = { refreshToken: encrypt(t.refresh_token), email, connectedAt: new Date().toISOString(), connectedBy: adminId };
+  await connectDB();
+  await SettingsModel.updateOne({ _id: CONNECTION_ID }, { $set: { value, updatedAt: new Date(), updatedBy: adminId } }, { upsert: true });
+  oauthToken = { value: t.access_token!, exp: Date.now() + (t.expires_in ?? 3600) * 1000 };
+  return { email };
+}
+
+/** Forget the connected account and revoke FUYL's access at Google. */
+export async function disconnectGoogle(): Promise<{ email?: string } | null> {
+  const c = await connection();
+  if (!c) return null;
+  await SettingsModel.deleteOne({ _id: CONNECTION_ID });
+  oauthToken = null;
+  await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(decrypt(c.refreshToken))}`, { method: "POST", signal: AbortSignal.timeout(10_000) }).catch(
+    (err) => console.error("[calendar] revoke failed", err),
+  );
+  return { email: c.email };
+}
+
+let oauthToken: { value: string; exp: number } | null = null;
+
+async function oauthAccessToken(): Promise<string> {
+  if (oauthToken && oauthToken.exp > Date.now() + 60_000) return oauthToken.value;
+  const c = await connection();
+  if (!c) throw new Error("No Google account is connected");
+  const t = await tokenRequest({ grant_type: "refresh_token", refresh_token: decrypt(c.refreshToken) });
+  oauthToken = { value: t.access_token!, exp: Date.now() + (t.expires_in ?? 3600) * 1000 };
+  return oauthToken.value;
+}
+
+/* ----------------------------- Service account ---------------------------- */
 
 const b64url = (v: string | Buffer) => Buffer.from(v).toString("base64url");
 
 async function accessToken(): Promise<string> {
-  if (token && token.exp > Date.now() + 60_000) return token.value;
   const k = key();
-  if (!k) throw new Error("GOOGLE_SERVICE_ACCOUNT_KEY is not set");
+  if (!k) return oauthAccessToken();
+  if (token && token.exp > Date.now() + 60_000) return token.value;
   const now = Math.floor(Date.now() / 1000);
   const claims: Record<string, unknown> = {
     iss: k.client_email,
@@ -80,7 +205,8 @@ export interface CalendarEventInput {
   meet: boolean;
 }
 
-const cal = () => encodeURIComponent(env().GOOGLE_CALENDAR_ID);
+/** The service account uses GOOGLE_CALENDAR_ID; a connected account uses its own main calendar. */
+const cal = () => encodeURIComponent(key() ? env().GOOGLE_CALENDAR_ID : "primary");
 
 /** Create the event and invite everyone. Returns the event id and Meet link. */
 export async function createEvent(e: CalendarEventInput): Promise<{ eventId: string; meetLink?: string }> {

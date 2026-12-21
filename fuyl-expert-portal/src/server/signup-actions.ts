@@ -18,7 +18,7 @@ import { DOC_LIMIT_MB } from "@/lib/limits";
 import { deleteFile, MAX_FILE_BYTES, putFile, sniffType } from "./files";
 import { AcceptanceModel, AdminModel, DocumentModel, ExpertModel, type PayoutDoc } from "./models";
 import { issueOtp, verifyOtp } from "./otp";
-import { currentAgreement } from "./queries";
+import { currentAgreement, defaultPlanFor, planById } from "./queries";
 import { rateLimit, requestMeta } from "./rate-limit";
 import { requireExpert } from "./session";
 
@@ -131,7 +131,12 @@ export async function sendAgreementOtp(): Promise<ActionResult> {
  * expert's phone. Stores name, time, IP, device and version (spec Module 2).
  * Also used by active experts re-accepting a new version.
  */
-export async function acceptAgreement(input: { version: string; clauses: string[]; code: string }): Promise<ActionResult> {
+/** The plan whose terms an expert accepts: their assigned plan, or their profession's default before approval. */
+async function planFor(e: Expert) {
+  return e.commissionPlanId ? planById(e.commissionPlanId) : defaultPlanFor(e.profession);
+}
+
+export async function acceptAgreement(input: { version: string; clauses: string[]; code: string; termsVersion?: number }): Promise<ActionResult> {
   const e = await requireExpert();
   if (!(EDITABLE.includes(e.status) || e.status === "active" || e.status === "paused")) return { ok: false, error: LOCKED };
   if (!e.fullName) return { ok: false, error: "Add your full name in step 1 first. It goes on the agreement." };
@@ -139,6 +144,9 @@ export async function acceptAgreement(input: { version: string; clauses: string[
   if (input.version !== agreement.version) return { ok: false, error: "A newer agreement was just published. Please reload and read it." };
   const required = agreement.clauses.map((c) => c.id);
   if (!required.every((id) => input.clauses.includes(id))) return { ok: false, error: "Tick every clause to accept." };
+  const plan = await planFor(e);
+  const terms = plan?.terms?.trim() ? plan : null;
+  if (terms && input.termsVersion !== (terms.termsVersion ?? 1)) return { ok: false, error: "Your plan terms were just updated. Please reload and read them." };
 
   const otp = await verifyOtp("agreement", e.phone, input.code.trim());
   if (!otp.ok) return otp;
@@ -147,9 +155,12 @@ export async function acceptAgreement(input: { version: string; clauses: string[
   const acceptedAt = new Date();
   const id = newId("acc");
   await connectDB();
-  await AcceptanceModel.create({ _id: id, expertId: e.id, version: agreement.version, name: e.fullName, clauses: required, acceptedAt, ...meta });
-  await ExpertModel.updateOne({ _id: e.id }, { $set: { agreementVersion: agreement.version, agreementAcceptedAt: acceptedAt } });
-  await audit({ actor: e.id, action: "agreement.accepted", object: id, after: { version: agreement.version }, ip: meta.ip });
+  const planRecord = plan ? { planId: plan.id, planVersion: plan.version ?? 1, termsVersion: terms ? (terms.termsVersion ?? 1) : undefined, terms: terms?.terms } : {};
+  await AcceptanceModel.create({ _id: id, expertId: e.id, version: agreement.version, name: e.fullName, clauses: required, acceptedAt, ...planRecord, ...meta });
+  const set: Record<string, unknown> = { agreementVersion: agreement.version, agreementAcceptedAt: acceptedAt };
+  if (terms) set.planTerms = { planId: terms.id, termsVersion: terms.termsVersion ?? 1, acceptedAt: acceptedAt.toISOString() };
+  await ExpertModel.updateOne({ _id: e.id }, { $set: set });
+  await audit({ actor: e.id, action: "agreement.accepted", object: id, after: { version: agreement.version, plan: plan?.id, termsVersion: terms?.termsVersion }, ip: meta.ip });
   return done("Agreement accepted");
 }
 
@@ -220,12 +231,13 @@ export async function submitForReview(): Promise<ActionResult> {
   const e = await draftExpert();
   if ("error" in e) return { ok: false, error: e.error };
   await connectDB();
-  const [docs, withPayout, agreement] = await Promise.all([
+  const [docs, withPayout, agreement, plan] = await Promise.all([
     DocumentModel.find({ expertId: e.id }, { type: 1 }).lean<{ type: DocumentType }[]>(),
     ExpertModel.findById(e.id).select("+payout").lean<{ payout?: PayoutDoc }>(),
     currentAgreement(),
+    planFor(e),
   ]);
-  const m = missing({ expert: e, documents: docs, payoutMethod: withPayout?.payout?.method, agreementVersion: agreement.version });
+  const m = missing({ expert: e, plan, documents: docs, payoutMethod: withPayout?.payout?.method, agreementVersion: agreement.version });
   if (!m.complete) {
     const all = [...m.profile, ...m.documents, ...m.agreement, ...m.payout];
     return { ok: false, error: `Still needed: ${all.join(", ")}.` };

@@ -16,11 +16,12 @@ import type {
 } from "@/lib/domain/types";
 import { GOAL_LABEL } from "@/lib/format";
 import { byProfession, flagsFor, recommendations, type ScoreRow } from "@/lib/reports";
-import { missing } from "@/lib/signup";
+import { missing, planTermsPending } from "@/lib/signup";
 import { openSlotsForExpert, scheduledSlots } from "@/lib/slots";
 import { addDays, istDate } from "@/lib/time";
 import { requireAdmin } from "./admin-session";
-import { calendarConfigured } from "./calendar";
+import { calendarReady, calendarStatus, oauthRedirectUri } from "./calendar";
+import { codeSyncRows, shopifyConfigured } from "./shopify-discounts";
 import { expertFreeAt } from "./consultations";
 import { connectDB } from "./db";
 import {
@@ -97,7 +98,8 @@ export async function getOverview() {
       expertNet,
     },
     integrations: {
-      calendar: calendarConfigured(),
+      calendar: await calendarReady(),
+      shopify: shopifyConfigured(),
       whatsapp: process.env.WHATSAPP_PROVIDER === "meta",
       email: Boolean(process.env.EMAIL_SMTP_URL),
       store: Boolean(process.env.STORE_WEBHOOK_SECRET || process.env.SHOPIFY_WEBHOOK_SECRET),
@@ -195,6 +197,7 @@ export async function getExpertDetail(id: string) {
   const completed = r.filter((x) => x.status === "completed");
   const signup = missing({
     expert,
+    plan,
     documents: plainAll<ExpertDocument>(documents),
     payoutMethod: payout?.method,
     agreementVersion: latest ?? "",
@@ -207,6 +210,9 @@ export async function getExpertDetail(id: string) {
     plans: [...plans.values()],
     latestAgreement: latest,
     signup,
+    termsPending: planTermsPending(expert, plan),
+    codeSync: await codeSyncRows(id),
+    shopify: shopifyConfigured(),
     documents: plainAll<ExpertDocument & { fileId?: string }>(documents).map((d) => {
       delete d.fileId;
       return d as ExpertDocument;
@@ -286,7 +292,7 @@ export async function getQueue(view: "open" | "upcoming" | "closed") {
     open: await RequestModel.countDocuments({ status: { $in: ["requested", "reassigned", "rescheduled"] } }),
     upcoming: await RequestModel.countDocuments({ status: "confirmed" }),
   };
-  return { rows, counts, calendar: calendarConfigured(), now: now.toISOString() };
+  return { rows, counts, calendar: await calendarReady(), now: now.toISOString() };
 }
 
 /* -------------------------------- Content ---------------------------------- */
@@ -325,7 +331,8 @@ export async function getPlans() {
   const history = plainAll<{ id: string; planId: string; version: number; plan: CommissionPlan; changedBy: string; changedAt: string }>(
     await PlanVersionModel.find().sort({ changedAt: -1 }).limit(50).lean(),
   );
-  return { admin, plans: plans.map((p) => ({ ...p, experts: assigned.get(p.id) ?? 0 })), history };
+  const s = await getSettings();
+  return { admin, plans: plans.map((p) => ({ ...p, experts: assigned.get(p.id) ?? 0 })), history, tds: { percent: s.tdsPercent, threshold: s.tdsThreshold } };
 }
 
 /* ------------------------------- Agreements -------------------------------- */
@@ -537,7 +544,7 @@ export async function getTeam() {
 
 export async function getSettingsPage() {
   const { admin } = await start("super_admin");
-  return { admin, settings: await getSettings() };
+  return { admin, settings: await getSettings(), google: await calendarStatus(), redirectUri: oauthRedirectUri() };
 }
 
 export async function getAdminStatement(payoutId: string) {

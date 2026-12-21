@@ -17,7 +17,7 @@ export default function PlansPage() {
 }
 
 async function Plans() {
-  const { admin, plans, history } = await getPlans();
+  const { admin, plans, history, tds } = await getPlans();
   const superAdmin = admin.role === "super_admin";
   const names = new Map(plans.map((p) => [p.id, p.name]));
   return (
@@ -46,7 +46,13 @@ async function Plans() {
                 </div>
               ) : null}
             </div>
-            <PlanCard plan={p} />
+            <PlanCard plan={p} tds={tds} />
+            {p.terms?.trim() ? (
+              <details className="mt-3 rounded-xl border border-line bg-white/60 px-4 py-3 text-[15px]">
+                <summary className="cursor-pointer font-medium">Plan terms · version {p.termsVersion ?? 1}</summary>
+                <p className="mt-3 leading-relaxed whitespace-pre-line text-muted-foreground">{p.terms}</p>
+              </details>
+            ) : null}
           </div>
         ))}
       </div>

@@ -30,6 +30,13 @@ const schema = z.object({
   /** Store order webhooks. */
   STORE_WEBHOOK_SECRET: z.string().optional(),
   SHOPIFY_WEBHOOK_SECRET: z.string().optional(),
+  /** Discount-code sync: the store's admin domain (your-store.myshopify.com) and an Admin API token with write_discounts. */
+  SHOPIFY_STORE_DOMAIN: z.string().optional(),
+  SHOPIFY_ADMIN_TOKEN: z.string().optional(),
+  SHOPIFY_API_VERSION: z.string().default("2026-10"),
+  /** Google sign-in for Calendar and Meet: an OAuth client (Web application) from Google Cloud. */
+  GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().optional(),
   /** Bearer token for /api/cron (hold expiry, reminders, retries). */
   CRON_SECRET: z.string().optional(),
   /** Where the store's product page lives; recommendation links point here with the code applied. */
