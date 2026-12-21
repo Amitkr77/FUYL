@@ -242,6 +242,11 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
     subject: "Re: your message to FUYL ({{ref}})",
     body: "Hi {{name}},\n\n{{reply}}\n\nTo reply, just answer this email and quote {{ref}}.\n\nTeam FUYL",
   }),
+  "support.whatsapp_reply.email": em({
+    description: "Support inbox: someone replied to a FUYL WhatsApp message",
+    subject: "WhatsApp reply from {{senderName}} ({{from}})",
+    body: "{{senderName}} ({{from}}) replied on WhatsApp:\n\n{{text}}\n\nWhatsApp only lets FUYL write back freely within 24 hours of this message. Reply from WhatsApp Manager, or call them.\nAll replies: {{link}}",
+  }),
   "support.new.email": em({
     description: "Support inbox: a new help request from a customer",
     subject: "{{urgentTag}}Help request {{ref}}: {{category}}",

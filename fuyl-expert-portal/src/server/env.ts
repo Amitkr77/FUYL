@@ -19,6 +19,10 @@ const schema = z.object({
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
   WHATSAPP_API_VERSION: z.string().default("v21.0"),
+  /** Any string you choose; type the same one in Meta's webhook "Verify token" box. */
+  WHATSAPP_VERIFY_TOKEN: z.string().optional(),
+  /** The Meta app's App secret (App settings → Basic), used to check each webhook's signature. */
+  WHATSAPP_APP_SECRET: z.string().optional(),
   /** smtp://user:pass@host:587 (Amazon SES, SendGrid and Zoho ZeptoMail all offer SMTP). Unset: emails are logged in development. */
   EMAIL_SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().optional(),

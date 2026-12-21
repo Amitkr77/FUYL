@@ -53,6 +53,7 @@ Every variable is described in [.env.example](.env.example).
 | `PII_ENCRYPTION_KEY` | 32 random bytes, base64. Encrypts PAN and bank account numbers (AES-256-GCM) and keys customer phone/email hashes. **Losing it makes saved PAN and account numbers unreadable;** keep it in your secrets manager. |
 | `APP_URL` | Public URL, used in links in messages. |
 | `WHATSAPP_PROVIDER` | `log` prints messages to the console (development). `meta` sends through the WhatsApp Cloud API with `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`. **With `log` in production nothing is sent, so nobody can sign in.** |
+| `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | Meta webhook at `/api/webhooks/whatsapp`: delivery and read receipts, failures, and replies (shown under Admin → Messages and emailed to the support address). |
 | `EMAIL_SMTP_URL`, `EMAIL_FROM`, or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Transactional email over SMTP (either form). Empty: printed to the console in development, failed (and retried) in production. |
 | `CLOUDINARY_URL` | Where uploaded documents and content files are kept: Cloudinary, as private assets. Empty: MongoDB GridFS. |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Lets a super admin connect a Google account in Admin → Settings, so confirming a call creates the Meet link and calendar invite. |

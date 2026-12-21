@@ -502,9 +502,16 @@ const NotificationSchema = schema(
     status: { type: String, index: true },
     error: String,
     attempts: { type: Number, default: 0 },
-    providerId: String,
+    providerId: { type: String, index: { sparse: true } },
     createdAt: { type: Date, default: Date.now, index: true },
     sentAt: Date,
+    /** WhatsApp delivery reported by Meta's webhook: delivered, then read. */
+    delivery: String,
+    deliveredAt: Date,
+    readAt: Date,
+    /** Incoming WhatsApp replies (status "received"): what they wrote and their WhatsApp name. */
+    text: String,
+    senderName: String,
   },
   opts,
 );

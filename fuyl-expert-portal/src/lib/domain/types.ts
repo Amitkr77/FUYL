@@ -319,7 +319,7 @@ export interface MessageTemplate {
   updatedAt?: string;
 }
 
-export type NotificationStatus = "queued" | "sent" | "logged" | "failed";
+export type NotificationStatus = "queued" | "sent" | "logged" | "failed" | "received";
 
 export interface NotificationRecord {
   id: string;
@@ -333,6 +333,9 @@ export interface NotificationRecord {
   attempts: number;
   createdAt: string;
   sentAt?: string;
+  delivery?: "delivered" | "read";
+  text?: string;
+  senderName?: string;
 }
 
 /** Programme settings FUYL can change without a release (the spec's open decisions). */
