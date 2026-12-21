@@ -21,7 +21,14 @@ const schema = z.object({
   WHATSAPP_API_VERSION: z.string().default("v21.0"),
   /** smtp://user:pass@host:587 (Amazon SES, SendGrid and Zoho ZeptoMail all offer SMTP). Unset: emails are logged in development. */
   EMAIL_SMTP_URL: z.string().optional(),
-  EMAIL_FROM: z.string().default("FUYL Experts <experts@fuyl.in>"),
+  EMAIL_FROM: z.string().optional(),
+  /** Or the same SMTP server as separate values (e.g. smtp.gmail.com, 587, the account, an app password). */
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  /** Sender address; falls back to EMAIL_FROM, then SMTP_USER. */
+  SMTP_FROM: z.string().optional(),
   /** Google service account key (JSON, or base64 of it) with Calendar access, for Meet links and invites. */
   GOOGLE_SERVICE_ACCOUNT_KEY: z.string().optional(),
   GOOGLE_CALENDAR_ID: z.string().default("primary"),

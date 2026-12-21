@@ -53,7 +53,7 @@ Every variable is described in [.env.example](.env.example).
 | `PII_ENCRYPTION_KEY` | 32 random bytes, base64. Encrypts PAN and bank account numbers (AES-256-GCM) and keys customer phone/email hashes. **Losing it makes saved PAN and account numbers unreadable;** keep it in your secrets manager. |
 | `APP_URL` | Public URL, used in links in messages. |
 | `WHATSAPP_PROVIDER` | `log` prints messages to the console (development). `meta` sends through the WhatsApp Cloud API with `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`. **With `log` in production nothing is sent, so nobody can sign in.** |
-| `EMAIL_SMTP_URL`, `EMAIL_FROM` | Transactional email over SMTP. Empty: printed to the console in development, failed (and retried) in production. |
+| `EMAIL_SMTP_URL`, `EMAIL_FROM`, or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Transactional email over SMTP (either form). Empty: printed to the console in development, failed (and retried) in production. |
 | `CLOUDINARY_URL` | Where uploaded documents and content files are kept: Cloudinary, as private assets. Empty: MongoDB GridFS. |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Lets a super admin connect a Google account in Admin → Settings, so confirming a call creates the Meet link and calendar invite. |
 | `GOOGLE_SERVICE_ACCOUNT_KEY`, `GOOGLE_CALENDAR_ID`, `GOOGLE_CALENDAR_SUBJECT` | The Google Workspace alternative (service account); used instead of the connected account when set. With neither, admins paste a meeting link when confirming. |

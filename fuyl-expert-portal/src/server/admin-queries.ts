@@ -24,6 +24,7 @@ import { calendarReady, calendarStatus, oauthRedirectUri } from "./calendar";
 import { codeSyncRows, shopifyConfigured } from "./shopify-discounts";
 import { expertFreeAt } from "./consultations";
 import { connectDB } from "./db";
+import { emailConfigured } from "./messaging";
 import {
   AcceptanceModel,
   AgreementModel,
@@ -101,7 +102,7 @@ export async function getOverview() {
       calendar: await calendarReady(),
       shopify: shopifyConfigured(),
       whatsapp: process.env.WHATSAPP_PROVIDER === "meta",
-      email: Boolean(process.env.EMAIL_SMTP_URL),
+      email: emailConfigured(),
       store: Boolean(process.env.STORE_WEBHOOK_SECRET || process.env.SHOPIFY_WEBHOOK_SECRET),
       cron: Boolean(process.env.CRON_SECRET),
     },

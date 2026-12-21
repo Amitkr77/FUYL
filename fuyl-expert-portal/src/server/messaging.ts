@@ -64,18 +64,40 @@ async function sendWhatsApp(to: string, t: MessageTemplate, vars: Vars): Promise
 
 let transport: Transporter | null = null;
 
+type Env = ReturnType<typeof env>;
+
+/** True when either EMAIL_SMTP_URL or SMTP_HOST (with a login) is set. */
+export function emailConfigured(e: Env = env()): boolean {
+  return Boolean(e.EMAIL_SMTP_URL || (e.SMTP_HOST && e.SMTP_USER && e.SMTP_PASS));
+}
+
+function createTransport(e: Env): Transporter {
+  if (e.EMAIL_SMTP_URL) return nodemailer.createTransport(e.EMAIL_SMTP_URL);
+  const port = e.SMTP_PORT ?? 587;
+  const host = e.SMTP_HOST!;
+  // Gmail shows app passwords in groups of four ("abcd efgh ijkl mnop"); the spaces aren't part of it.
+  const pass = /gmail\.com$|googlemail\.com$/i.test(host) ? e.SMTP_PASS!.replace(/\s+/g, "") : e.SMTP_PASS!;
+  return nodemailer.createTransport({ host, port, secure: port === 465, requireTLS: port === 587, auth: { user: e.SMTP_USER!, pass } });
+}
+
+function fromAddress(e: Env): string {
+  const raw = (e.SMTP_FROM || e.EMAIL_FROM || e.SMTP_USER || "experts@fuyl.in").trim();
+  // A bare address gets the FUYL name, so inboxes show "FUYL" rather than the mailbox.
+  return raw.includes("<") ? raw : `FUYL <${raw}>`;
+}
+
 async function sendEmail(to: string, t: MessageTemplate, vars: Vars, replyTo?: string): Promise<SendResult> {
   const e = env();
   const subject = render(t.subject ?? "FUYL", vars);
   const text = render(t.body, vars);
-  if (!e.EMAIL_SMTP_URL) {
-    if (!showCodes()) return { status: "failed", error: "Email is not set up (EMAIL_SMTP_URL)" };
+  if (!emailConfigured(e)) {
+    if (!showCodes()) return { status: "failed", error: "Email is not set up (SMTP_HOST or EMAIL_SMTP_URL)" };
     console.info(`[email] ${to}${replyTo ? ` (reply-to ${replyTo})` : ""} · ${subject}\n${text}`);
     return { status: "logged" };
   }
   try {
-    transport ??= nodemailer.createTransport(e.EMAIL_SMTP_URL);
-    const info = await transport.sendMail({ from: e.EMAIL_FROM, to, subject, text, replyTo });
+    transport ??= createTransport(e);
+    const info = await transport.sendMail({ from: fromAddress(e), to, subject, text, replyTo });
     return { status: "sent", providerId: info.messageId };
   } catch (err) {
     return { status: "failed", error: err instanceof Error ? err.message : "Email failed" };
