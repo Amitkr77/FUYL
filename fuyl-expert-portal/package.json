@@ -13,6 +13,7 @@
     "dev:db": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/dev-db.ts",
     "seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed.ts",
     "admin:create": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/create-admin.ts",
+    "files:migrate": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/files-to-cloudinary.ts",
     "cron": "node --env-file-if-exists=.env.local scripts/cron.mjs"
   },
   "dependencies": {

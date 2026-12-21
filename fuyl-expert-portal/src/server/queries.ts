@@ -266,7 +266,7 @@ export async function getRecommendContext() {
 export async function getContent() {
   const { expert } = await getMe();
   // Leave out the storage id and review internals: items go to client components.
-  const items = await ContentModel.find({ expertId: expert.id }, { "file.fileId": 0, checklist: 0, reviewedBy: 0, declaration: 0 }).sort({ submittedAt: -1 }).lean();
+  const items = await ContentModel.find({ expertId: expert.id }, { "file.fileId": 0, "file.storage": 0, checklist: 0, reviewedBy: 0, declaration: 0 }).sort({ submittedAt: -1 }).lean();
   return { expert, items: plainAll<ContentItem>(items) };
 }
 
@@ -358,7 +358,7 @@ export async function getSignup() {
   const payout: PayoutSummary | null = p?.method
     ? { method: p.method, upiId: p.upiId, accountName: p.accountName, bankLast4: p.bankLast4, ifsc: p.ifsc, panLast4: p.panLast4, gstin: p.gstin, billingAddress: p.billingAddress }
     : null;
-  const docList = plainAll<ExpertDocument & { fileId?: string }>(docs).map((d) => { delete d.fileId; return d as ExpertDocument; });
+  const docList = plainAll<ExpertDocument & { fileId?: string; storage?: unknown }>(docs).map((d) => { delete d.fileId; delete d.storage; return d as ExpertDocument; });
   return {
     expert,
     documents: docList,

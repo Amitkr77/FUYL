@@ -213,8 +213,9 @@ export async function getExpertDetail(id: string) {
     termsPending: planTermsPending(expert, plan),
     codeSync: await codeSyncRows(id),
     shopify: shopifyConfigured(),
-    documents: plainAll<ExpertDocument & { fileId?: string }>(documents).map((d) => {
+    documents: plainAll<ExpertDocument & { fileId?: string; storage?: unknown }>(documents).map((d) => {
       delete d.fileId;
+      delete d.storage;
       return d as ExpertDocument;
     }),
     acceptances: plainAll<{ id: string; version: string; name: string; acceptedAt: string; ip?: string; userAgent?: string; clauses: string[] }>(acceptances),
@@ -300,7 +301,7 @@ export async function getQueue(view: "open" | "upcoming" | "closed") {
 export async function getContentQueue(status: string) {
   await start();
   const statuses = status === "open" ? ["submitted", "in_review"] : [status];
-  const items = plainAll<ContentItem & { file?: { fileId?: string } }>(await ContentModel.find({ status: { $in: statuses } }).sort({ submittedAt: -1 }).limit(200).lean());
+  const items = plainAll<ContentItem & { file?: { fileId?: string; storage?: unknown } }>(await ContentModel.find({ status: { $in: statuses } }).sort({ submittedAt: -1 }).limit(200).lean());
   const names = new Map(
     (await ExpertModel.find({ _id: { $in: items.map((i) => i.expertId) } }, { fullName: 1, profession: 1 }).lean<{ _id: string; fullName: string; profession: string }[]>()).map((e) => [
       e._id,
@@ -310,7 +311,10 @@ export async function getContentQueue(status: string) {
   const counts = Object.fromEntries((await ContentModel.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }])).map((c) => [c._id, c.n]));
   return {
     items: items.map((i) => {
-      if (i.file) delete i.file.fileId;
+      if (i.file) {
+        delete i.file.fileId;
+        delete i.file.storage;
+      }
       return { ...i, expertName: names.get(i.expertId)?.fullName ?? "Unknown", profession: names.get(i.expertId)?.profession };
     }),
     counts: counts as Record<string, number>,

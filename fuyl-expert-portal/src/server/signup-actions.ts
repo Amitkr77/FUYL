@@ -15,7 +15,7 @@ import { PROFESSION_LABEL } from "@/lib/format";
 import { encrypt, newId } from "./crypto";
 import { connectDB } from "./db";
 import { DOC_LIMIT_MB } from "@/lib/limits";
-import { deleteFile, MAX_FILE_BYTES, putFile, sniffType } from "./files";
+import { deleteFile, MAX_FILE_BYTES, putFile, sniffType, type StoredFile } from "./files";
 import { AcceptanceModel, AdminModel, DocumentModel, ExpertModel, type PayoutDoc } from "./models";
 import { issueOtp, verifyOtp } from "./otp";
 import { currentAgreement, defaultPlanFor, planById } from "./queries";
@@ -98,9 +98,15 @@ export async function uploadDocument(form: FormData): Promise<ActionResult> {
   if ((await DocumentModel.countDocuments({ expertId: e.id })) >= 12) return { ok: false, error: "You've uploaded the maximum number of documents. Remove one first." };
 
   const filename = file.name.replace(/[^\w.\- ]+/g, "_").slice(0, 100) || "document";
-  const fileId = await putFile(data, filename, contentType, { expertId: e.id, type: type.data });
+  let stored;
+  try {
+    stored = await putFile(data, filename, contentType, { expertId: e.id, kind: "document" });
+  } catch (err) {
+    console.error("[files] upload failed", err);
+    return { ok: false, error: "The upload didn't go through. Please try again." };
+  }
   const id = newId("doc");
-  await DocumentModel.create({ _id: id, expertId: e.id, type: type.data, filename, contentType, size: file.size, fileId, uploadedAt: new Date() });
+  await DocumentModel.create({ _id: id, expertId: e.id, type: type.data, filename, contentType, size: file.size, ...stored, uploadedAt: new Date() });
   const { ip } = await requestMeta();
   await audit({ actor: e.id, action: "document.uploaded", object: id, after: { type: type.data, filename, size: file.size }, ip });
   return done("Uploaded");
@@ -110,9 +116,9 @@ export async function deleteDocument(id: string): Promise<ActionResult> {
   const e = await draftExpert();
   if ("error" in e) return { ok: false, error: e.error };
   await connectDB();
-  const doc = await DocumentModel.findOneAndDelete({ _id: id, expertId: e.id }).lean<{ fileId: import("mongoose").Types.ObjectId; type: DocumentType }>();
+  const doc = await DocumentModel.findOneAndDelete({ _id: id, expertId: e.id }).lean<StoredFile & { type: DocumentType }>();
   if (!doc) return { ok: false, error: "Document not found." };
-  await deleteFile(doc.fileId);
+  await deleteFile(doc);
   await audit({ actor: e.id, action: "document.deleted", object: id, before: { type: doc.type } });
   return done("Removed");
 }

@@ -35,6 +35,8 @@ const schema = z.object({
   SHOPIFY_ADMIN_TOKEN: z.string().optional(),
   SHOPIFY_API_VERSION: z.string().default("2026-10"),
   /** Google sign-in for Calendar and Meet: an OAuth client (Web application) from Google Cloud. */
+  /** cloudinary://API_KEY:API_SECRET@CLOUD_NAME. Set: uploads are stored in Cloudinary; empty: in MongoDB GridFS. */
+  CLOUDINARY_URL: z.string().optional(),
   GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().optional(),
   /** Bearer token for /api/cron (hold expiry, reminders, retries). */

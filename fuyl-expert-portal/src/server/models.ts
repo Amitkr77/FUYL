@@ -110,7 +110,8 @@ const DocumentSchema = schema(
     filename: String,
     contentType: String,
     size: Number,
-    fileId: { type: Schema.Types.ObjectId, required: true },
+    fileId: Schema.Types.ObjectId, // GridFS
+    storage: { provider: String, publicId: String, resourceType: String }, // Cloudinary
     uploadedAt: { type: Date, default: Date.now },
     verifiedBy: String,
     verifiedAt: Date,
@@ -275,7 +276,7 @@ const ContentSchema = schema(
     adminComment: String,
     publishedWhere: String,
     submittedAt: Date,
-    file: { fileId: Schema.Types.ObjectId, filename: String, contentType: String, size: Number },
+    file: { fileId: Schema.Types.ObjectId, storage: { provider: String, publicId: String, resourceType: String }, filename: String, contentType: String, size: Number },
     declaration: Boolean,
     checklist: [String],
     reviewedBy: String,

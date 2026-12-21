@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { Types } from "mongoose";
 import { z } from "zod";
 import { CONTENT_TAGS } from "@/lib/content";
 import { CONTENT_LIMIT_MB } from "@/lib/limits";
@@ -9,7 +8,7 @@ import type { ActionResult } from "./actions";
 import { audit } from "./audit";
 import { newId } from "./crypto";
 import { connectDB } from "./db";
-import { deleteFile, MAX_CONTENT_BYTES, putFile, sniffMedia } from "./files";
+import { deleteFile, MAX_CONTENT_BYTES, putFile, sniffMedia, type StoredFile } from "./files";
 import { ContentModel } from "./models";
 import { rateLimit, requestMeta } from "./rate-limit";
 import { requireActiveExpert } from "./session";
@@ -57,22 +56,27 @@ export async function submitContent(form: FormData): Promise<ActionResult> {
   if (v.type === "tip" && !hasFile && !v.link && v.caption.length < 20) return { ok: false, error: "Write the tip in the caption." };
 
   await connectDB();
-  let previous: { _id: string; file?: { fileId?: Types.ObjectId } } | null = null;
+  let previous: { _id: string; file?: StoredFile } | null = null;
   if (v.replaces) {
-    previous = await ContentModel.findOne({ _id: v.replaces, expertId: e.id, status: "changes_requested" }).lean<{ _id: string; file?: { fileId?: Types.ObjectId } }>();
+    previous = await ContentModel.findOne({ _id: v.replaces, expertId: e.id, status: "changes_requested" }).lean<{ _id: string; file?: StoredFile }>();
     if (!previous) return { ok: false, error: "Only content FUYL sent back for changes can be updated." };
   } else if ((await ContentModel.countDocuments({ expertId: e.id, status: { $in: ["submitted", "in_review"] } })) >= 20) {
     return { ok: false, error: "You have 20 items waiting for review. Please wait for FUYL to catch up." };
   }
 
-  let stored: { fileId: Types.ObjectId; filename: string; contentType: string; size: number } | undefined;
+  let stored: (StoredFile & { filename: string; contentType: string; size: number }) | undefined;
   if (hasFile) {
     if (file.size > MAX_CONTENT_BYTES) return { ok: false, error: `Files can be up to ${CONTENT_LIMIT_MB} MB. For longer videos, share a link.` };
     const data = Buffer.from(await file.arrayBuffer());
     const contentType = sniffMedia(data.subarray(0, 16));
     if (!contentType) return { ok: false, error: "Upload a JPG, PNG, WebP, PDF, MP4, MOV or WebM file." };
     const filename = file.name.replace(/[^\w.\- ]+/g, "_").slice(0, 100) || "content";
-    stored = { fileId: await putFile(data, filename, contentType, { expertId: e.id, kind: "content" }), filename, contentType, size: file.size };
+    try {
+      stored = { ...(await putFile(data, filename, contentType, { expertId: e.id, kind: "content" })), filename, contentType, size: file.size };
+    } catch (err) {
+      console.error("[files] upload failed", err);
+      return { ok: false, error: "The upload didn't go through. Please try again." };
+    }
   }
 
   const doc = {
@@ -94,7 +98,7 @@ export async function submitContent(form: FormData): Promise<ActionResult> {
       { _id: previous._id },
       { $set: { ...doc, ...(stored ? { file: stored } : {}) }, $unset: { checklist: 1, reviewedBy: 1, reviewedAt: 1, ...(keepFile || stored ? {} : { file: 1 }) } },
     );
-    if (stored && previous.file?.fileId) await deleteFile(previous.file.fileId);
+    if (stored && previous.file) await deleteFile(previous.file);
     await audit({ actor: e.id, action: "content.resubmitted", object: previous._id, after: { title: v.title, file: stored?.filename }, ip });
   } else {
     const id = newId("cnt");

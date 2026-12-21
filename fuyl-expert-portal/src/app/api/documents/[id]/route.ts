@@ -1,6 +1,6 @@
-import type { Types } from "mongoose";
 import { connectDB } from "@/server/db";
-import { readFile } from "@/server/files";
+import { fileResponse } from "@/server/file-response";
+import type { StoredFile } from "@/server/files";
 import { DocumentModel } from "@/server/models";
 import { currentExpert } from "@/server/session";
 
@@ -10,15 +10,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/documents/[id]"
   if (!expert) return new Response("Sign in required", { status: 401 });
   const { id } = await ctx.params;
   await connectDB();
-  const doc = await DocumentModel.findOne({ _id: id, expertId: expert.id }).lean<{ fileId: Types.ObjectId; filename: string; contentType: string }>();
+  const doc = await DocumentModel.findOne({ _id: id, expertId: expert.id }).lean<StoredFile & { filename: string; contentType: string }>();
   if (!doc) return new Response("Not found", { status: 404 });
-  const data = await readFile(doc.fileId);
-  return new Response(new Uint8Array(data), {
-    headers: {
-      "content-type": doc.contentType,
-      "content-disposition": `attachment; filename="${doc.filename.replace(/"/g, "")}"`,
-      "cache-control": "private, no-store",
-      "x-content-type-options": "nosniff",
-    },
-  });
+  return fileResponse(doc);
 }

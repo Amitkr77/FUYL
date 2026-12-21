@@ -54,6 +54,7 @@ Every variable is described in [.env.example](.env.example).
 | `APP_URL` | Public URL, used in links in messages. |
 | `WHATSAPP_PROVIDER` | `log` prints messages to the console (development). `meta` sends through the WhatsApp Cloud API with `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`. **With `log` in production nothing is sent, so nobody can sign in.** |
 | `EMAIL_SMTP_URL`, `EMAIL_FROM` | Transactional email over SMTP. Empty: printed to the console in development, failed (and retried) in production. |
+| `CLOUDINARY_URL` | Where uploaded documents and content files are kept: Cloudinary, as private assets. Empty: MongoDB GridFS. |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Lets a super admin connect a Google account in Admin → Settings, so confirming a call creates the Meet link and calendar invite. |
 | `GOOGLE_SERVICE_ACCOUNT_KEY`, `GOOGLE_CALENDAR_ID`, `GOOGLE_CALENDAR_SUBJECT` | The Google Workspace alternative (service account); used instead of the connected account when set. With neither, admins paste a meeting link when confirming. |
 | `SHOPIFY_WEBHOOK_SECRET`, `STORE_WEBHOOK_SECRET` | Signing secrets for the order webhooks. |
@@ -171,7 +172,7 @@ If the calendar call fails, the admin is asked for a link instead.
 
 - **OTP:** 6 digits, stored as an HMAC, valid 10 minutes, 5 wrong tries, 30 seconds between resends, at most 5 codes per number and 20 per IP an hour. Admin codes go only to numbers on the team list, and the screen never says whether a number is on it.
 - **Sessions:** random token in an `httpOnly` cookie (Secure over HTTPS); only its SHA-256 is stored. Experts: `SameSite=Lax`, 30 days. Admins: separate cookie, `SameSite=Strict`, 12 hours. Every page, action and download checks the session and role in the database; `src/proxy.ts` only turns away requests without a cookie and stops the admin panel being framed.
-- **Files:** in MongoDB GridFS, never public. Type is checked from the file's bytes. Experts download only their own; admin downloads are logged.
+- **Files:** in Cloudinary when `CLOUDINARY_URL` is set, otherwise MongoDB GridFS; never public either way. Cloudinary assets are uploaded as type `authenticated` with random ids (no names or document types), and the app fetches them with signed links that expire in a minute, then serves them through its own session-checked routes. Type is checked from the file's bytes. Experts download only their own; admin downloads are logged. Files uploaded before Cloudinary was set up keep working from GridFS; `npm run files:migrate -- --apply` moves them across.
 - **PAN and bank account:** encrypted at rest; only the last four characters are shown. Full account numbers are decrypted only into the bank CSV, which only super admins can download, and each download is logged.
 - **Webhooks and cron:** HMAC signatures compared in constant time; the cron token is required in production.
 - **Audit log:** signup, login, uploads, agreement acceptance, approvals, status changes, consultations, attribution changes, payouts, plans, templates, settings and team changes.

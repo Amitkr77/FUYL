@@ -2,13 +2,23 @@ import "server-only";
 import mongoose from "mongoose";
 import { Readable } from "node:stream";
 import { CONTENT_LIMIT_MB, DOC_LIMIT_MB } from "@/lib/limits";
+import { cloudDelete, cloudDownload, cloudinaryConfigured, cloudUpload, type CloudRef } from "./cloudinary";
+import { randomToken } from "./crypto";
 import { connectDB } from "./db";
 
 /**
- * Private document storage in MongoDB GridFS (bucket "expert_files").
- * Nothing here is publicly reachable; files are served only through the
- * session-checked route /api/documents/[id].
+ * Private storage for uploaded documents and content. New files go to
+ * Cloudinary when CLOUDINARY_URL is set (as private "authenticated" assets),
+ * otherwise to MongoDB GridFS (bucket "expert_files"). Files stored either way
+ * keep working. Nothing is publicly reachable; files are served only through
+ * the session-checked routes.
  */
+
+/** Where a file lives: a GridFS id (older and local files) or a Cloudinary asset. */
+export interface StoredFile {
+  fileId?: mongoose.Types.ObjectId;
+  storage?: CloudRef;
+}
 export const MAX_FILE_BYTES = DOC_LIMIT_MB * 1024 * 1024;
 /** Expert content can be a short video. */
 export const MAX_CONTENT_BYTES = CONTENT_LIMIT_MB * 1024 * 1024;
@@ -38,7 +48,16 @@ export function sniffMedia(head: Uint8Array): ReturnType<typeof sniffType> | "vi
   return null;
 }
 
-export async function putFile(data: Buffer, filename: string, contentType: string, metadata: Record<string, string>) {
+/** Store a file; returns the fields to save on the document or content record. */
+export async function putFile(data: Buffer, filename: string, contentType: string, metadata: { expertId: string; kind: "document" | "content" }): Promise<StoredFile> {
+  if (cloudinaryConfigured()) {
+    // The public id carries no name or document type: only the expert id and a random part.
+    return { storage: await cloudUpload(data, contentType, `fuyl-expert/${metadata.kind}s/${metadata.expertId}/${randomToken(12)}`) };
+  }
+  return { fileId: await putGridFs(data, filename, contentType, metadata) };
+}
+
+export async function putGridFs(data: Buffer, filename: string, contentType: string, metadata: Record<string, string>) {
   const b = await bucket();
   const upload = b.openUploadStream(filename, { metadata: { ...metadata, contentType } });
   await new Promise<void>((resolve, reject) => {
@@ -47,14 +66,23 @@ export async function putFile(data: Buffer, filename: string, contentType: strin
   return upload.id as mongoose.Types.ObjectId;
 }
 
-export async function readFile(fileId: mongoose.Types.ObjectId): Promise<Buffer> {
+export async function readFile(ref: StoredFile): Promise<Buffer> {
+  if (ref.storage?.provider === "cloudinary") return cloudDownload(ref.storage);
+  if (!ref.fileId) throw new Error("File has no storage reference");
   const b = await bucket();
   const chunks: Buffer[] = [];
-  for await (const chunk of b.openDownloadStream(fileId)) chunks.push(chunk as Buffer);
+  for await (const chunk of b.openDownloadStream(ref.fileId)) chunks.push(chunk as Buffer);
   return Buffer.concat(chunks);
 }
 
-export async function deleteFile(fileId: mongoose.Types.ObjectId) {
+/** Best effort: a file that can't be deleted is logged, never blocks the user. */
+export async function deleteFile(ref: StoredFile | undefined) {
+  if (!ref) return;
+  if (ref.storage?.provider === "cloudinary") {
+    await cloudDelete(ref.storage).catch((err) => console.error("[files] Cloudinary delete failed", ref.storage?.publicId, err));
+    return;
+  }
+  if (!ref.fileId) return;
   const b = await bucket();
-  await b.delete(fileId).catch(() => undefined);
+  await b.delete(ref.fileId).catch(() => undefined);
 }

@@ -1,10 +1,15 @@
 import "server-only";
-import type { Types } from "mongoose";
-import { readFile } from "./files";
+import { readFile, type StoredFile } from "./files";
 
 /** A private file as a download: never cached, never sniffed. */
-export async function fileResponse(file: { fileId: Types.ObjectId; filename: string; contentType: string }) {
-  const data = await readFile(file.fileId);
+export async function fileResponse(file: StoredFile & { filename: string; contentType: string }) {
+  let data: Buffer;
+  try {
+    data = await readFile(file);
+  } catch (err) {
+    console.error("[files] read failed", err);
+    return new Response("The file couldn't be loaded. Please try again.", { status: 502, headers: { "cache-control": "no-store" } });
+  }
   return new Response(new Uint8Array(data), {
     headers: {
       "content-type": file.contentType,
