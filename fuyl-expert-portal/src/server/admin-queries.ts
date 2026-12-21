@@ -113,6 +113,7 @@ export interface ExpertListRow {
   name: string;
   phone: string;
   profession: Expert["profession"];
+  professionOther?: string;
   city: string;
   status: Expert["status"];
   plan?: string;
@@ -152,6 +153,7 @@ export async function getExperts(filter: { q?: string; status?: string }) {
     name: e.fullName || "(no name yet)",
     phone: e.phone,
     profession: e.profession,
+    professionOther: e.professionOther,
     city: e.city,
     status: e.status,
     plan: e.commissionPlanId ? plans.get(e.commissionPlanId)?.name : undefined,

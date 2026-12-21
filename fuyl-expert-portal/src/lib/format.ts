@@ -1,4 +1,4 @@
-import type { ConsultationStatus, ContentStatus, Goal, OrderSource, Profession } from "./domain/types";
+import type { ConsultationStatus, ContentStatus, ExpertGender, Goal, OrderSource, Profession } from "./domain/types";
 
 const TZ = "Asia/Kolkata";
 
@@ -58,7 +58,32 @@ export const PROFESSION_LABEL: Record<Profession, string> = {
   gym_trainer: "Gym trainer",
   yoga_instructor: "Yoga instructor",
   life_coach: "Life coach",
+  other: "Other",
 };
+
+/** The profession as the expert describes it: "Other" shows what they typed. */
+export const professionName = (e: { profession: Profession; professionOther?: string }) =>
+  e.profession === "other" && e.professionOther ? e.professionOther : PROFESSION_LABEL[e.profession];
+
+export const GENDER_LABEL: Record<ExpertGender, string> = {
+  female: "Female",
+  male: "Male",
+  other: "Other",
+  unspecified: "Prefer not to say",
+};
+
+/** "+91 98765 00001" */
+export function formatPhone(e164: string): string {
+  const d = e164.replace(/^\+91/, "");
+  return d.length === 10 ? `+91 ${d.slice(0, 5)} ${d.slice(5)}` : e164;
+}
+
+/** "1990-04-12" → "12 Apr 1990" */
+export function formatDob(iso?: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
 
 export const SOURCE_LABEL: Record<OrderSource, string> = {
   code: "Your code",

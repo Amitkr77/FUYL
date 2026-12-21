@@ -8,7 +8,7 @@ import { PayoutSummaryView } from "@/components/join/steps";
 import { buttonVariants } from "@/components/ui/button";
 import { maskPhone } from "@/lib/phone";
 import type { CommissionPlan } from "@/lib/domain/types";
-import { dayMonthLong, inr, PROFESSION_LABEL } from "@/lib/format";
+import { dayMonthLong, formatDob, formatPhone, GENDER_LABEL, inr, professionName } from "@/lib/format";
 import { currentAgreement, getMe, getPayoutSummary } from "@/server/queries";
 
 export const metadata: Metadata = { title: "Profile and agreement" };
@@ -70,7 +70,7 @@ async function Profile() {
           <PanelHeader title="Public profile" />
           <dl className="divide-y divide-line">
             <Row k="Name" v={e.fullName} />
-            <Row k="Profession" v={PROFESSION_LABEL[e.profession]} />
+            <Row k="Profession" v={professionName(e)} />
             <Row k="City" v={e.city} />
             <Row k="Qualification" v={e.qualification} />
             <Row k="Years of practice" v={e.yearsOfPractice} />
@@ -93,6 +93,9 @@ async function Profile() {
                 ) : undefined
               }
             />
+            <Row k="Mobile" v={formatPhone(e.phone)} />
+            <Row k="Date of birth" v={e.dateOfBirth ? `${formatDob(e.dateOfBirth)} (not shown publicly)` : undefined} />
+            <Row k="Gender" v={e.gender ? `${GENDER_LABEL[e.gender]} (not shown publicly)` : undefined} />
             <Row k="Instagram" v={e.instagram} />
             <Row k="Website" v={e.website} />
             <Row k="Free Consultations" v={e.consultationsOptIn ? "Taking FUYL leads" : "Not taking leads"} />

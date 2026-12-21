@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 const SESSION_COOKIE = "fuyl_expert_sid";
 const ADMIN_COOKIE = "fuyl_admin_sid";
 
-/** Paths that need a session cookie (see the gate below). */
-const SIGNED_IN = ["/dashboard", "/consultations", "/earnings", "/recommend", "/content", "/profile", "/join", "/api/documents", "/api/earnings.csv"];
+/** Paths that need a session cookie (see the gate below). /join is open: signed out, it starts with the mobile number step. */
+const SIGNED_IN = ["/dashboard", "/consultations", "/earnings", "/recommend", "/content", "/profile", "/api/documents", "/api/earnings.csv"];
 const under = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(prefix + "/");
 
 /** Machine callers that bring their own secret, so the demo password must not block them. */
@@ -81,7 +81,7 @@ function signedIn(req: NextRequest, isAdmin: boolean) {
   }
   const url = req.nextUrl.clone();
   url.pathname = "/login";
-  url.search = pathname === "/dashboard" || pathname === "/join" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
+  url.search = pathname === "/dashboard" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
   return NextResponse.redirect(url);
 }
 

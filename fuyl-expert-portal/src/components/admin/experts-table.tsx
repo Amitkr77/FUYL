@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Pill, td, th, type Tone } from "@/components/kit";
-import { dayMonthLong, inr, PROFESSION_LABEL } from "@/lib/format";
+import { dayMonthLong, inr, professionName } from "@/lib/format";
 import type { ExpertListRow } from "@/server/admin-queries";
 
 export const STATUS_TONE: Record<string, Tone> = {
@@ -40,7 +40,7 @@ export function ExpertsTable({ rows, review = false }: { rows: ExpertListRow[]; 
                   {r.city || "—"} · {r.phone}
                 </span>
               </td>
-              <td className={td}>{PROFESSION_LABEL[r.profession]}</td>
+              <td className={td}>{professionName(r)}</td>
               <td className={td}>
                 <Pill tone={STATUS_TONE[r.status]}>{statusLabel(r.status)}</Pill>
               </td>

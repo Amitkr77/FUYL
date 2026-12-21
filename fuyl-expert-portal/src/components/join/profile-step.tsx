@@ -1,6 +1,6 @@
 "use client";
 
-import { Dumbbell, HeartPulse, MessageSquareText, PersonStanding, Soup, Stethoscope, type LucideIcon } from "lucide-react";
+import { Dumbbell, HeartPulse, MessageSquareText, PersonStanding, Soup, Sparkles, Stethoscope, type LucideIcon } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import type { Expert, Profession } from "@/lib/domain/types";
-import { PROFESSION_LABEL } from "@/lib/format";
+import type { Expert, ExpertGender, Profession } from "@/lib/domain/types";
+import { formatPhone, GENDER_LABEL, PROFESSION_LABEL } from "@/lib/format";
 import { YEARS } from "@/lib/signup";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/server/actions";
@@ -66,9 +66,16 @@ export const PROFESSIONS: Record<Profession, ProfessionInfo> = {
     regLabel: "Certificate number", regHint: "(if any)", regPlaceholder: "Optional", practiceLabel: "Practice name",
     specialisations: ["Stress and sleep", "Habits", "Mindset", "Work-life balance"],
   },
+  other: {
+    icon: Sparkles, blurb: "Physiotherapist, counsellor, and others", verify: "Qualification or portfolio", consults: "No",
+    qualifications: ["Degree", "Diploma", "Certification", "Portfolio", "Other"],
+    regLabel: "Registration or certificate number", regHint: "(if any)", regPlaceholder: "Optional", practiceLabel: "Clinic, studio or practice name",
+    specialisations: ["Weight management", "Stress and sleep", "Fitness recovery", "Healthy ageing", "Women's health"],
+  },
 };
 
-export const PROFESSION_ORDER: Profession[] = ["nutritionist", "dietitian", "doctor", "gym_trainer", "yoga_instructor", "life_coach"];
+export const PROFESSION_ORDER: Profession[] = ["nutritionist", "dietitian", "doctor", "gym_trainer", "yoga_instructor", "life_coach", "other"];
+const GENDERS: ExpertGender[] = ["female", "male", "other", "unspecified"];
 const LANGS = ["English", "Hindi", "Malayalam", "Tamil", "Gujarati", "Marathi", "Bengali", "Kannada", "Telugu"];
 const SHOWN_AS: Record<Profession, string> = {
   nutritionist: "Nutritionist",
@@ -77,6 +84,7 @@ const SHOWN_AS: Record<Profession, string> = {
   gym_trainer: "Fitness coach",
   yoga_instructor: "Yoga instructor",
   life_coach: "Wellness coach",
+  other: "Wellness expert",
 };
 
 const inputCls = "h-14 rounded-xl bg-white/70 px-4 text-[17px]";
@@ -117,7 +125,7 @@ function Chips({ options, value, onChange, label, disabled }: { options: string[
   );
 }
 
-export function ProfessionTable({ current }: { current: Profession }) {
+export function ProfessionTable({ current }: { current?: Profession }) {
   return (
     <aside className="h-fit glass rounded-[20px] p-6 sm:p-7">
       <h2 className="mb-4 text-[20px] font-semibold">What each profession needs</h2>
@@ -149,7 +157,11 @@ export function ProfessionTable({ current }: { current: Profession }) {
 export type ProfileInitial = Pick<
   Expert,
   | "profession"
+  | "professionOther"
   | "fullName"
+  | "phone"
+  | "dateOfBirth"
+  | "gender"
   | "email"
   | "city"
   | "qualification"
@@ -187,6 +199,7 @@ export function ProfileForm({
 }) {
   const fresh = initial.status === "draft" && !initial.fullName;
   const [profession, setProfession] = useState<Profession>(initial.profession);
+  const [professionOther, setProfessionOther] = useState(initial.professionOther ?? "");
   const [specs, setSpecs] = useState<string[]>(initial.specialisations ?? []);
   const [langs, setLangs] = useState<string[]>(initial.languages?.length ? initial.languages : ["English"]);
   const [bio, setBio] = useState(initial.shortBio ?? "");
@@ -245,8 +258,22 @@ export function ProfileForm({
             );
           })}
         </div>
+        {profession === "other" ? (
+          <div className="mt-5 max-w-md space-y-2">
+            <Label htmlFor="professionOther" className="text-[16px] font-semibold">Your profession</Label>
+            <Input
+              id="professionOther"
+              maxLength={60}
+              disabled={professionLocked}
+              value={professionOther}
+              onChange={(e) => setProfessionOther(e.target.value)}
+              placeholder="e.g. Physiotherapist"
+              className={inputCls}
+            />
+          </div>
+        ) : null}
         <p className="mt-5 text-[15px] text-muted-foreground">
-          Shown on your public profile as <strong className="text-foreground">{SHOWN_AS[profession]}</strong>.{" "}
+          Shown on your public profile as <strong className="text-foreground">{profession === "other" ? professionOther.trim() || SHOWN_AS.other : SHOWN_AS[profession]}</strong>.{" "}
           {mode === "edit" ? "To change your profession, contact FUYL; it needs a new review." : "Practise more than one? Choose your main profession and add the others under specialisations."}
         </p>
         {profession === "doctor" ? (
@@ -265,14 +292,35 @@ export function ProfileForm({
         className="glass rounded-[20px] p-6 sm:p-7"
       >
         <fieldset disabled={locked} className="contents">
-          <h2 className="mb-5 text-[21px] font-semibold">Your {PROFESSION_LABEL[profession].toLowerCase()} profile</h2>
+          <h2 className="mb-5 text-[21px] font-semibold">{profession === "other" ? "Your profile" : `Your ${PROFESSION_LABEL[profession].toLowerCase()} profile`}</h2>
           <input type="hidden" name="profession" value={profession} />
+          <input type="hidden" name="professionOther" value={profession === "other" ? professionOther : ""} />
           <input type="hidden" name="specialisations" value={specs.join("|")} />
           <input type="hidden" name="languages" value={langs.join("|")} />
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="fullName" className="text-[16px] font-semibold">Full name</Label>
               <Input id="fullName" name="fullName" autoComplete="name" required maxLength={80} defaultValue={initial.fullName} className={inputCls} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="phone" className="text-[16px] font-semibold">
+                Mobile number <span className="font-normal text-muted-foreground">(verified)</span>
+              </Label>
+              <Input id="phone" readOnly value={initial.phone ? formatPhone(initial.phone) : ""} className={`${inputCls} text-muted-foreground`} />
+              {mode === "admin" ? null : <p className="text-sm text-muted-foreground">The number you sign in with. To change it, contact FUYL.</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dateOfBirth" className="text-[16px] font-semibold">Date of birth</Label>
+              <Input id="dateOfBirth" name="dateOfBirth" type="date" autoComplete="bday" min="1925-01-01" defaultValue={initial.dateOfBirth} className={inputCls} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="gender" className="text-[16px] font-semibold">Gender</Label>
+              <NativeSelect id="gender" name="gender" defaultValue={initial.gender ?? ""} className={selectCls}>
+                <NativeSelectOption value="" disabled>Choose…</NativeSelectOption>
+                {GENDERS.map((g) => (
+                  <NativeSelectOption key={g} value={g}>{GENDER_LABEL[g]}</NativeSelectOption>
+                ))}
+              </NativeSelect>
             </div>
             <div className="space-y-2">
               <Label htmlFor="email" className="text-[16px] font-semibold">Email</Label>

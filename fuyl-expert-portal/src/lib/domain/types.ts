@@ -9,7 +9,11 @@ export type Profession =
   | "doctor"
   | "gym_trainer"
   | "yoga_instructor"
-  | "life_coach";
+  | "life_coach"
+  /** Any other health or wellness practice; the expert names it in professionOther. */
+  | "other";
+
+export type ExpertGender = "female" | "male" | "other" | "unspecified";
 
 export type ExpertStatus =
   | "draft"
@@ -86,7 +90,12 @@ export interface Expert {
   fullName: string;
   displayName: string;
   profession: Profession;
+  /** What the expert calls their practice when profession is "other", e.g. "Physiotherapist". */
+  professionOther?: string;
   status: ExpertStatus;
+  /** YYYY-MM-DD. */
+  dateOfBirth?: string;
+  gender?: ExpertGender;
   city: string;
   languages: string[];
   specialisations: string[];

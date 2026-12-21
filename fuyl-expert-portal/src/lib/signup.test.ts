@@ -4,6 +4,8 @@ import { missing, requiredDocs } from "./signup";
 
 const expert = {
   fullName: "Ananya Rao",
+  dateOfBirth: "1990-04-12",
+  gender: "female" as const,
   email: "a@example.com",
   emailVerifiedAt: "2026-12-01T00:00:00.000Z",
   city: "Kochi",
@@ -41,6 +43,15 @@ describe("missing", () => {
   it("needs the email confirmed", () => {
     const m = missing({ expert: { ...expert, emailVerifiedAt: undefined }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" });
     expect(m.profile).toEqual(["confirm your email (use the link we sent)"]);
+  });
+  it("needs date of birth and gender", () => {
+    const m = missing({ expert: { ...expert, dateOfBirth: undefined, gender: undefined }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" });
+    expect(m.profile).toEqual(["date of birth", "gender"]);
+  });
+  it("asks an Other expert to name their profession", () => {
+    const m = missing({ expert: { ...expert, profession: "other" }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" });
+    expect(m.profile).toEqual(["your profession"]);
+    expect(missing({ expert: { ...expert, profession: "other", professionOther: "Physiotherapist" }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" }).complete).toBe(true);
   });
   it("needs a registration number from doctors", () => {
     const m = missing({ expert: { ...expert, profession: "doctor" }, documents: [...docs, { type: "registration" }], payoutMethod: "upi", agreementVersion: "v1.0" });

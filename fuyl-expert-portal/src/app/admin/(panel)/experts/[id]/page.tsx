@@ -9,7 +9,7 @@ import { PayoutSummaryView } from "@/components/join/steps";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, Stat, td, th } from "@/components/kit";
 import { AcceptingToggle, AvailabilityTarget, BookingRules, Overrides, WeeklySchedule } from "@/components/portal/availability";
 import type { Weekday } from "@/lib/domain/types";
-import { dayMonthLong, inr, monthYear, PROFESSION_LABEL } from "@/lib/format";
+import { dayMonthLong, formatDob, formatPhone, GENDER_LABEL, inr, monthYear, professionName } from "@/lib/format";
 import { DOC_LABEL } from "@/lib/signup";
 import { slotsInWindows } from "@/lib/slots";
 import { getExpertDetail } from "@/server/admin-queries";
@@ -78,8 +78,10 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
           <Panel>
             <PanelHeader title="Profile" />
             <dl className="divide-y divide-line">
-              <KV k="Profession">{PROFESSION_LABEL[e.profession]}</KV>
-              <KV k="Phone">{e.phone}</KV>
+              <KV k="Profession">{professionName(e)}</KV>
+              <KV k="Phone">{formatPhone(e.phone)}</KV>
+              <KV k="Date of birth">{formatDob(e.dateOfBirth)}</KV>
+              <KV k="Gender">{e.gender ? GENDER_LABEL[e.gender] : ""}</KV>
               <KV k="Email">
                 {e.email} {e.email ? <Pill tone={e.emailVerifiedAt ? "approved" : "pending"}>{e.emailVerifiedAt ? "Verified" : "Not verified"}</Pill> : null}
               </KV>

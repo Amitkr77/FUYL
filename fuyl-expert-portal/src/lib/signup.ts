@@ -17,7 +17,7 @@ export function requiredDocs(profession: Profession, payoutMethod?: "upi" | "ban
 export const YEARS = ["Less than 1 year", "1 – 3 years", "3 – 5 years", "5 – 10 years", "10+ years"] as const;
 
 export interface SignupState {
-  expert: Pick<Expert, "fullName" | "city" | "qualification" | "shortBio" | "languages" | "profession" | "registrationNumber" | "email" | "emailVerifiedAt" | "agreementVersion">;
+  expert: Pick<Expert, "fullName" | "dateOfBirth" | "gender" | "professionOther" | "city" | "qualification" | "shortBio" | "languages" | "profession" | "registrationNumber" | "email" | "emailVerifiedAt" | "agreementVersion">;
   documents: Pick<ExpertDocument, "type">[];
   payoutMethod?: "upi" | "bank";
   agreementVersion: string;
@@ -28,6 +28,9 @@ export function missing(s: SignupState) {
   const e = s.expert;
   const profile: string[] = [];
   if (!e.fullName) profile.push("full name");
+  if (e.profession === "other" && !e.professionOther) profile.push("your profession");
+  if (!e.dateOfBirth) profile.push("date of birth");
+  if (!e.gender) profile.push("gender");
   if (!e.email) profile.push("email");
   else if (!e.emailVerifiedAt) profile.push("confirm your email (use the link we sent)");
   if (!e.city) profile.push("city");

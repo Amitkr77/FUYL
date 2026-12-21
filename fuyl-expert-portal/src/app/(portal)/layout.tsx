@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/kit";
 import { BottomNav, SidebarNav } from "@/components/portal/nav";
-import { initials, PROFESSION_LABEL } from "@/lib/format";
+import { initials, professionName } from "@/lib/format";
 import { logout } from "@/server/auth-actions";
 import { getMe } from "@/server/queries";
 
@@ -26,7 +26,7 @@ async function UserCard() {
       <span className="min-w-0">
         <span className="block truncate text-[15px] font-semibold">{expert.fullName}</span>
         <span className="block truncate text-[13px] text-muted-foreground">
-          {PROFESSION_LABEL[expert.profession]} · {STATUS_LABEL[expert.status]}
+          {professionName(expert)} · {STATUS_LABEL[expert.status]}
         </span>
       </span>
     </Link>
