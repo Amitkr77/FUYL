@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { frozenCommission } from "@/lib/commission";
-import type { AdminUser, CommissionPlan, ContentStatus, Expert, ExpertStatus, Profession, Settings } from "@/lib/domain/types";
+import { orderCommission } from "@/lib/commission";
+import type { AdminUser, CommissionPlan, ContentStatus, Expert, ExpertStatus, OrderLine, ProductTerms, Profession, RepeatRule, Settings } from "@/lib/domain/types";
+import { PRODUCTS } from "@/lib/products";
 import { PROFESSION_LABEL } from "@/lib/format";
 import { planTermsPending } from "@/lib/signup";
 import { CLAIMS_CHECKLIST } from "@/lib/content";
@@ -15,6 +16,8 @@ import { audit } from "./audit";
 import { disconnectGoogle } from "./calendar";
 import { assignExpert, cancelRequest, confirmRequest, onCompleted, proposeTime } from "./consultations";
 import { newId } from "./crypto";
+import { codeTaken, freeCode, refreshProposedCode, refreshProposedCodes } from "./expert-codes";
+import { codeCandidates } from "@/lib/codes";
 import { connectDB } from "./db";
 import { env, productLink } from "./env";
 import { notify, retryFailed, templateById } from "./messaging";
@@ -37,7 +40,7 @@ import { CONSULTING, PROFILE_FIELDS, profileSchema } from "./profile-schema";
 import { requestMeta } from "./rate-limit";
 import { plain } from "./serialize";
 import { DEFAULT_SETTINGS } from "./settings";
-import { syncExpertCodes, syncMessage, syncPlanCodes } from "./shopify-discounts";
+import { markCodeManual, syncExpertCodes, syncMessage, syncPlanCodes } from "./shopify-discounts";
 import { defaultTemplate } from "./template-defaults";
 
 /** Admin server actions. Every one checks the admin session and role itself and writes the audit log. */
@@ -65,19 +68,6 @@ async function expertById(id: string): Promise<Expert | null> {
 
 /* ----------------------------- Applications ------------------------------ */
 
-async function codeTaken(code: string, exceptId?: string) {
-  return Boolean(await ExpertModel.exists({ _id: { $ne: exceptId }, $or: [{ code }, { extraCodes: code }] }));
-}
-
-async function suggestCode(e: Expert, discount: number): Promise<string> {
-  const [first, ...rest] = e.fullName.toUpperCase().replace(/[^A-Z ]/g, "").split(/\s+/).filter(Boolean);
-  const base = (first || "EXPERT").slice(0, 10);
-  const initial = rest.at(-1)?.[0] ?? "";
-  const tries = [`${base}${discount}`, `${base}${initial}${discount}`, ...Array.from({ length: 50 }, (_, i) => `${base}${initial}${i + 2}`)];
-  for (const c of tries) if (!(await codeTaken(c, e.id))) return c;
-  return `${base}${Date.now() % 100000}`;
-}
-
 async function suggestSlug(e: Expert): Promise<string> {
   const base = (e.fullName.split(/\s+/)[0] || "expert").toLowerCase().replace(/[^a-z]/g, "") || "expert";
   const last = (e.fullName.split(/\s+/).at(-1) ?? "").toLowerCase().replace(/[^a-z]/g, "");
@@ -98,13 +88,15 @@ export async function approveExpert(id: string, input: { planId: string; code?: 
   const planDoc = await PlanModel.findById(input.planId).lean();
   if (!planDoc) return fail("Choose a commission plan.");
   const plan = plain<CommissionPlan>(planDoc);
-  const code = input.code?.trim().toUpperCase() || e.code || (await suggestCode(e, plan.customerDiscountPercent));
+  // The code made when they signed up, unless the discount changed since (then a fresh one in the same format).
+  const proposed = e.proposedCode && codeCandidates(e.fullName, e.profession, plan.customerDiscountPercent).includes(e.proposedCode) ? e.proposedCode : undefined;
+  const code = input.code?.trim().toUpperCase() || e.code || proposed || (await freeCode(e, plan.customerDiscountPercent));
   if (!CODE.test(code)) return fail("Codes are 4–20 letters and digits.");
   if (await codeTaken(code, e.id)) return fail(`The code ${code} is taken.`);
   const refSlug = e.refSlug ?? (await suggestSlug(e));
   const res = await ExpertModel.updateOne(
     { _id: id, status: "under_review" },
-    { $set: { status: "active", commissionPlanId: plan.id, code, refSlug, approvedAt: new Date() }, $unset: { reviewNote: 1, statusNote: 1 } },
+    { $set: { status: "active", commissionPlanId: plan.id, code, refSlug, approvedAt: new Date() }, $unset: { reviewNote: 1, statusNote: 1, proposedCode: 1 } },
   );
   if (!res.modifiedCount) return fail("Someone else just changed this application.");
   await DocumentModel.updateMany({ expertId: id, verifiedAt: { $exists: false } }, { $set: { verifiedAt: new Date(), verifiedBy: a.id } });
@@ -164,13 +156,18 @@ export async function setExpertStatus(id: string, status: Extract<ExpertStatus, 
 }
 
 export async function assignPlan(expertId: string, planId: string): Promise<ActionResult> {
-  const a = await guard();
-  if (!isAdmin(a)) return a;
   const e = await expertById(expertId);
-  const plan = await PlanModel.findById(planId).lean<{ _id: string; name: string; terms?: string; termsVersion?: number }>();
-  if (!e || !plan) return fail("Expert or plan not found.");
+  if (!e) return fail("Expert not found.");
+  // Commercials are locked once an expert is approved: only a super admin can move them.
+  const approved = Boolean(e.code);
+  const a = await guard(approved ? "super_admin" : "admin");
+  if (!isAdmin(a)) return approved ? fail(`${e.fullName} is approved, so their commercials are locked. Only a super admin can change them.`) : a;
+  const plan = await PlanModel.findById(planId).lean<{ _id: string; name: string; terms?: string; termsVersion?: number; customFor?: string }>();
+  if (!plan) return fail("Plan not found.");
+  if (plan.customFor && plan.customFor !== expertId) return fail(`${plan.name} was made for another expert.`);
   if (e.commissionPlanId === planId) return fail(`${e.fullName} is already on ${plan.name}.`);
   await ExpertModel.updateOne({ _id: expertId }, { $set: { commissionPlanId: planId } });
+  if (!approved) await refreshProposedCode(expertId);
   await audit({ actor: a.id, action: "expert.plan_assigned", object: expertId, before: { plan: e.commissionPlanId }, after: { plan: planId } });
   const sync = e.code ? await syncExpertCodes(expertId) : null;
   const held = planTermsPending(e, { id: plan._id, terms: plan.terms, termsVersion: plan.termsVersion });
@@ -190,6 +187,15 @@ export async function addExtraCode(expertId: string, raw: string): Promise<Actio
   if (!res.matchedCount) return fail("Approve the expert before adding campaign codes.");
   await audit({ actor: a.id, action: "expert.code_added", object: expertId, after: { code } });
   return ok(`${code} added.${syncMessage(await syncExpertCodes(expertId))}`);
+}
+
+/** The team created this code in Shopify by hand (automatic sync is off). */
+export async function markCodeCreated(expertId: string, code: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  if (!(await markCodeManual(expertId, code))) return fail("Code not found. Use Sync codes first.");
+  await audit({ actor: a.id, action: "code.created_manually", object: expertId, after: { code } });
+  return ok(`${code} marked as created in Shopify.`);
 }
 
 export async function removeExtraCode(expertId: string, code: string): Promise<ActionResult> {
@@ -348,50 +354,92 @@ export async function reviewContent(
 
 /* ------------------------------- Plans ------------------------------------ */
 
-const planSchema = z
-  .object({
-    id: z.string().optional(),
-    name: z.string().trim().min(3).max(60),
-    categories: z.array(z.enum(Object.keys(PROFESSION_LABEL) as [Profession, ...Profession[]])),
-    note: z.string().trim().max(300).optional(),
-    terms: z.string().trim().max(10_000, "Keep plan terms under 10,000 characters.").optional(),
-    feeType: z.enum(["flat", "percent", "flat_plus_percent"]),
-    flatFee: z.coerce.number().min(0).max(10000),
-    ownPercent: z.coerce.number().min(0).max(50),
-    fuylLeadPercent: z.coerce.number().min(0).max(50),
-    repeatKind: z.enum(["same", "reduced", "none_after"]),
-    repeatValue: z.coerce.number().min(0).max(60),
-    customerDiscountPercent: z.coerce.number().min(0).max(50),
-    holdDays: z.coerce.number().int().min(0).max(60),
-    minPayout: z.coerce.number().min(0).max(100000),
-  })
-  .refine((v) => v.feeType !== "flat_plus_percent" || v.flatFee > 0, { message: "A flat + % plan needs a flat fee." });
+const productSchema = z.object({
+  feeType: z.enum(["flat", "percent"]),
+  own: z.coerce.number().min(0),
+  fuylLead: z.coerce.number().min(0),
+  repeatKind: z.enum(["same", "first_only", "none_after"]),
+  months: z.coerce.number().min(0).max(60),
+  codeRequired: z.boolean(),
+});
+
+const planSchema = z.object({
+  id: z.string().optional(),
+  customFor: z.string().optional(),
+  name: z.string().trim().min(3).max(80),
+  categories: z.array(z.enum(Object.keys(PROFESSION_LABEL) as [Profession, ...Profession[]])),
+  note: z.string().trim().max(300).optional(),
+  terms: z.string().trim().max(10_000, "Keep plan terms under 10,000 characters.").optional(),
+  customerDiscountPercent: z.coerce.number().min(0).max(50),
+  holdDays: z.coerce.number().refine((n) => [7, 10, 15].includes(n), "The buffer is 7, 10 or 15 days."),
+  minPayout: z.coerce.number().min(0).max(100000),
+});
+
+/** Read the product blocks (fields p_<product>_<field>) from the plan form. */
+function productsFrom(form: FormData): ProductTerms[] | string {
+  const out: ProductTerms[] = [];
+  for (const id of form.getAll("products").map(String)) {
+    const info = PRODUCTS.find((x) => x.id === id);
+    if (!info) continue;
+    const g = (k: string) => form.get(`p_${id}_${k}`);
+    const p = productSchema.safeParse({ feeType: g("feeType"), own: g("own"), fuylLead: g("fuylLead"), repeatKind: g("repeatKind"), months: g("months") ?? 0, codeRequired: g("codeRequired") === "on" });
+    if (!p.success) return `${info.name}: ${p.error.issues[0]?.message ?? "check the values"}`;
+    const v = p.data;
+    const max = v.feeType === "flat" ? 10_000 : 50;
+    if (v.own > max || v.fuylLead > max) return `${info.name}: ${v.feeType === "flat" ? "a flat fee can be at most ₹10,000 a unit" : "a rate can be at most 50%"}.`;
+    if (v.repeatKind === "none_after" && v.months < 1) return `${info.name}: say for how many months repeat orders earn.`;
+    const repeat: RepeatRule = v.repeatKind === "none_after" ? { kind: "none_after", months: Math.round(v.months) } : { kind: v.repeatKind };
+    out.push({ product: info.id, feeType: v.feeType, own: v.own, fuylLead: v.fuylLead, repeat, codeRequired: v.codeRequired });
+  }
+  return out;
+}
 
 export async function savePlan(form: FormData): Promise<ActionResult> {
-  const a = await guard("super_admin");
-  if (!isAdmin(a)) return a;
   const raw = Object.fromEntries(form) as Record<string, string>;
-  const p = planSchema.safeParse({ ...raw, categories: form.getAll("categories"), id: raw.id || undefined, note: raw.note || undefined, terms: raw.terms || undefined });
+  const p = planSchema.safeParse({
+    ...raw,
+    categories: form.getAll("categories"),
+    id: raw.id || undefined,
+    customFor: raw.customFor || undefined,
+    note: raw.note || undefined,
+    terms: raw.terms || undefined,
+  });
   if (!p.success) return fail(p.error.issues[0]?.message ?? "Check the plan.");
   const v = p.data;
-  const repeat: CommissionPlan["repeat"] =
-    v.repeatKind === "same" ? { kind: "same" } : v.repeatKind === "reduced" ? { kind: "reduced", percent: v.repeatValue } : { kind: "none_after", months: Math.max(1, Math.round(v.repeatValue)) };
+  // Profession plans are super-admin only; a plan for one expert can be adjusted by any admin until they're approved.
+  let role: Role = "super_admin";
+  if (v.customFor) {
+    const owner = await ExpertModel.findById(v.customFor, { status: 1 }).lean<{ status: string }>();
+    if (!owner) return fail("Expert not found.");
+    if (!["draft", "under_review", "changes_requested"].includes(owner.status)) role = "super_admin";
+    else role = "admin";
+  }
+  const a = await guard(role);
+  if (!isAdmin(a)) return a.ok === false && v.customFor ? fail("This expert is approved, so their commercials are locked. Only a super admin can change them.") : a;
+  const products = productsFrom(form);
+  if (typeof products === "string") return fail(products);
+  if (!products.length && !v.note) return fail("Include at least one product, or add a note for non-commission terms.");
+  const complete = products.find((x) => x.product === "complete") ?? products[0];
   const body = {
     name: v.name,
-    categories: v.categories,
+    categories: v.customFor ? [] : v.categories,
+    customFor: v.customFor,
     note: v.note,
     terms: v.terms ?? "",
-    feeType: v.feeType,
-    flatFee: v.feeType === "percent" ? 0 : v.flatFee,
-    ownPercent: v.feeType === "flat" ? 0 : v.ownPercent,
-    fuylLeadPercent: v.feeType === "flat" ? 0 : v.fuylLeadPercent,
-    repeat,
+    products,
+    payoutFrequency: "monthly" as const,
+    // Older single-product fields, kept in step with the FUYL Complete+ block.
+    feeType: complete?.feeType ?? "percent",
+    flatFee: complete?.feeType === "flat" ? complete.own : 0,
+    ownPercent: complete?.feeType === "percent" ? complete.own : 0,
+    fuylLeadPercent: complete?.feeType === "percent" ? complete.fuylLead : 0,
+    repeat: complete?.repeat ?? { kind: "same" },
     customerDiscountPercent: v.customerDiscountPercent,
     holdDays: v.holdDays,
     minPayout: v.minPayout,
   };
   // A profession's default plan is unique: take the categories off other plans.
-  if (v.categories.length) await PlanModel.updateMany({ _id: { $ne: v.id }, categories: { $in: v.categories } }, { $pull: { categories: { $in: v.categories } } });
+  if (body.categories.length) await PlanModel.updateMany({ _id: { $ne: v.id }, categories: { $in: body.categories } }, { $pull: { categories: { $in: body.categories } } });
   if (v.id) {
     const before = await PlanModel.findById(v.id).lean<Record<string, unknown> & { version?: number; terms?: string; termsVersion?: number; customerDiscountPercent?: number }>();
     if (!before) return fail("Plan not found.");
@@ -401,7 +449,10 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
     await PlanVersionModel.create({ _id: newId("plv"), planId: v.id, version: before.version ?? 1, plan: before, changedBy: a.id, changedAt: new Date() });
     await PlanModel.updateOne({ _id: v.id }, { $set: { ...body, version, termsVersion } });
     await audit({ actor: a.id, action: "plan.updated", object: v.id, before, after: { ...body, version, termsVersion } });
-    if (before.customerDiscountPercent !== body.customerDiscountPercent) await syncPlanCodes(v.id);
+    if (before.customerDiscountPercent !== body.customerDiscountPercent) {
+      await syncPlanCodes(v.id);
+      await refreshProposedCodes(v.id);
+    }
     let reaccept = "";
     if (termsChanged && body.terms) {
       const onPlan = await ExpertModel.find({ commissionPlanId: v.id, code: { $exists: true } }, { _id: 1 }).lean<{ _id: string }[]>();
@@ -416,13 +467,46 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
   return ok(`${v.name} created.`);
 }
 
+/**
+ * Give one expert their own copy of their plan, so their commercials can be
+ * adjusted without changing anyone else's. Any admin while the application is
+ * open; a super admin once they're approved.
+ */
+export async function adjustForExpert(expertId: string): Promise<ActionResult> {
+  const e = await ExpertModel.findById(expertId).lean<Expert & { _id: string }>();
+  if (!e) return fail("Expert not found.");
+  const open = ["draft", "under_review", "changes_requested"].includes(e.status);
+  const a = await guard(open ? "admin" : "super_admin");
+  if (!isAdmin(a)) return open ? a : fail("This expert is approved, so their commercials are locked. Only a super admin can change them.");
+  const current = e.commissionPlanId ? await PlanModel.findById(e.commissionPlanId).lean() : await PlanModel.findOne({ categories: e.profession }).lean();
+  if (!current) return fail(`There's no plan for ${PROFESSION_LABEL[e.profession]} yet. Create one in Commission plans first.`);
+  const base = plain<CommissionPlan>(current);
+  if (base.customFor === expertId) return ok("This expert already has their own plan. Use Edit commercials.");
+  const id = newId("plan");
+  const { id: _old, ...rest } = base;
+  void _old;
+  await PlanModel.create({ ...rest, _id: id, name: `${base.name} (${e.fullName})`.slice(0, 80), categories: [], customFor: expertId, version: 1, termsVersion: base.termsVersion ?? 0 });
+  const set: Record<string, unknown> = { commissionPlanId: id };
+  // Terms they already accepted on the plan this copies carry over.
+  if (e.planTerms?.planId === base.id) set.planTerms = { ...e.planTerms, planId: id };
+  await ExpertModel.updateOne({ _id: expertId }, { $set: set });
+  await refreshProposedCode(expertId);
+  await audit({ actor: a.id, action: "plan.adjusted_for_expert", object: expertId, before: { planId: base.id }, after: { planId: id } });
+  return ok(`${e.fullName} now has their own copy of ${base.name}. Use Edit commercials to change it.`);
+}
+
 /** Move every approved expert in the plan's professions onto it. */
 export async function applyPlanToCategories(planId: string): Promise<ActionResult> {
   const a = await guard("super_admin");
   if (!isAdmin(a)) return a;
   const plan = await PlanModel.findById(planId).lean<{ name: string; categories: string[]; terms?: string; termsVersion?: number }>();
   if (!plan?.categories.length) return fail("Give the plan at least one profession first.");
-  const moving = await ExpertModel.find({ profession: { $in: plan.categories }, code: { $exists: true }, commissionPlanId: { $ne: planId } }, { _id: 1 }).lean<{ _id: string }[]>();
+  // Experts with their own adjusted plan keep it.
+  const custom = (await PlanModel.find({ customFor: { $exists: true } }, { _id: 1 }).lean<{ _id: string }[]>()).map((x) => x._id);
+  const moving = await ExpertModel.find(
+    { profession: { $in: plan.categories }, code: { $exists: true }, commissionPlanId: { $nin: [planId, ...custom] } },
+    { _id: 1 },
+  ).lean<{ _id: string }[]>();
   const res = await ExpertModel.updateMany({ _id: { $in: moving.map((x) => x._id) } }, { $set: { commissionPlanId: planId } });
   await audit({ actor: a.id, action: "plan.applied_to_categories", object: planId, after: { categories: plan.categories, experts: res.modifiedCount } });
   if (res.modifiedCount) await syncPlanCodes(planId);
@@ -492,7 +576,7 @@ export async function reassignOrder(orderId: string, expertId: string, source: "
   const clean = reason.trim().slice(0, 300);
   if (clean.length < 5) return fail("Give a reason; it's logged.");
   const o = await OrderModel.findById(orderId).lean<
-    Record<string, unknown> & { expertId?: string; paidOutIn?: string; payoutId?: string; netValue: number; placedAt: Date; customerHashes?: string[] }
+    Record<string, unknown> & { expertId?: string; paidOutIn?: string; payoutId?: string; netValue: number; placedAt: Date; customerHashes?: string[]; lines?: OrderLine[]; product?: string; units?: number }
   >();
   if (!o) return fail("Order not found.");
   if (o.paidOutIn) return fail("This order's commission has already been paid, so it can't be moved. Settle the difference with the expert directly; this note isn't saved.");
@@ -513,12 +597,18 @@ export async function reassignOrder(orderId: string, expertId: string, source: "
           .lean<{ placedAt: Date }>()
       : null;
     const isRepeat = Boolean(prior);
+    const c = orderCommission(
+      plan,
+      { source, isRepeat, netValue: o.netValue, placedAt: new Date(o.placedAt).toISOString(), lines: o.lines, product: o.product, units: o.units },
+      prior?.placedAt,
+    );
     set = {
       expertId,
       source,
       rule: "manual",
       isRepeat,
-      commission: frozenCommission(plan, { source, isRepeat, netValue: o.netValue, placedAt: new Date(o.placedAt).toISOString() }, prior?.placedAt),
+      commission: c.total,
+      lines: c.lines,
       planId: plan.id,
       planVersion: plan.version ?? 1,
     };
@@ -690,6 +780,7 @@ const settingsSchema = z.object({
   adminAlertPhone: z.string().trim(),
   supportEmail: z.email("Enter a valid support email."),
   supportReplyWithin: z.string().trim().min(2, "Say how soon you reply, e.g. 1 working day.").max(40),
+  shopifyAutoCodes: z.boolean(),
 });
 
 /** Forget the connected Google account; confirming then asks for a meeting link again. */
@@ -707,7 +798,7 @@ export async function disconnectGoogleAction(): Promise<ActionResult> {
 export async function saveSettings(form: FormData): Promise<ActionResult> {
   const a = await guard("super_admin");
   if (!isAdmin(a)) return a;
-  const p = settingsSchema.safeParse(Object.fromEntries(form));
+  const p = settingsSchema.safeParse({ ...Object.fromEntries(form), shopifyAutoCodes: form.get("shopifyAutoCodes") === "on" });
   if (!p.success) return fail(`${p.error.issues[0]?.path.join(".")}: ${p.error.issues[0]?.message}`);
   const phone = p.data.adminAlertPhone ? toE164(p.data.adminAlertPhone) : "";
   if (phone === null) return fail("The alert phone must be a 10-digit Indian mobile number.");

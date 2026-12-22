@@ -6,6 +6,7 @@ const db = vi.hoisted(() => ({
   plans: new Map<string, Record<string, unknown>>(),
   codes: new Map<string, Record<string, unknown>>(),
   configured: true,
+  auto: true,
 }));
 
 vi.mock("server-only", () => ({}));
@@ -13,6 +14,7 @@ vi.mock("./db", () => ({ connectDB: async () => {} }));
 vi.mock("./env", () => ({
   env: () => (db.configured ? { SHOPIFY_STORE_DOMAIN: "fuyl-test.myshopify.com", SHOPIFY_ADMIN_TOKEN: "shpat_test", SHOPIFY_API_VERSION: "2026-10" } : { SHOPIFY_API_VERSION: "2026-10" }),
 }));
+vi.mock("./settings", () => ({ loadSettings: async () => ({ shopifyAutoCodes: db.auto }) }));
 vi.mock("./models", () => {
   const lean = <T>(v: T) => ({ lean: async () => v });
   return {
@@ -50,6 +52,7 @@ beforeEach(() => {
   db.plans.clear();
   db.codes.clear();
   db.configured = true;
+  db.auto = true;
   calls = [];
   reply = okFor;
   db.plans.set("plan_diet", { _id: "plan_diet", customerDiscountPercent: 10 });
@@ -129,5 +132,19 @@ describe("syncExpertCodes", () => {
     expect(calls).toEqual([]);
     expect(db.codes.get("ANANYA10")?.status).toBe("not_configured");
     expect(syncMessage(r)).toContain("by hand");
+  });
+
+  it("leaves Shopify alone when automatic codes are off in Settings, and keeps a code the team ticked off", async () => {
+    db.auto = false;
+    await syncExpertCodes("exp_1");
+    expect(calls).toEqual([]);
+    expect(db.codes.get("ANANYA10")?.status).toBe("not_configured");
+    db.codes.set("ANANYA10", { ...db.codes.get("ANANYA10"), status: "manual" });
+    await syncExpertCodes("exp_1");
+    expect(db.codes.get("ANANYA10")?.status).toBe("manual");
+    // A new discount needs the code changed in Shopify again.
+    db.plans.set("plan_diet", { _id: "plan_diet", customerDiscountPercent: 15 });
+    await syncExpertCodes("exp_1");
+    expect(db.codes.get("ANANYA10")?.status).toBe("not_configured");
   });
 });

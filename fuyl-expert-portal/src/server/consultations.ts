@@ -6,7 +6,7 @@ import { audit } from "./audit";
 import { calendarReady, cancelEvent, createEvent } from "./calendar";
 import { randomToken, sha256 } from "./crypto";
 import { connectDB } from "./db";
-import { env, productLink } from "./env";
+import { assessmentLink, env, productLink } from "./env";
 import { notify } from "./messaging";
 import { AdminModel, ExpertModel, PlanModel, RequestModel, TokenModel } from "./models";
 import { plain, plainAll } from "./serialize";
@@ -50,6 +50,7 @@ export function varsFor(r: ConsultationRequest, e?: Expert | null, slotStart = r
     portalLink: appUrl("/consultations"),
     bookLink: appUrl("/book"),
     helpLink: appUrl(`/help?ref=${r.id}`),
+    assessmentLink: assessmentLink("consultation_email"),
   };
 }
 

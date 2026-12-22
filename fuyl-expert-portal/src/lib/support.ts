@@ -9,7 +9,13 @@ export const SUPPORT_CATEGORIES: { value: SupportCategory; label: string }[] = [
   { value: "other", label: "Something else" },
 ];
 
-export const SUPPORT_CATEGORY_LABEL = Object.fromEntries(SUPPORT_CATEGORIES.map((c) => [c.value, c.label])) as Record<SupportCategory, string>;
+export const SUPPORT_CATEGORY_LABEL = {
+  ...Object.fromEntries(SUPPORT_CATEGORIES.map((c) => [c.value, c.label])),
+  expert_query: "Query from an expert",
+} as Record<SupportCategory, string>;
+
+/** What an approved expert can raise a query about (their details are locked). */
+export const EXPERT_QUERY_TOPICS = ["Profile details", "Payout details", "Commercials or terms", "Discount code", "Something else"] as const;
 
 export const SUPPORT_STATUS_LABEL: Record<SupportStatus, string> = {
   open: "Open",

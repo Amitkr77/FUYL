@@ -87,8 +87,22 @@ export function createSampleDb(now: Date): Db {
   const at = (daysAgo: number, time: string) => istInstant(addDays(today, -daysAgo), time).toISOString();
 
   const plans: CommissionPlan[] = [
-    { version: 1, id: "plan-nutri", name: "Nutritionist Standard", categories: ["nutritionist", "dietitian"], feeType: "percent", flatFee: 0, ownPercent: 10, fuylLeadPercent: 8, repeat: { kind: "same" }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500 },
-    { version: 1, id: "plan-trainer", name: "Trainer Standard", categories: ["gym_trainer", "yoga_instructor", "life_coach"], feeType: "flat_plus_percent", flatFee: 25, ownPercent: 6, fuylLeadPercent: 4, repeat: { kind: "reduced", percent: 3 }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500 },
+    {
+      version: 1, id: "plan-nutri", name: "Nutritionist Standard", categories: ["nutritionist", "dietitian", "other"], payoutFrequency: "monthly",
+      products: [
+        { product: "complete", feeType: "percent", own: 10, fuylLead: 8, repeat: { kind: "same" }, codeRequired: false },
+        { product: "shaker", feeType: "flat", own: 20, fuylLead: 15, repeat: { kind: "first_only" }, codeRequired: true },
+      ],
+      feeType: "percent", flatFee: 0, ownPercent: 10, fuylLeadPercent: 8, repeat: { kind: "same" }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
+    },
+    {
+      version: 1, id: "plan-trainer", name: "Trainer Standard", categories: ["gym_trainer", "yoga_instructor", "life_coach"], payoutFrequency: "monthly",
+      products: [
+        { product: "complete", feeType: "percent", own: 8, fuylLead: 6, repeat: { kind: "none_after", months: 6 }, codeRequired: false },
+        { product: "shaker", feeType: "flat", own: 20, fuylLead: 15, repeat: { kind: "first_only" }, codeRequired: true },
+      ],
+      feeType: "percent", flatFee: 0, ownPercent: 8, fuylLeadPercent: 6, repeat: { kind: "none_after", months: 6 }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
+    },
     {
       version: 1, id: "plan-doctor", name: "Doctor · separate terms", categories: ["doctor"], feeType: "flat", flatFee: 0, ownPercent: 0, fuylLeadPercent: 0,
       repeat: { kind: "same" }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,

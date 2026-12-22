@@ -17,9 +17,9 @@ export const DOC_HINT: Partial<Record<DocumentType, string>> = {
   aadhaar: "Upload the masked Aadhaar (only the last 4 digits showing). You can download it from the UIDAI website or DigiLocker.",
 };
 
-/** Documents each profession must upload (spec "Expert categories"). */
+/** Documents each profession must upload. The degree or certificate is optional for everyone. */
 export function requiredDocs(profession: Profession): DocumentType[] {
-  return profession === "doctor" ? ["degree", "registration", "pan", "aadhaar"] : ["degree", "pan", "aadhaar"];
+  return profession === "doctor" ? ["registration", "pan", "aadhaar"] : ["pan", "aadhaar"];
 }
 
 export const YEARS = ["Less than 1 year", "1 – 3 years", "3 – 5 years", "5 – 10 years", "10+ years"] as const;

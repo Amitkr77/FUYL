@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/login-form";
-import { Logo, PageSkeleton } from "@/components/kit";
+import { PageSkeleton } from "@/components/kit";
 import { ProfessionTable } from "@/components/join/profile-step";
 import { JoinWizard } from "@/components/join/wizard";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getSignup } from "@/server/queries";
 import { logout } from "@/server/auth-actions";
+import { redirect } from "next/navigation";
 import { currentExpert } from "@/server/session";
 
 export const metadata: Metadata = { title: "Become a FUYL expert" };
@@ -60,51 +61,26 @@ function AlreadyExpert({ name }: { name: string }) {
   );
 }
 
-async function Content() {
+async function Content({ searchParams }: { searchParams: PageProps<"/join">["searchParams"] }) {
   const me = await currentExpert();
   if (!me) return <Start />;
   if (me.status === "active" || me.status === "paused") return <AlreadyExpert name={me.fullName || "this account"} />;
+  // Sent for review: the welcome page, unless they asked to look over what they sent.
+  if (me.status === "under_review" && (await searchParams).view !== "application") redirect("/join/welcome");
   const data = await getSignup();
   return <JoinWizard data={data} />;
 }
 
-async function SignOut() {
-  if (!(await currentExpert())) {
-    return (
-      <Link href="/login" className="rounded-lg px-3 py-2 text-[15px] font-medium text-muted-foreground hover:bg-white/60 hover:text-foreground">
-        Already an expert? Sign in
-      </Link>
-    );
-  }
+export default function JoinPage(props: PageProps<"/join">) {
   return (
-    <form action={logout}>
-      <button type="submit" className="rounded-lg px-3 py-2 text-[15px] font-medium text-muted-foreground hover:bg-white/60 hover:text-foreground">
-        Sign out
-      </button>
-    </form>
-  );
-}
-
-export default function JoinPage() {
-  return (
-    <div className="min-h-dvh">
-      <header className="glass sticky top-0 z-30 rounded-b-[24px] border-t-0">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-10">
-          <Logo tagline="Expert partner programme" inline />
-          <Suspense fallback={null}>
-            <SignOut />
-          </Suspense>
-        </div>
-      </header>
-      <main className="mx-auto max-w-[1280px] px-5 py-10 sm:px-10">
-        <h1 className="text-[32px] font-semibold tracking-tight sm:text-[40px]">Become a FUYL expert</h1>
-        <p className="mt-2 text-[17px] text-muted-foreground">
-          Every FUYL expert starts here. Your profession decides what we verify and how your profile appears. Your progress is saved as you go.
-        </p>
-        <Suspense fallback={<PageSkeleton />}>
-          <Content />
-        </Suspense>
-      </main>
-    </div>
+    <>
+      <h1 className="text-[32px] font-semibold tracking-tight sm:text-[40px]">Become a FUYL expert</h1>
+      <p className="mt-2 text-[17px] text-muted-foreground">
+        Every FUYL expert starts here. Your profession decides what we verify and how your profile appears. Your progress is saved as you go.
+      </p>
+      <Suspense fallback={<PageSkeleton />}>
+        <Content searchParams={props.searchParams} />
+      </Suspense>
+    </>
   );
 }

@@ -36,7 +36,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.request_received.email": em({
     description: "Visitor: request received, pending confirmation",
     subject: "We've received your FUYL Free Consultation request",
-    body: "Hi {{name}},\n\nThanks for booking a Free Consultation for {{date}} at {{time}} IST. We're matching you with an expert and will confirm within {{confirmWithin}}.\n\nNeed help? {{helpLink}}\n\nTeam FUYL",
+    body: "Hi {{name}},\n\nThanks for booking a Free Consultation for {{date}} at {{time}} IST. We're matching you with an expert and will confirm within {{confirmWithin}}.\n\nBefore your call, take the free FUYL assessment (about 5 minutes): {{assessmentLink}}\nKeep your report handy. It helps your expert understand you and give clearer advice.\n\nNeed help? {{helpLink}}\n\nTeam FUYL",
   }),
   "visitor.confirmed.whatsapp": wa({
     description: "Visitor: consultation confirmed with expert and link",
@@ -47,7 +47,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "visitor.confirmed.email": em({
     description: "Visitor: consultation confirmed with expert and link",
     subject: "Confirmed: your FUYL Free Consultation on {{date}}",
-    body: "Hi {{name}},\n\nYour 20-minute Free Consultation with {{expertName}} is confirmed for {{date}} at {{time}} IST.\n\nJoin: {{meetLink}}\n\n{{inviteLine}}\n\nNeed help? {{helpLink}}\n\nTeam FUYL",
+    body: "Hi {{name}},\n\nYour 20-minute Free Consultation with {{expertName}} is confirmed for {{date}} at {{time}} IST.\n\nJoin: {{meetLink}}\n\n{{inviteLine}}\n\nHaven't taken the FUYL assessment yet? Take it before the call and keep your report ready: {{assessmentLink}}\n\nNeed help? {{helpLink}}\n\nTeam FUYL",
   }),
   "visitor.new_time.whatsapp": wa({
     description: "Visitor: FUYL proposes a new time, with accept link",

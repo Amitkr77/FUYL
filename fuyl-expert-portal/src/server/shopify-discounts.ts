@@ -2,6 +2,7 @@ import "server-only";
 import { connectDB } from "./db";
 import { env } from "./env";
 import { DiscountCodeModel, ExpertModel, PlanModel } from "./models";
+import { loadSettings } from "./settings";
 
 /**
  * Keeps each expert's discount codes (main code and campaign codes) as real
@@ -19,7 +20,11 @@ import { DiscountCodeModel, ExpertModel, PlanModel } from "./models";
 
 export const shopifyConfigured = () => Boolean(env().SHOPIFY_STORE_DOMAIN && env().SHOPIFY_ADMIN_TOKEN);
 
-export type CodeSyncStatus = "synced" | "failed" | "not_configured";
+/** Connected and switched on in Settings (off by default: the FUYL team creates codes by hand). */
+export const shopifyAuto = async () => shopifyConfigured() && (await loadSettings()).shopifyAutoCodes;
+
+/** not_configured: waiting for the team to create it by hand; manual: they did. */
+export type CodeSyncStatus = "synced" | "failed" | "not_configured" | "manual";
 export interface CodeSyncRow {
   code: string;
   percent: number;
@@ -121,13 +126,13 @@ export async function syncExpertCodes(expertId: string): Promise<{ synced: numbe
     extraCodes?: string[];
     commissionPlanId?: string;
   }>();
-  if (!e) return { synced: 0, failed: 0, configured: shopifyConfigured() };
+  if (!e) return { synced: 0, failed: 0, configured: await shopifyAuto() };
   const plan = e.commissionPlanId ? await PlanModel.findById(e.commissionPlanId, { customerDiscountPercent: 1 }).lean<{ customerDiscountPercent: number }>() : null;
   const percent = plan?.customerDiscountPercent ?? 0;
   const active = e.status === "active" || e.status === "paused";
   const wanted = e.code ? [e.code, ...(e.extraCodes ?? [])] : [];
   const have = await DiscountCodeModel.find({ expertId }).lean<Existing[]>();
-  const configured = shopifyConfigured();
+  const configured = await shopifyAuto();
   let synced = 0;
   let failed = 0;
   let lastError: string | undefined;
@@ -136,7 +141,13 @@ export async function syncExpertCodes(expertId: string): Promise<{ synced: numbe
   for (const code of wanted) {
     const doc = have.find((h) => h._id === code);
     if (!configured) {
-      await DiscountCodeModel.updateOne({ _id: code }, { $set: { expertId, percent, active, status: "not_configured", updatedAt: now }, $unset: { error: 1 } }, { upsert: true });
+      // By hand: a code already ticked off stays ticked off unless its discount changed.
+      const done = doc && (doc as { status?: string }).status === "manual" && doc.percent === percent;
+      await DiscountCodeModel.updateOne(
+        { _id: code },
+        { $set: { expertId, percent, active, status: done ? "manual" : "not_configured", updatedAt: now }, $unset: { error: 1 } },
+        { upsert: true },
+      );
       continue;
     }
     try {
@@ -186,7 +197,7 @@ export async function syncPlanCodes(planId: string): Promise<{ experts: number; 
 
 /** Cron: retry experts whose codes failed (up to 10 tries each). */
 export async function retryFailedCodes(limit = 20): Promise<number> {
-  if (!shopifyConfigured()) return 0;
+  if (!(await shopifyAuto())) return 0;
   await connectDB();
   const ids = await DiscountCodeModel.distinct("expertId", { status: "failed", attempts: { $lt: 10 } });
   for (const id of ids.slice(0, limit)) await syncExpertCodes(String(id));
@@ -209,7 +220,14 @@ export async function codeSyncRows(expertId: string): Promise<CodeSyncRow[]> {
 
 /** A one-line summary for action messages. */
 export function syncMessage(r: { synced: number; failed: number; configured: boolean; error?: string }): string {
-  if (!r.configured) return " Shopify isn't connected, so create the code in Shopify by hand.";
+  if (!r.configured) return " Create the code in Shopify by hand, then tick it off on the expert's page.";
   if (r.failed) return ` Shopify sync failed (${r.error}); it will retry, or use Sync codes on the expert page.`;
   return r.synced ? " Discount code updated in Shopify." : "";
+}
+
+/** The team created this code in Shopify by hand. */
+export async function markCodeManual(expertId: string, code: string): Promise<boolean> {
+  await connectDB();
+  const r = await DiscountCodeModel.updateOne({ _id: code, expertId }, { $set: { status: "manual", syncedAt: new Date(), updatedAt: new Date() } });
+  return r.matchedCount > 0;
 }

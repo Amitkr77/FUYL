@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { SupportEntry, SupportRequest, SupportStatus } from "@/lib/domain/types";
 import { toE164 } from "@/lib/phone";
-import { isUrgent, SUPPORT_CATEGORIES, SUPPORT_STATUS_LABEL, supportRef } from "@/lib/support";
+import { EXPERT_QUERY_TOPICS, isUrgent, SUPPORT_CATEGORIES, SUPPORT_STATUS_LABEL, supportRef } from "@/lib/support";
 import type { ActionResult } from "./actions";
 import { adminFor } from "./admin-session";
 import { audit } from "./audit";
@@ -13,9 +13,10 @@ import { adminRecipients } from "./consultations";
 import { newId } from "./crypto";
 import { connectDB } from "./db";
 import { notify } from "./messaging";
-import { SupportModel } from "./models";
+import { ExpertModel, SupportModel } from "./models";
 import { rateLimitShared, requestMeta } from "./rate-limit";
 import { plain } from "./serialize";
+import { requireExpert } from "./session";
 import { getSettings } from "./settings";
 import { bookingContext, supportVars } from "./support";
 
@@ -154,4 +155,66 @@ export async function replySupport(id: string, reply: string, resolve: boolean):
   await addEntry(id, { by: a.id, byName: a.name, kind: "reply", text: p.data }, resolve ? { status, resolvedAt: new Date() } : { status });
   await audit({ actor: a.id, action: "support.reply", object: id, after: { status } });
   return done(resolve ? `Reply sent to ${s.email}; marked resolved` : `Reply sent to ${s.email}`);
+}
+
+/* ----------------------------- Expert queries ----------------------------- */
+
+const querySchema = z.object({
+  topic: z.enum(EXPERT_QUERY_TOPICS, { message: "Choose what it's about." }),
+  message: z.string().trim().min(10, "Tell us a little more (at least 10 characters).").max(2000, "Keep the message under 2,000 characters."),
+});
+
+/**
+ * "Raise a query": approved experts can't edit their details or commercials,
+ * so they write to FUYL instead. Lands in the admin Support inbox.
+ */
+export async function submitExpertQuery(topic: string, message: string): Promise<ActionResult & { ref?: string }> {
+  const e = await requireExpert();
+  const p = querySchema.safeParse({ topic, message });
+  if (!p.success) return fail(p.error.issues[0]?.message ?? "Check the form.");
+  if (!(await rateLimitShared(`query:${e.id}`, 5, 60 * 60_000)).ok) return fail("You've sent several queries in the last hour. We'll reply to those first.");
+  await connectDB();
+  const settings = await getSettings();
+  const now = new Date();
+  const id = newId("sup");
+  let ref = supportRef(randomBytes(6));
+  for (let i = 0; i < 3 && (await SupportModel.exists({ ref })); i++) ref = supportRef(randomBytes(6));
+  const doc = {
+    _id: id,
+    ref,
+    category: "expert_query",
+    topic: p.data.topic,
+    message: p.data.message,
+    name: e.fullName,
+    email: (e.email ?? "").toLowerCase(),
+    phone: e.phone,
+    expertId: e.id,
+    fromExpert: true,
+    status: "open",
+    urgent: false,
+    createdAt: now,
+    updatedAt: now,
+    thread: [],
+  };
+  await SupportModel.create(doc);
+  const { ip } = await requestMeta();
+  await audit({ actor: e.id, action: "support.expert_query", object: id, after: { ref, topic: p.data.topic }, ip });
+  const vars = { ...supportVars(plain<SupportRequest>(doc)), category: `Query from an expert: ${p.data.topic}` };
+  if (e.email) await notify("support.received.email", e.email, { ...vars, replyWithin: settings.supportReplyWithin }, { expertId: e.id, replyTo: settings.supportEmail });
+  await notify("support.new.email", settings.supportEmail, vars, { expertId: e.id, replyTo: e.email || settings.supportEmail });
+  revalidatePath("/admin", "layout");
+  return { ok: true, ref, message: `Sent (ref ${ref}). FUYL replies by email within ${settings.supportReplyWithin}.` };
+}
+
+/** After a query: let the expert edit their profile and payout details for 48 hours. */
+export async function unlockExpertEdits(supportId: string): Promise<ActionResult> {
+  const a = await guard();
+  if ("error" in a) return fail(a.error);
+  const s = await SupportModel.findById(supportId, { expertId: 1, fromExpert: 1 }).lean<{ expertId?: string; fromExpert?: boolean }>();
+  if (!s?.fromExpert || !s.expertId) return fail("This isn't a query from an expert.");
+  const until = new Date(Date.now() + 48 * 60 * 60_000);
+  await ExpertModel.updateOne({ _id: s.expertId }, { $set: { editableUntil: until } });
+  await addEntry(supportId, { by: a.id, byName: a.name, kind: "note", text: "Opened the expert's profile and payout details for edits for 48 hours." });
+  await audit({ actor: a.id, action: "expert.edits_unlocked", object: s.expertId, after: { until } });
+  return done("They can edit their profile and payout details for the next 48 hours. Let them know in your reply.");
 }

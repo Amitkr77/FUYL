@@ -74,4 +74,5 @@ export async function requireActiveExpert(): Promise<ActiveExpert> {
 }
 
 /** Where to send an expert after login. */
-export const homeFor = (e: Pick<Expert, "status">) => (e.status === "active" || e.status === "paused" ? "/dashboard" : "/join");
+export const homeFor = (e: Pick<Expert, "status">) =>
+  e.status === "active" || e.status === "paused" ? "/dashboard" : e.status === "under_review" ? "/join/welcome" : "/join";

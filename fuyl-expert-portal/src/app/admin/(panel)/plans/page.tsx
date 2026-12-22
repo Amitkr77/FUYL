@@ -1,7 +1,9 @@
+import { planSummary } from "@/lib/plan-text";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ApplyPlan, PlanForm } from "@/components/admin/plan-form";
-import { PlanCard } from "@/components/join/steps";
+import { Commercials } from "@/components/commercials";
+import Link from "next/link";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, td, th } from "@/components/kit";
 import { dayMonthLong, PROFESSION_LABEL } from "@/lib/format";
 import { getPlans } from "@/server/admin-queries";
@@ -28,11 +30,14 @@ async function Plans() {
         actions={superAdmin ? <PlanForm /> : null}
       />
       {!superAdmin ? <p className="mb-4 rounded-xl bg-dusk p-4 text-[15px] text-dusk-ink">Only a super admin can change plans.</p> : null}
-      <div className="mb-8 grid gap-5 xl:grid-cols-2">
-        {plans.map((p) => (
+      <h2 className="mb-3 text-[19px] font-semibold">Plans by profession</h2>
+      <p className="mb-4 text-[15px] text-muted-foreground">New experts start on their profession&apos;s plan. Admins can adjust one expert&apos;s commercials from their page.</p>
+      <div className="mb-10 grid gap-5 xl:grid-cols-2">
+        {plans.filter((p) => !p.customFor).map((p) => (
           <div key={p.id} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[17px] font-semibold">{p.name}</span>
                 <Pill tone="neutral">v{p.version ?? 1}</Pill>
                 <span className="text-[14px] text-muted-foreground">
                   {p.experts} expert{p.experts === 1 ? "" : "s"}
@@ -46,7 +51,7 @@ async function Plans() {
                 </div>
               ) : null}
             </div>
-            <PlanCard plan={p} tds={tds} />
+            <Commercials plan={p} tds={tds} />
             {p.terms?.trim() ? (
               <details className="mt-3 rounded-xl border border-line bg-white/60 px-4 py-3 text-[15px]">
                 <summary className="cursor-pointer font-medium">Plan terms · version {p.termsVersion ?? 1}</summary>
@@ -56,6 +61,28 @@ async function Plans() {
           </div>
         ))}
       </div>
+      {plans.some((p) => p.customFor) ? (
+        <>
+          <h2 className="mb-3 text-[19px] font-semibold">Adjusted for one expert</h2>
+          <Panel className="mb-8">
+            <ul className="divide-y divide-line">
+              {plans
+                .filter((p) => p.customFor)
+                .map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[15px]">
+                    <span className="min-w-0">
+                      <Link href={`/admin/experts/${p.customFor}`} className="font-medium text-pine hover:underline">
+                        {p.ownerName ?? p.name}
+                      </Link>
+                      <span className="block text-muted-foreground">{planSummary(p)}; {p.customerDiscountPercent}% client discount</span>
+                    </span>
+                    <Pill tone="neutral">v{p.version ?? 1}</Pill>
+                  </li>
+                ))}
+            </ul>
+          </Panel>
+        </>
+      ) : null}
       <Panel>
         <PanelHeader title="Change history" aside="Earlier versions, newest first" />
         {history.length === 0 ? (
@@ -77,8 +104,7 @@ async function Plans() {
                   <td className={td}>{names.get(h.planId) ?? h.plan.name}</td>
                   <td className={td}>v{h.version}</td>
                   <td className={td}>
-                    {h.plan.flatFee ? `₹${h.plan.flatFee} + ` : ""}
-                    {h.plan.ownPercent}% own · {h.plan.fuylLeadPercent}% FUYL leads · {h.plan.customerDiscountPercent}% discount
+                    {planSummary(h.plan)}; {h.plan.customerDiscountPercent}% client discount
                   </td>
                   <td className={td}>{dayMonthLong(h.changedAt)}</td>
                 </tr>

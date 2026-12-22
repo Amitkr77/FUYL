@@ -134,6 +134,18 @@ export function SettingsForm({ s }: { s: Settings }) {
         <Field name="supportEmail" type="email" label="Support email" hint="Help requests arrive here, and customers' replies come back here." value={s.supportEmail} />
         <Field name="supportReplyWithin" type="text" label="We reply within" hint='Promised to customers, e.g. "1 working day".' value={s.supportReplyWithin} />
       </fieldset>
+      <fieldset className="space-y-2">
+        <legend className="mb-3 text-[17px] font-semibold">Shopify discount codes</legend>
+        <label className="flex items-start gap-3 text-[15px]">
+          <input type="checkbox" name="shopifyAutoCodes" defaultChecked={s.shopifyAutoCodes} className="mt-1 size-4" />
+          <span>
+            Create and update expert codes in Shopify automatically
+            <span className="block text-sm text-muted-foreground">
+              Off: the FUYL team creates each code in Shopify by hand and ticks it off on the expert&apos;s page. On: needs SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_TOKEN.
+            </span>
+          </span>
+        </label>
+      </fieldset>
       <Button type="submit" disabled={pending}>
         Save settings
       </Button>

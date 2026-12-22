@@ -19,8 +19,8 @@ const expert = {
 
 describe("requiredDocs", () => {
   it("asks doctors for registration proof", () => {
-    expect(requiredDocs("doctor")).toEqual(["degree", "registration", "pan", "aadhaar"]);
-    expect(requiredDocs("dietitian")).toEqual(["degree", "pan", "aadhaar"]);
+    expect(requiredDocs("doctor")).toEqual(["registration", "pan", "aadhaar"]);
+    expect(requiredDocs("dietitian")).toEqual(["pan", "aadhaar"]);
   });
   it("no longer asks for a cancelled cheque, whatever the payout method", () => {
     expect(requiredDocs("yoga_instructor")).not.toContain("cheque");

@@ -5,7 +5,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminProfileEditor, PlanAndCodes, ReviewActions, StatusActions, VerifyToggle } from "@/components/admin/expert-actions";
 import { STATUS_TONE, statusLabel } from "@/components/admin/experts-table";
-import { KV } from "@/components/admin/ui";
+import { ActButton, KV } from "@/components/admin/ui";
+import { PlanForm } from "@/components/admin/plan-form";
+import { Commercials } from "@/components/commercials";
+import { adjustForExpert } from "@/server/admin-actions";
 import { PayoutSummaryView } from "@/components/join/steps";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, Stat, td, th } from "@/components/kit";
 import { AcceptingToggle, AvailabilityTarget, BookingRules, Overrides, WeeklySchedule } from "@/components/portal/availability";
@@ -34,7 +37,11 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
   const { expert: e, stats } = d;
   const inReview = ["under_review", "changes_requested", "draft"].includes(e.status);
   const allMissing = [...d.signup.profile, ...d.signup.documents, ...d.signup.agreement, ...d.signup.payout];
-  const defaultPlan = d.plans.find((p) => p.categories.includes(e.profession))?.id;
+  const defaultPlan = e.commissionPlanId ?? d.plans.find((p) => p.categories.includes(e.profession))?.id;
+  const plans = d.plans.filter((p) => !p.customFor || p.customFor === e.id);
+  const commercials = d.plan ?? d.plans.find((p) => p.categories.includes(e.profession));
+  const approved = Boolean(e.code);
+  const canChangeCommercials = !approved || d.admin.role === "super_admin";
   const av = e.availability;
 
   return (
@@ -64,7 +71,7 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                 )}
               </p>
               {e.status === "under_review" ? (
-                <ReviewActions expert={e} plans={d.plans} defaultPlanId={defaultPlan} canApprove={!allMissing.length} />
+                <ReviewActions expert={e} plans={plans} defaultPlanId={defaultPlan} canApprove={!allMissing.length} />
               ) : (
                 <p className="text-muted-foreground">Actions open once they send the profile for review.</p>
               )}
@@ -143,6 +150,39 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
         </div>
 
         <div className="space-y-6">
+          <Panel>
+            <PanelHeader title="Commercials" aside={commercials ? `${commercials.name} · v${commercials.version ?? 1}` : undefined} />
+            <p className="mb-4 text-[15px]">
+              {e.code ? (
+                <>
+                  Code <span className="font-mono font-semibold">{e.code}</span>
+                </>
+              ) : e.proposedCode ? (
+                <>
+                  Proposed code <span className="font-mono font-semibold">{e.proposedCode}</span>
+                  <span className="text-muted-foreground"> (made from their profile; becomes live at approval)</span>
+                </>
+              ) : (
+                <span className="text-muted-foreground">Their code is made once they save their profile.</span>
+              )}
+            </p>
+            {commercials ? <Commercials plan={commercials} code={e.code ?? e.proposedCode} /> : <p className="text-muted-foreground">No plan for this profession yet.</p>}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {!canChangeCommercials ? (
+                <p className="text-sm text-muted-foreground">Locked since they were approved and agreed. Only a super admin can change them.</p>
+              ) : commercials?.customFor === e.id ? (
+                <PlanForm plan={commercials} label="Edit commercials" />
+              ) : commercials ? (
+                <ActButton
+                  action={adjustForExpert.bind(null, e.id)}
+                  confirm={`Give ${e.fullName || "this expert"} their own copy of ${commercials.name}, so you can change their commercials without affecting anyone else?`}
+                >
+                  Adjust for this expert
+                </ActButton>
+              ) : null}
+              {approved && canChangeCommercials ? <span className="text-sm text-ember-ink">They&apos;re approved: changes apply to new orders and are logged.</span> : null}
+            </div>
+          </Panel>
           {e.code ? (
             <>
               <div className="grid grid-cols-2 gap-4">
@@ -160,7 +200,7 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                       : `Accepted the ${d.plan.name} plan terms (version ${e.planTerms?.termsVersion ?? 1})${e.planTerms?.acceptedAt ? ` on ${dayMonthLong(e.planTerms.acceptedAt)}` : ""}.`}
                   </p>
                 ) : null}
-                <PlanAndCodes expert={e} plans={d.plans} sync={d.codeSync} shopify={d.shopify} />
+                <PlanAndCodes expert={e} plans={plans} sync={d.codeSync} shopify={d.shopify} locked={!canChangeCommercials} />
                 <p className="mt-4 text-sm text-muted-foreground">
                   Link: {productLink(e.refSlug ?? "").replace(/^https?:\/\//, "")} · {stats.content} approved content items ·{" "}
                   <Link href={`/admin/orders?expert=${e.id}`} className="text-pine hover:underline">

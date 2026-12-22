@@ -21,7 +21,7 @@ import { openSlotsForExpert, scheduledSlots } from "@/lib/slots";
 import { addDays, istDate } from "@/lib/time";
 import { requireAdmin } from "./admin-session";
 import { calendarReady, calendarStatus, oauthRedirectUri } from "./calendar";
-import { codeSyncRows, shopifyConfigured } from "./shopify-discounts";
+import { codeSyncRows, shopifyAuto, shopifyConfigured } from "./shopify-discounts";
 import { expertFreeAt } from "./consultations";
 import { connectDB } from "./db";
 import { emailConfigured } from "./messaging";
@@ -221,7 +221,7 @@ export async function getExpertDetail(id: string) {
     signup,
     termsPending: planTermsPending(expert, plan),
     codeSync: await codeSyncRows(id),
-    shopify: shopifyConfigured(),
+    shopify: await shopifyAuto(),
     documents: plainAll<ExpertDocument & { fileId?: string; storage?: unknown }>(documents).map((d) => {
       delete d.fileId;
       delete d.storage;
@@ -351,7 +351,15 @@ export async function getPlans() {
     await PlanVersionModel.find().sort({ changedAt: -1 }).limit(50).lean(),
   );
   const s = await getSettings();
-  return { admin, plans: plans.map((p) => ({ ...p, experts: assigned.get(p.id) ?? 0 })), history, tds: { percent: s.tdsPercent, threshold: s.tdsThreshold } };
+  const owners = new Map(
+    (await ExpertModel.find({ _id: { $in: plans.map((p) => p.customFor).filter(Boolean) } }, { fullName: 1 }).lean<{ _id: string; fullName: string }[]>()).map((e) => [e._id, e.fullName]),
+  );
+  return {
+    admin,
+    plans: plans.map((p) => ({ ...p, experts: assigned.get(p.id) ?? 0, ownerName: p.customFor ? owners.get(p.customFor) : undefined })),
+    history,
+    tds: { percent: s.tdsPercent, threshold: s.tdsThreshold },
+  };
 }
 
 /* ------------------------------- Agreements -------------------------------- */

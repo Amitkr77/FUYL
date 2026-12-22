@@ -4,6 +4,7 @@ import { BookingForm } from "@/components/book/booking-form";
 import { Skeleton } from "@/components/kit";
 import { VisitorShell } from "@/components/visitor/shell";
 import { getBookingPool } from "@/server/queries";
+import { assessmentLink } from "@/server/env";
 import { getSettings } from "@/server/settings";
 
 export const metadata: Metadata = {
@@ -35,5 +36,5 @@ async function Pool() {
       </p>
     );
   }
-  return <BookingForm days={days} confirmWithin={settings.confirmWithin} />;
+  return <BookingForm days={days} confirmWithin={settings.confirmWithin} assessmentUrl={assessmentLink("booking_confirmation")} />;
 }

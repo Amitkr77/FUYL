@@ -474,3 +474,7 @@ export async function feedbackTarget(id: string) {
   const e = r.expertId ? await ExpertModel.findById(r.expertId, { displayName: 1, fullName: 1 }).lean<{ displayName?: string; fullName?: string }>() : null;
   return { firstName: r.visitor.name.split(" ")[0], expertName: e?.displayName || e?.fullName || "your FUYL expert", done: Boolean(r.feedback?.at) };
 }
+
+/** When FUYL opened an approved expert's locked details for edits after a query: the time it closes, while it's still open. */
+export const editsOpenUntil = (e: Pick<Expert, "editableUntil">): string | undefined =>
+  e.editableUntil && Date.parse(e.editableUntil) > Date.now() ? e.editableUntil : undefined;

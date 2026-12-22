@@ -54,6 +54,8 @@ const schema = z.object({
   CRON_SECRET: z.string().optional(),
   /** Where the store's product page lives; recommendation links point here with the code applied. */
   STORE_URL: z.string().url().default("https://fuyl.in"),
+  /** The FUYL assessment (MyFuel). Customers are asked to take it before their free consultation. */
+  ASSESSMENT_URL: z.string().url().default("https://myfuel.fuyl.in/"),
   /** The Complete+ product page on the store; expert links and recommendations open it. */
   PRODUCT_PATH: z.string().startsWith("/").default("/products/fuyl-complete"),
   /** "true": demo mode (see isDemo). DEMO_PASSWORD puts the whole site behind a browser password prompt. */
@@ -81,6 +83,14 @@ export const productUrl = () => `${env().STORE_URL.replace(/\/$/, "")}${env().PR
 
 /** An expert's referral link: the product page with their ref kept for order attribution. */
 export const productLink = (refSlug: string) => `${productUrl()}?ref=${encodeURIComponent(refSlug)}`;
+
+/** The assessment link, tagged so the assessment app can tell where people came from. */
+export const assessmentLink = (medium: string) => {
+  const u = new URL(env().ASSESSMENT_URL);
+  u.searchParams.set("utm_source", "fuyl_experts");
+  u.searchParams.set("utm_medium", medium);
+  return u.toString();
+};
 
 /** Development conveniences (OTP shown on screen). Never true in production. */
 export const isDev = () => process.env.NODE_ENV !== "production";

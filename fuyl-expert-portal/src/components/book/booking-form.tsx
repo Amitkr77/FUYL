@@ -82,7 +82,7 @@ function FieldError({ id, children }: { id: string; children?: string }) {
 }
 
 /** `confirmWithin`: the promise from Admin → Settings, e.g. "4 working hours". */
-export function BookingForm({ days, confirmWithin }: { days: PoolDay[]; confirmWithin: string }) {
+export function BookingForm({ days, confirmWithin, assessmentUrl }: { days: PoolDay[]; confirmWithin: string; assessmentUrl?: string }) {
   const router = useRouter();
   const firstOpen = days.findIndex((d) => d.slots.length);
   const [step, setStep] = useState(0);
@@ -206,6 +206,23 @@ export function BookingForm({ days, confirmWithin }: { days: PoolDay[]; confirmW
           <NextStep n={2}>We match you with an expert for your goals and language.</NextStep>
           <NextStep n={3}>You get their name and the video link on WhatsApp and email, usually within {confirmWithin}.</NextStep>
         </ol>
+        {assessmentUrl ? (
+          <div className="mx-auto mt-8 max-w-md rounded-2xl bg-mint/70 p-5 text-left ring-1 ring-white">
+            <p className="text-[17px] font-semibold">Get more from your call</p>
+            <p className="mt-1 text-[15px] text-foreground/80">
+              Take the free FUYL assessment before the call (about 5 minutes) and keep your report ready. Your expert can then give you clearer, more personal advice.
+            </p>
+            <a
+              href={assessmentUrl}
+              target="_blank"
+              rel="noopener"
+              className="mt-4 inline-flex h-12 items-center justify-center rounded-xl bg-forest px-6 text-[16px] font-semibold text-white hover:bg-forest/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            >
+              Take the assessment
+            </a>
+            <p className="mt-2 text-[13px] text-muted-foreground">Opens in a new tab. We&apos;ve also sent you the link by email.</p>
+          </div>
+        ) : null}
         <p className="mt-7 text-[15px] text-muted-foreground">
           If that time doesn&apos;t work out, we&apos;ll offer you another.{" "}
           <Link href={done.id ? `/help?ref=${encodeURIComponent(done.id)}` : "/help"} className="font-medium text-foreground underline underline-offset-4">

@@ -1,3 +1,4 @@
+import type { ProductId } from "../products";
 /**
  * Core domain types for the FUYL Expert Partner Portal.
  * Mirrors the "Core data model" section of the Product Spec v1.
@@ -61,8 +62,26 @@ export interface Availability {
 export type FeeType = "flat" | "percent" | "flat_plus_percent";
 export type RepeatRule =
   | { kind: "same" }
+  /** One time: only the customer's first order earns. */
+  | { kind: "first_only" }
+  /** Older plans only; no longer offered. */
   | { kind: "reduced"; percent: number }
+  /** For a set time: repeat orders earn for N months after the customer's first order. */
   | { kind: "none_after"; months: number };
+
+/** One product's commercials within a plan. */
+export interface ProductTerms {
+  product: ProductId;
+  /** Flat fee (₹ per unit sold) or % of the line's value. */
+  feeType: "flat" | "percent";
+  /** On the expert's own clients (code or link): ₹ per unit or %. */
+  own: number;
+  /** On FUYL Free Consultation leads: ₹ per unit or %. */
+  fuylLead: number;
+  repeat: RepeatRule;
+  /** Own-client orders earn only when the customer applied the expert's discount code. */
+  codeRequired: boolean;
+}
 
 export interface CommissionPlan {
   id: string;
@@ -77,6 +96,13 @@ export interface CommissionPlan {
   terms?: string;
   /** Goes up only when `terms` changes, so experts re-accept only then. */
   termsVersion?: number;
+  /** Product-wise commercials. Older plans without it are read through planProducts(). */
+  products?: ProductTerms[];
+  /** Set on a plan made for one expert ("Adjust for this expert"); never a profession's default. */
+  customFor?: string;
+  /** How often payouts run. Monthly for now. */
+  payoutFrequency?: "monthly";
+  /** Older single-product fields, kept in step with the FUYL Complete+ block. */
   feeType: FeeType;
   flatFee: number;
   /** % on expert-sourced orders (own clients via code or link). */
@@ -85,6 +111,7 @@ export interface CommissionPlan {
   fuylLeadPercent: number;
   repeat: RepeatRule;
   customerDiscountPercent: number;
+  /** Buffer after delivery before commission is approved (7, 10 or 15 days). */
   holdDays: number;
   minPayout: number;
 }
@@ -115,9 +142,14 @@ export interface Expert {
   email: string;
   /** Masked payout destination for display, e.g. "UPI ananya@okbank" or "Bank ••••4321". */
   payoutLabel?: string;
-  /** Assigned when FUYL approves the expert. */
+  /** Their default plan until FUYL adjusts or confirms it at approval. */
   commissionPlanId?: string;
+  /** Live once FUYL approves the expert (Shopify needs it then). */
   code?: string;
+  /** FUYL opened the locked profile and payout details for edits until then (after a query). */
+  editableUntil?: string;
+  /** Made automatically when the profile is created (FE + profession + name + discount); becomes `code` at approval. */
+  proposedCode?: string;
   /** Extra campaign codes FUYL created for this expert; all credit them. */
   extraCodes?: string[];
   refSlug?: string;
@@ -235,6 +267,8 @@ export interface Order {
   payoutId?: string;
   /** Returned after it was paid: the commission is deducted in this payout. */
   clawedBackIn?: string;
+  /** Per product: units, value and the commission each earned. Older orders have none. */
+  lines?: OrderLine[];
   /** Commission frozen at attribution with the plan version then in force. */
   commission?: number;
   planId?: string;
@@ -243,6 +277,16 @@ export interface Order {
   rule?: AttributionRule;
   code?: string;
   ref?: string;
+}
+
+export interface OrderLine {
+  /** Undefined for a product no plan pays on. */
+  product?: ProductId;
+  title: string;
+  units: number;
+  /** This line's share of the order's commission base. */
+  netValue: number;
+  commission: number;
 }
 
 export type AttributionRule = "code" | "link" | "consultation_lead" | "repeat" | "manual" | "self_order_blocked" | "none";
@@ -353,9 +397,11 @@ export interface Settings {
   supportEmail: string;
   /** Promised in the acknowledgement email, e.g. "1 working day". */
   supportReplyWithin: string;
+  /** Create and update expert codes in Shopify automatically. Off: the FUYL team creates them by hand. */
+  shopifyAutoCodes: boolean;
 }
 
-export type SupportCategory = "cant_join" | "expert_no_show" | "change_time" | "no_confirmation" | "products" | "other";
+export type SupportCategory = "cant_join" | "expert_no_show" | "change_time" | "no_confirmation" | "products" | "other" | "expert_query";
 export type SupportStatus = "open" | "in_progress" | "resolved";
 
 /** One line in a help request's history: an internal note, a reply emailed to the customer, or a status change. */
@@ -385,6 +431,10 @@ export interface SupportRequest {
   status: SupportStatus;
   /** Can't join / expert didn't join, around the call time. */
   urgent: boolean;
+  /** Raised by an approved expert from their portal ("Raise a query"); expertId is theirs. */
+  fromExpert?: boolean;
+  /** For expert queries: what it's about, e.g. "Payout details". */
+  topic?: string;
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;

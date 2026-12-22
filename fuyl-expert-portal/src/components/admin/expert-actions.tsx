@@ -15,6 +15,7 @@ import {
   adminSaveProfile,
   approveExpert,
   assignPlan,
+  markCodeCreated,
   removeExtraCode,
   requestChanges,
   setDocumentVerified,
@@ -44,7 +45,7 @@ export function ReviewActions({ expert, plans, defaultPlanId, canApprove }: { ex
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="approve-code">Discount code (optional)</Label>
-          <Input id="approve-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Generated from their name" className="h-11 bg-white/70 font-mono" />
+          <Input id="approve-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={expert.proposedCode ?? "Made from their name"} className="h-11 bg-white/70 font-mono" />
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -106,9 +107,14 @@ export function StatusActions({ expert }: { expert: Expert }) {
   );
 }
 
-const SYNC_TONE = { synced: "bg-mint text-mint-ink", failed: "bg-rose text-rose-ink", not_configured: "bg-white/70 text-muted-foreground ring-1 ring-line" } as const;
+const SYNC_TONE = {
+  synced: "bg-mint text-mint-ink",
+  manual: "bg-mint text-mint-ink",
+  failed: "bg-rose text-rose-ink",
+  not_configured: "bg-ember-soft text-ember-ink",
+} as const;
 
-export function PlanAndCodes({ expert, plans, sync = [], shopify = false }: { expert: Expert; plans: CommissionPlan[]; sync?: CodeSyncRow[]; shopify?: boolean }) {
+export function PlanAndCodes({ expert, plans, sync = [], shopify = false, locked = false }: { expert: Expert; plans: CommissionPlan[]; sync?: CodeSyncRow[]; shopify?: boolean; locked?: boolean }) {
   const [planId, setPlanId] = useState(expert.commissionPlanId ?? "");
   const { pending, run } = useAction();
   return (
@@ -124,7 +130,7 @@ export function PlanAndCodes({ expert, plans, sync = [], shopify = false }: { ex
             ))}
           </NativeSelect>
         </div>
-        <Button variant="outline" disabled={pending || planId === expert.commissionPlanId} onClick={() => run(() => assignPlan(expert.id, planId))}>
+        <Button variant="outline" disabled={pending || locked || planId === expert.commissionPlanId} onClick={() => run(() => assignPlan(expert.id, planId))}>
           Assign
         </Button>
       </div>
@@ -164,7 +170,9 @@ export function PlanAndCodes({ expert, plans, sync = [], shopify = false }: { ex
             </Button>
           </div>
           {!shopify ? (
-            <p className="text-sm text-muted-foreground">Shopify isn&apos;t connected (SHOPIFY_STORE_DOMAIN, SHOPIFY_ADMIN_TOKEN), so codes must be created in Shopify by hand.</p>
+            <p className="text-sm text-muted-foreground">
+              Codes are created in Shopify by hand (automatic creation is off in Settings). Create each code at the plan&apos;s client discount, then tick it off here.
+            </p>
           ) : null}
           <ul className="space-y-1.5 text-sm">
             {[expert.code, ...(expert.extraCodes ?? [])].map((c) => {
@@ -173,15 +181,22 @@ export function PlanAndCodes({ expert, plans, sync = [], shopify = false }: { ex
               const text =
                 status === "synced"
                   ? `${row!.active ? "Live" : "Turned off"} at ${row!.percent}% off`
-                  : status === "failed"
-                    ? `Failed: ${row?.error ?? "unknown error"}`
-                    : shopify
-                      ? "Not synced yet"
-                      : "Not in Shopify";
+                  : status === "manual"
+                    ? `Created by hand at ${row!.percent}% off`
+                    : status === "failed"
+                      ? `Failed: ${row?.error ?? "unknown error"}`
+                      : shopify
+                        ? "Not synced yet"
+                        : `To create in Shopify at ${row?.percent ?? "the plan's"}% off`;
               return (
                 <li key={c} className="flex flex-wrap items-center gap-2">
                   <span className="font-mono">{c}</span>
                   <span className={`rounded-full px-2.5 py-0.5 text-[12.5px] ${SYNC_TONE[status]}`}>{text}</span>
+                  {!shopify && status === "not_configured" ? (
+                    <ActButton action={() => markCodeCreated(expert.id, c)} confirm={`Is ${c} live in Shopify at ${row?.percent ?? ""}% off?`}>
+                      Mark created in Shopify
+                    </ActButton>
+                  ) : null}
                 </li>
               );
             })}

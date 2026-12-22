@@ -1,5 +1,6 @@
 "use client";
 
+import { Commercials } from "@/components/commercials";
 import { CheckCircle2, Download, FileText, Loader2, Printer, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -144,13 +145,6 @@ function DocRow({ type, required, files, locked }: { type: DocumentType; require
 
 /* --------------------------- Agreement and plan --------------------------- */
 
-function repeatText(plan: CommissionPlan) {
-  const r = plan.repeat;
-  if (r.kind === "same") return "Same rate on repeat orders from your clients";
-  if (r.kind === "reduced") return `${r.percent}% on repeat orders from your clients`;
-  return `No commission on a client's orders after ${r.months} months`;
-}
-
 /** "2% TDS once your commission this financial year passes ₹20,000" */
 export const tdsText = (tds: { percent: number; threshold: number }) =>
   tds.percent ? `${tds.percent}% TDS once your commission this financial year (April to March) passes ${inr(tds.threshold)}` : "no TDS";
@@ -172,32 +166,11 @@ export function PlanTerms({ plan }: { plan: Pick<CommissionPlan, "name" | "terms
 
 export function PlanCard({ plan, tds }: { plan: CommissionPlan | null; tds?: { percent: number; threshold: number } }) {
   if (!plan) return <p className="rounded-xl bg-muted/70 p-5 text-[16px]">FUYL assigns your commercial terms during review.</p>;
-  if (plan.note)
-    return (
-      <div className="rounded-xl bg-ember-wash p-5 text-[16px] text-ember-ink">
-        <p className="font-semibold">{plan.name}</p>
-        <p className="mt-1">{plan.note}</p>
-      </div>
-    );
-  const rows: [string, string][] = [
-    ["Your clients (code or link)", `${plan.flatFee ? `${inr(plan.flatFee)} + ` : ""}${plan.ownPercent}% of the order`],
-    ["FUYL Free Consultation leads", `${plan.flatFee ? `${inr(plan.flatFee)} + ` : ""}${plan.fuylLeadPercent}% of the order`],
-    ["Repeat orders", repeatText(plan)],
-    ["Your clients' discount", `${plan.customerDiscountPercent}% off with your code`],
-    ["Payout", `Monthly, after a ${plan.holdDays}-day return window; minimum ${inr(plan.minPayout)}${tds ? `; ${tdsText(tds)}` : ""}`],
-  ];
   return (
-    <div className="rounded-xl border border-line bg-white/70">
-      <p className="border-b border-line px-5 py-4 text-[17px] font-semibold">{plan.name}</p>
-      <dl className="divide-y divide-line text-[15px]">
-        {rows.map(([k, v]) => (
-          <div key={k} className="grid gap-1 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-            <dt className="text-muted-foreground">{k}</dt>
-            <dd className="font-medium">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="px-5 pb-4 text-sm text-muted-foreground">Commission is on the order value after discount, excluding GST and shipping. FUYL confirms your plan at approval.</p>
+    <div>
+      <p className="mb-3 text-[17px] font-semibold">{plan.name}</p>
+      <Commercials plan={plan} tds={tds} />
+      <p className="mt-2 text-sm text-muted-foreground">FUYL confirms your commercials at approval. Once you&apos;re approved they&apos;re locked.</p>
     </div>
   );
 }

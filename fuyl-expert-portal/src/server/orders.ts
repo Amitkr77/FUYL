@@ -1,7 +1,7 @@
 import "server-only";
 import { attribute, type Lead, type PriorOrder } from "@/lib/attribution";
-import { frozenCommission } from "@/lib/commission";
-import type { CommissionPlan, OrderSource } from "@/lib/domain/types";
+import { orderCommission } from "@/lib/commission";
+import type { CommissionPlan, OrderLine, OrderSource } from "@/lib/domain/types";
 import { toE164 } from "@/lib/phone";
 import { PRODUCT } from "@/lib/products";
 import { audit } from "./audit";
@@ -25,6 +25,8 @@ export type StoreOrderEvent =
       units: number;
       /** Order value after discount, excluding GST and shipping. */
       netValue: number;
+      /** Per product, when the store sent line items. */
+      lines?: Pick<OrderLine, "product" | "title" | "units" | "netValue">[];
       code?: string;
       ref?: string;
     }
@@ -138,7 +140,13 @@ export async function ingestOrderEvent(ev: StoreOrderEvent, actor = "store"): Pr
     doc.expertId = a.expertId;
     doc.source = a.source;
     if (plan) {
-      doc.commission = frozenCommission(plan, { source: a.source, isRepeat: a.isRepeat, netValue: doc.netValue, placedAt: ev.at.toISOString() }, a.firstOrderAt);
+      const c = orderCommission(
+        plan,
+        { source: a.source, isRepeat: a.isRepeat, netValue: doc.netValue, placedAt: ev.at.toISOString(), codeUsed: a.rule === "code", lines: ev.lines, product: doc.product as string, units: ev.units },
+        a.firstOrderAt,
+      );
+      doc.commission = c.total;
+      doc.lines = c.lines;
       doc.planId = plan.id;
       doc.planVersion = plan.version ?? 1;
     }

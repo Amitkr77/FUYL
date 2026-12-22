@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -41,7 +42,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
       const r = await submitForReview();
       if (!r.ok) return void toast.error(r.error);
       toast.success("Sent to FUYL for review");
-      router.refresh();
+      router.push("/join/welcome");
     });
 
   return (
@@ -56,7 +57,10 @@ export function JoinWizard({ data }: { data: SignupData }) {
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-line bg-mint p-5 text-[16px] text-mint-ink">
           <Clock className="mt-0.5 size-5 shrink-0" aria-hidden />
           <p>
-            <span className="font-semibold">Your profile is with FUYL for review.</span> We verify documents within 2 working days and message you on WhatsApp. You can look through your details below; they&apos;re locked until review is done.
+            <span className="font-semibold">Your profile is with FUYL for review.</span> We verify documents within 2 working days and message you on WhatsApp. You can look through your details below; they&apos;re locked until review is done.{" "}
+            <Link href="/join/welcome" className="font-semibold underline underline-offset-4">
+              Back to your welcome page
+            </Link>
           </p>
         </div>
       ) : null}

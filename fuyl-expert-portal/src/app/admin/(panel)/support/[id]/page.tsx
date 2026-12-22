@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { KV } from "@/components/admin/ui";
+import { ActButton, KV } from "@/components/admin/ui";
+import { unlockExpertEdits } from "@/server/support-actions";
 import { SupportActions } from "@/components/admin/support-actions";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, type Tone } from "@/components/kit";
 import type { SupportEntry, SupportStatus } from "@/lib/domain/types";
@@ -84,7 +85,32 @@ async function Detail({ params }: { params: PageProps<"/admin/support/[id]">["pa
               <KV k="Phone">{s.phone ? <a href={`tel:${s.phone}`} className="text-pine hover:underline">{formatPhone(s.phone)}</a> : null}</KV>
             </dl>
           </Panel>
-          <Panel>
+          {s.fromExpert ? (
+            <Panel>
+              <PanelHeader title="Expert" aside={s.topic} />
+              <dl className="divide-y divide-line">
+                <KV k="Expert">
+                  {s.expertId ? (
+                    <Link href={`/admin/experts/${s.expertId}`} className="text-pine hover:underline">
+                      {s.name}
+                    </Link>
+                  ) : (
+                    s.name
+                  )}
+                </KV>
+              </dl>
+              <p className="mt-3 text-[15px] text-muted-foreground">
+                Approved experts can&apos;t edit their details or commercials. If they need to change their profile or payout details themselves, open them for 48 hours.
+                Commercials are changed from the expert&apos;s page.
+              </p>
+              <div className="mt-3">
+                <ActButton action={unlockExpertEdits.bind(null, s.id)} confirm={`Let ${s.name} edit their profile and payout details for 48 hours?`}>
+                  Open details for edits (48 h)
+                </ActButton>
+              </div>
+            </Panel>
+          ) : null}
+          <Panel className={s.fromExpert ? "hidden" : undefined}>
             <PanelHeader title="Consultation" />
             {s.booking ? (
               <dl className="divide-y divide-line">

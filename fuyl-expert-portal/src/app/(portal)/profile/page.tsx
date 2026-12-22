@@ -1,17 +1,18 @@
+import { Commercials } from "@/components/commercials";
 import type { Metadata } from "next";
 import { ResendVerification } from "@/components/portal/resend-verify";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill } from "@/components/kit";
 import { ReacceptAgreement } from "@/components/portal/reaccept";
+import { RaiseQuery } from "@/components/portal/raise-query";
 import { PayoutSummaryView } from "@/components/join/steps";
 import { buttonVariants } from "@/components/ui/button";
 import { maskPhone } from "@/lib/phone";
-import type { CommissionPlan } from "@/lib/domain/types";
-import { dayMonthLong, formatDob, formatPhone, GENDER_LABEL, inr, professionName } from "@/lib/format";
+import { dayMonthLong, formatDob, formatPhone, GENDER_LABEL, professionName, time12 } from "@/lib/format";
 import { planTermsPending } from "@/lib/signup";
 import { devVerifyLink } from "@/server/email-verify";
-import { currentAgreement, getMe, getPayoutSummary, leadPool } from "@/server/queries";
+import { currentAgreement, editsOpenUntil, getMe, getPayoutSummary, leadPool } from "@/server/queries";
 import { getSettings } from "@/server/settings";
 
 export const metadata: Metadata = { title: "Profile and agreement" };
@@ -22,19 +23,6 @@ export default function ProfilePage() {
       <Profile />
     </Suspense>
   );
-}
-
-function feeLine(p: CommissionPlan) {
-  const pct = `${p.ownPercent}% on your clients, ${p.fuylLeadPercent}% on FUYL leads`;
-  if (p.feeType === "flat") return `${inr(p.flatFee)} per order`;
-  if (p.feeType === "flat_plus_percent") return `${inr(p.flatFee)} per order + ${pct}`;
-  return pct;
-}
-
-function repeatLine(p: CommissionPlan) {
-  if (p.repeat.kind === "same") return "Same rate on repeat orders";
-  if (p.repeat.kind === "reduced") return `${p.repeat.percent}% on repeat orders`;
-  return `No commission on repeat orders after ${p.repeat.months} months`;
 }
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
@@ -52,6 +40,7 @@ async function Profile() {
   const pool = leadPool(e);
   const verifyLink = e.email && !e.emailVerifiedAt ? await devVerifyLink(e.id) : undefined;
   const outdated = e.agreementVersion !== agreement.version || termsPending;
+  const openUntil = editsOpenUntil(e);
   return (
     <>
       <PageHeader
@@ -60,9 +49,12 @@ async function Profile() {
         actions={
           <>
             {e.status === "paused" ? <Pill tone="pending">Paused</Pill> : <Pill tone="approved">Active</Pill>}
-            <Link href="/profile/edit" className={buttonVariants({ size: "lg", className: "rounded-xl" })}>
-              Edit profile
-            </Link>
+            {openUntil ? (
+              <Link href="/profile/edit" className={buttonVariants({ size: "lg", variant: "outline", className: "rounded-xl" })}>
+                Edit details
+              </Link>
+            ) : null}
+            <RaiseQuery />
           </>
         }
       />
@@ -80,6 +72,15 @@ async function Profile() {
           {e.statusNote ? <p className="mt-2">Note from FUYL: {e.statusNote}</p> : null}
         </div>
       ) : null}
+      {openUntil ? (
+        <p className="mb-6 rounded-2xl bg-mint px-5 py-4 text-[16px] text-mint-ink">
+          FUYL opened your profile and payout details for changes until {dayMonthLong(openUntil)}, {time12(openUntil)}. After that they lock again.
+        </p>
+      ) : (
+        <p className="mb-6 rounded-2xl bg-white/60 px-5 py-4 text-[15px] text-muted-foreground ring-1 ring-line">
+          Your profile, payout details and commercials are locked since FUYL approved you. You can view them here; to change anything, use Raise a query.
+        </p>
+      )}
       {outdated ? (
         <div className="mb-6">
           <ReacceptAgreement agreement={agreement} plan={plan} termsAccepted={!termsPending} acceptedVersion={e.agreementVersion} fullName={e.fullName} phoneMasked={maskPhone(e.phone)} />
@@ -135,14 +136,9 @@ async function Profile() {
         </Panel>
         <div className="space-y-6">
           <Panel>
-            <PanelHeader title="Your commission" aside={plan.name} />
-            <dl className="divide-y divide-line">
-              <Row k="You earn" v={feeLine(plan)} />
-              <Row k="Repeat orders" v={repeatLine(plan)} />
-              <Row k="Client discount" v={`${plan.customerDiscountPercent}% off with ${e.code}`} />
-              <Row k="Hold period" v={`${plan.holdDays} days after delivery`} />
-              <Row k="Minimum payout" v={inr(plan.minPayout)} />
-            </dl>
+            <PanelHeader title="Your commercials" aside={plan.name} />
+            <Commercials plan={plan} code={e.code} tds={{ percent: settings.tdsPercent, threshold: settings.tdsThreshold }} />
+            <p className="mt-3 text-sm text-muted-foreground">Locked since you were approved. To ask about them, use Raise a query.</p>
           </Panel>
           <Panel>
             <PanelHeader title="Partner agreement" />
@@ -160,7 +156,7 @@ async function Profile() {
             ) : null}
           </Panel>
           <Panel>
-            <PanelHeader title="Payout details" aside={<Link href="/profile/edit#payout" className="inline-flex min-h-10 items-center text-pine hover:underline">Change</Link>} />
+            <PanelHeader title="Payout details" aside={openUntil ? <Link href="/profile/edit#payout" className="inline-flex min-h-10 items-center text-pine hover:underline">Change</Link> : null} />
             {payout ? <PayoutSummaryView payout={payout} /> : <p className="text-muted-foreground">No payout details yet. Add them so FUYL can pay you.</p>}
           </Panel>
         </div>

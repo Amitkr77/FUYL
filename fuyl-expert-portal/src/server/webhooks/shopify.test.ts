@@ -16,3 +16,22 @@ describe("fromShopify refunds", () => {
     expect(fromShopify("orders/cancelled", { id: 9 })).not.toHaveProperty("refundedValue");
   });
 });
+
+describe("linesOf", () => {
+  it("splits the order's commission base across products by their discounted price", async () => {
+    const { linesOf } = await import("./shopify");
+    const lines = linesOf(
+      [
+        { title: "FUYL COMPLETE+ - 30 sachets", quantity: 1, price: "1500.00", discount_allocations: [{ amount: "150.00" }] },
+        { title: "FUYL SHAKER BOTTLE", quantity: 2, price: "225.00", discount_allocations: [] },
+        { title: "Gift wrap", quantity: 1, price: "0.00" },
+      ],
+      1530,
+    );
+    expect(lines.map((l) => [l.product, l.units, l.netValue])).toEqual([
+      ["complete", 1, 1147],
+      ["shaker", 2, 383],
+      [undefined, 1, 0],
+    ]);
+  });
+});

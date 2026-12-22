@@ -4,6 +4,7 @@ import { connectDB } from "./db";
 import { env, isDemo } from "./env";
 import { emailConfigured } from "./messaging";
 import { AdminModel, ExpertModel } from "./models";
+import { loadSettings } from "./settings";
 import { shopifyConfigured } from "./shopify-discounts";
 
 /** The sample admins and experts that `npm run seed` creates (all on made-up 98765 000xx numbers). */
@@ -25,6 +26,7 @@ export interface GoLiveCheck {
 export async function goLiveChecks(): Promise<GoLiveCheck[]> {
   const e = env();
   await connectDB();
+  const settings = await loadSettings();
   const [sampleAdmins, realSuperAdmins, sampleExperts] = await Promise.all([
     AdminModel.countDocuments({ active: true, phone: SAMPLE_PHONE }),
     AdminModel.countDocuments({ active: true, role: "super_admin", phone: { $not: SAMPLE_PHONE } }),
@@ -106,8 +108,9 @@ export async function goLiveChecks(): Promise<GoLiveCheck[]> {
     },
     {
       label: "Shopify discount codes",
-      ok: shopifyConfigured(),
-      fix: "Set SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_TOKEN in Vercel, so expert codes are created in the store.",
+      // Off by default (the team creates codes by hand); only a problem when switched on without a connection.
+      ok: !settings.shopifyAutoCodes || shopifyConfigured(),
+      fix: "Automatic codes are switched on in Settings, but Shopify isn't connected. Set SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_TOKEN in Vercel, or switch it off.",
       required: false,
     },
     {

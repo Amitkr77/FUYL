@@ -13,6 +13,7 @@ import { notify } from "./messaging";
 import { getSettings } from "./settings";
 import { PROFESSION_LABEL } from "@/lib/format";
 import { encrypt, newId } from "./crypto";
+import { refreshProposedCode } from "./expert-codes";
 import { connectDB } from "./db";
 import { DOC_LIMIT_MB } from "@/lib/limits";
 import { deleteFile, MAX_FILE_BYTES, putFile, sniffType, type StoredFile } from "./files";
@@ -24,6 +25,11 @@ import { requireExpert } from "./session";
 
 const EDITABLE: Expert["status"][] = ["draft", "changes_requested"];
 const LOCKED = "Your profile is with FUYL for review. You can edit it again if FUYL asks for changes.";
+
+/** Approved experts can't change their profile or payout details, unless FUYL opened them for edits after a query. */
+const LIVE_LOCKED = "Your details are locked since FUYL approved you. To change something, use Raise a query on your profile page.";
+const isLive = (e: Expert) => e.status === "active" || e.status === "paused";
+const unlocked = (e: Expert) => Boolean(e.editableUntil && Date.parse(e.editableUntil) > Date.now());
 
 const done = (message?: string): ActionResult => {
   revalidatePath("/", "layout");
@@ -43,7 +49,8 @@ async function draftExpert(): Promise<Expert | { error: string }> {
 /** Save the profile form. Used by signup step 1 and by approved experts editing their profile. */
 export async function saveProfile(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   const e = await requireExpert();
-  const editingLive = e.status === "active" || e.status === "paused";
+  const editingLive = isLive(e);
+  if (editingLive && !unlocked(e)) return { ok: false, error: LIVE_LOCKED };
   if (!editingLive && !EDITABLE.includes(e.status)) return { ok: false, error: LOCKED };
 
   const raw = Object.fromEntries(PROFILE_FIELDS.map((k) => [k, form.get(k) ?? ""]));
@@ -65,6 +72,7 @@ export async function saveProfile(_: ActionResult | null, form: FormData): Promi
   const emailChanged = v.email !== e.email;
   await ExpertModel.updateOne({ _id: e.id }, emailChanged ? { $set: update, $unset: { emailVerifiedAt: 1 } } : { $set: update });
   if (emailChanged && v.email) await sendVerification({ id: e.id, fullName: v.fullName, email: v.email });
+  if (!editingLive) await refreshProposedCode(e.id);
   if (editingLive) {
     const { ip } = await requestMeta();
     await audit({ actor: e.id, action: "expert.profile_updated", object: e.id, before: pick(e, Object.keys(update)), after: update, ip });
@@ -202,7 +210,8 @@ const payoutSchema = z
  */
 export async function savePayout(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   const e = await requireExpert();
-  if (!(EDITABLE.includes(e.status) || e.status === "active" || e.status === "paused")) return { ok: false, error: LOCKED };
+  if (isLive(e) && !unlocked(e)) return { ok: false, error: LIVE_LOCKED };
+  if (!(EDITABLE.includes(e.status) || isLive(e))) return { ok: false, error: LOCKED };
   const raw = Object.fromEntries(["method", "pan", "upiId", "accountName", "accountNumber", "ifsc", "gstin", "billingAddress"].map((k) => [k, String(form.get(k) ?? "")]));
   const p = payoutSchema.safeParse(raw);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the form." };

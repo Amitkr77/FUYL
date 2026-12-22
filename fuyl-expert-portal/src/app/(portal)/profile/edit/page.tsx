@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader, PageSkeleton } from "@/components/kit";
 import { ProfileEdit } from "@/components/portal/profile-edit";
-import { getMe, getPayoutSummary } from "@/server/queries";
+import { RaiseQuery } from "@/components/portal/raise-query";
+import { editsOpenUntil, getMe, getPayoutSummary } from "@/server/queries";
 import { getSettings } from "@/server/settings";
 
 export const metadata: Metadata = { title: "Edit profile" };
@@ -18,6 +19,17 @@ export default function EditProfilePage() {
 
 async function Edit() {
   const [{ expert }, payout, settings] = await Promise.all([getMe(), getPayoutSummary(), getSettings()]);
+  if (!editsOpenUntil(expert)) {
+    return (
+      <>
+        <PageHeader eyebrow={<Link href="/profile" className="hover:underline">← Profile and agreement</Link>} title="Your details are locked" />
+        <div className="glass max-w-2xl space-y-4 rounded-[20px] p-6 text-[16px] sm:p-7">
+          <p>Since FUYL approved you, your profile, payout details and commercials can&apos;t be changed here. Tell us what needs to change and we&apos;ll update it, or open it for you to edit.</p>
+          <RaiseQuery />
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <PageHeader

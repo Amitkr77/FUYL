@@ -1,3 +1,4 @@
+import { planSummary } from "@/lib/plan-text";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -32,7 +33,7 @@ async function Earnings({ searchParams }: { searchParams: PageProps<"/earnings">
   return (
     <>
       <PageHeader
-        eyebrow={`Commission plan: ${plan.name} · ${plan.ownPercent}% on your clients, ${plan.fuylLeadPercent}% on FUYL leads`}
+        eyebrow={`${plan.name}: ${planSummary(plan)}`}
         title="Earnings and codes"
         actions={<EarningsFilters month={d.month} source={source} months={d.months.map((m) => ({ value: m, label: monthLabel(m) }))} />}
       />

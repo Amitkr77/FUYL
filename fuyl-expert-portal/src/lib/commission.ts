@@ -2,52 +2,90 @@
  * Commission maths (spec Module 2 "Commission plan structure" and
  * Modules 5/7 "Order life cycle and commission status").
  *
- *   commission = flat fee + commission base × percentage
- *
- * The base is the order value after discount, excluding GST and shipping
- * (Order.netValue). Returns, refunds and RTO reverse the commission.
+ * Each product has its own block in the plan: a flat fee per unit sold, or a
+ * % of the line's value (after discount, excluding GST and shipping), with
+ * separate rates for the expert's own clients and FUYL leads, a repeat rule
+ * and whether the discount code must be used. Returns, refunds and RTO
+ * reverse the commission.
  */
-import type { CommissionPlan, CommissionStatus, Order } from "./domain/types";
+import type { CommissionPlan, CommissionStatus, Order, OrderLine, ProductTerms } from "./domain/types";
+import { productOf } from "./products";
 
 const DAY = 86_400_000;
 
-export function ratePercent(plan: CommissionPlan, order: Pick<Order, "source" | "isRepeat">): number {
-  const base = order.source === "fuyl_lead" ? plan.fuylLeadPercent : plan.ownPercent;
-  if (!order.isRepeat) return base;
-  switch (plan.repeat.kind) {
-    case "same":
-      return base;
-    case "reduced":
-      return plan.repeat.percent;
-    case "none_after":
-      // Month-window checks need the customer's first order date; treated as
-      // eligible here and enforced at attribution time.
-      return base;
-  }
+/**
+ * A plan's product-wise commercials. Plans saved before products existed
+ * have one FUYL Complete+ block, read from their older single-product fields.
+ */
+export function planProducts(plan: Pick<CommissionPlan, "products" | "feeType" | "flatFee" | "ownPercent" | "fuylLeadPercent" | "repeat">): ProductTerms[] {
+  if (plan.products?.length) return plan.products;
+  const flat = plan.feeType === "flat";
+  return [
+    {
+      product: "complete",
+      feeType: flat ? "flat" : "percent",
+      own: flat ? plan.flatFee : plan.ownPercent,
+      fuylLead: flat ? plan.flatFee : plan.fuylLeadPercent,
+      repeat: plan.repeat,
+      codeRequired: false,
+    },
+  ];
 }
 
-/** Commission in whole rupees for one order. */
-export function commissionFor(plan: CommissionPlan, order: Pick<Order, "source" | "isRepeat" | "netValue">): number {
-  const flat = plan.feeType === "percent" ? 0 : plan.flatFee;
-  const pct = plan.feeType === "flat" ? 0 : ratePercent(plan, order);
-  return Math.round(flat + (order.netValue * pct) / 100);
+/** What a commission is worked out on: the order, split into product lines when the store sent them. */
+export interface CommissionInput {
+  source: Order["source"];
+  isRepeat: boolean;
+  netValue: number;
+  placedAt?: string;
+  /** The customer applied the expert's discount code on this order. Defaults to source === "code". */
+  codeUsed?: boolean;
+  lines?: Pick<OrderLine, "product" | "title" | "units" | "netValue">[];
+  product?: string;
+  units?: number;
+}
+
+/** One product line's commission, in rupees (unrounded). */
+export function lineCommission(t: ProductTerms, line: { units: number; netValue: number }, order: CommissionInput, firstOrderAt?: Date): number {
+  const codeUsed = order.codeUsed ?? order.source === "code";
+  if (order.source !== "fuyl_lead" && t.codeRequired && !codeUsed) return 0;
+  let rate = order.source === "fuyl_lead" ? t.fuylLead : t.own;
+  if (order.isRepeat) {
+    if (t.repeat.kind === "first_only") return 0;
+    if (t.repeat.kind === "none_after" && firstOrderAt && order.placedAt) {
+      const cutoff = new Date(firstOrderAt);
+      cutoff.setUTCMonth(cutoff.getUTCMonth() + t.repeat.months);
+      if (Date.parse(order.placedAt) >= cutoff.getTime()) return 0;
+    }
+    if (t.repeat.kind === "reduced") rate = t.feeType === "percent" ? t.repeat.percent : rate;
+  }
+  return t.feeType === "flat" ? rate * line.units : (line.netValue * rate) / 100;
 }
 
 /**
- * Commission to freeze on an order when it is attributed. Applies the
- * "none after N months" repeat rule, which needs the customer's first order.
+ * Commission for an order, line by line: each product is paid on its own
+ * block of the plan; products with no block earn nothing.
  */
-export function frozenCommission(
-  plan: CommissionPlan,
-  order: Pick<Order, "source" | "isRepeat" | "netValue" | "placedAt">,
-  firstOrderAt?: Date,
-): number {
-  if (order.isRepeat && plan.repeat.kind === "none_after" && firstOrderAt) {
-    const cutoff = new Date(firstOrderAt);
-    cutoff.setUTCMonth(cutoff.getUTCMonth() + plan.repeat.months);
-    if (Date.parse(order.placedAt) >= cutoff.getTime()) return 0;
-  }
-  return commissionFor(plan, order);
+export function orderCommission(plan: CommissionPlan, order: CommissionInput, firstOrderAt?: Date): { total: number; lines: OrderLine[] } {
+  const blocks = planProducts(plan);
+  const lines = order.lines?.length
+    ? order.lines
+    : [{ product: productOf(order.product) ?? "complete", title: order.product ?? "FUYL Complete+", units: order.units ?? 1, netValue: order.netValue }];
+  const out = lines.map((l) => {
+    const t = l.product ? blocks.find((b) => b.product === l.product) : undefined;
+    return { product: l.product, title: l.title, units: l.units, netValue: l.netValue, commission: t ? Math.round(lineCommission(t, l, order, firstOrderAt)) : 0 };
+  });
+  return { total: out.reduce((s, l) => s + l.commission, 0), lines: out };
+}
+
+/** Commission in whole rupees for one order. */
+export function commissionFor(plan: CommissionPlan, order: CommissionInput): number {
+  return orderCommission(plan, order).total;
+}
+
+/** Commission to freeze on an order when it is attributed (repeat windows need the customer's first order). */
+export function frozenCommission(plan: CommissionPlan, order: CommissionInput, firstOrderAt?: Date): number {
+  return orderCommission(plan, order, firstOrderAt).total;
 }
 
 /** Where the order is in its life cycle, as of `now`. */

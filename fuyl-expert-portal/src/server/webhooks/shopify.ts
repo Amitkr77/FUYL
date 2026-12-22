@@ -1,5 +1,5 @@
 import "server-only";
-import { PRODUCT } from "@/lib/products";
+import { PRODUCT, productOf } from "@/lib/products";
 import type { StoreOrderEvent } from "../orders";
 
 /** The parts of Shopify's order payload the portal reads. */
@@ -13,7 +13,7 @@ interface ShopifyOrder {
   shipping_address?: { first_name?: string | null; city?: string | null; address1?: string | null; zip?: string | null; phone?: string | null } | null;
   billing_address?: { city?: string | null } | null;
   discount_codes?: { code: string }[];
-  line_items?: { title?: string; quantity?: number }[];
+  line_items?: { title?: string; quantity?: number; price?: string; total_discount?: string; discount_allocations?: { amount?: string }[] }[];
   current_subtotal_price?: string;
   subtotal_price?: string;
   total_tax?: string;
@@ -36,6 +36,31 @@ function refOf(o: ShopifyOrder): string | undefined {
     }
   }
   return undefined;
+}
+
+/**
+ * Split the order's commission base across its products, in proportion to
+ * each line's price after its own discounts (so order-level discounts, GST
+ * and shipping are shared out the same way as for the whole order).
+ */
+export function linesOf(items: NonNullable<ShopifyOrder["line_items"]>, net: number) {
+  const gross = items.map((i) => {
+    const before = num(i.price) * (i.quantity ?? 1);
+    const off = i.discount_allocations?.length ? i.discount_allocations.reduce((s, d) => s + num(d.amount), 0) : num(i.total_discount);
+    return Math.max(0, before - off);
+  });
+  const total = gross.reduce((s, g) => s + g, 0);
+  const share = gross.map((g) => (total ? (net * g) / total : net / items.length));
+  // Whole rupees that add up exactly to the order's base: rounding is settled on the largest line.
+  const values = share.map((v) => Math.round(v));
+  const largest = share.indexOf(Math.max(...share));
+  if (largest >= 0) values[largest] += Math.round(net) - values.reduce((s, v) => s + v, 0);
+  return items.map((i, k) => ({
+    product: productOf(i.title),
+    title: (i.title ?? "Item").slice(0, 80),
+    units: i.quantity ?? 1,
+    netValue: values[k],
+  }));
 }
 
 /**
@@ -69,6 +94,7 @@ export function fromShopify(topic: string, body: Record<string, unknown>): Store
         address: addr ? `${addr.address1 ?? ""} ${addr.zip ?? ""}` : undefined,
       },
       product: items[0]?.title ?? PRODUCT,
+      lines: linesOf(items, Math.max(0, net)),
       units: items.reduce((s, i) => s + (i.quantity ?? 0), 0) || 1,
       netValue: Math.max(0, net),
       code: o.discount_codes?.[0]?.code,
