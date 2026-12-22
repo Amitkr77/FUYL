@@ -5,7 +5,7 @@ vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("./db", () => ({ connectDB: async () => {} }));
 vi.mock("./session", () => ({}));
 vi.mock("./email-verify", () => ({}));
-vi.mock("./env", () => ({ env: () => ({ STORE_URL: "https://store.example/" }) }));
+vi.mock("./env", () => ({ env: () => ({ STORE_URL: "https://store.example/" }), productLink: (slug: string) => `https://store.example/products/fuyl-complete?ref=${slug}` }));
 
 // What the mocked collections return, set per test.
 const db = vi.hoisted(() => ({
@@ -50,8 +50,8 @@ describe("leadPool", () => {
 });
 
 describe("refLink", () => {
-  it("builds the store link without a double slash", () => {
-    expect(refLink("ananya")).toBe("https://store.example/?ref=ananya");
+  it("is the expert's product-page link", () => {
+    expect(refLink("ananya")).toBe("https://store.example/products/fuyl-complete?ref=ananya");
   });
 });
 

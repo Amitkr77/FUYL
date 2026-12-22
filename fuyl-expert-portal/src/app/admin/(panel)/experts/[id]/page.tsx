@@ -1,4 +1,4 @@
-import { env } from "@/server/env";
+import { productLink } from "@/server/env";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -162,7 +162,7 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                 ) : null}
                 <PlanAndCodes expert={e} plans={d.plans} sync={d.codeSync} shopify={d.shopify} />
                 <p className="mt-4 text-sm text-muted-foreground">
-                  Link: {env().STORE_URL.replace(/^https?:\/\//, "").replace(/\/$/, "")}/?ref={e.refSlug} · {stats.content} approved content items ·{" "}
+                  Link: {productLink(e.refSlug ?? "").replace(/^https?:\/\//, "")} · {stats.content} approved content items ·{" "}
                   <Link href={`/admin/orders?expert=${e.id}`} className="text-pine hover:underline">
                     their orders
                   </Link>

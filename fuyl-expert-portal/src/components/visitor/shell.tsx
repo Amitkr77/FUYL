@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { env } from "@/server/env";
+import { productUrl } from "@/server/env";
 
 /**
  * The plain FUYL page frame visitors see (booking, booking links, feedback, help).
@@ -27,7 +27,7 @@ export function VisitorShell({ children, help = "/help", wide = false }: { child
           <Link href="/book" className="inline-flex min-h-11 items-center text-[30px] leading-none font-semibold tracking-[0.18em]">
             FUYL
           </Link>
-          <a href={env().STORE_URL} className="inline-flex min-h-11 items-center text-[17px] font-medium underline underline-offset-4">
+          <a href={productUrl()} className="inline-flex min-h-11 items-center text-[17px] font-medium underline underline-offset-4">
             Shop Complete+
           </a>
         </div>

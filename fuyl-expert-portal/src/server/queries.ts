@@ -23,7 +23,7 @@ import { pooledSlots, slotBoard, slotsInWindows } from "@/lib/slots";
 import { addDays, istDate, istInstant, weekdayOf } from "@/lib/time";
 import { connectDB } from "./db";
 import { devVerifyLink } from "./email-verify";
-import { env } from "./env";
+import { productLink } from "./env";
 import {
   AcceptanceModel,
   AgreementModel,
@@ -77,7 +77,7 @@ async function fyTotals(expertId: string, now: Date) {
 }
 
 /** The expert's referral link on the store (STORE_URL), the same one FUYL's messages send. */
-export const refLink = (slug: string) => `${env().STORE_URL.replace(/\/$/, "")}/?ref=${slug}`;
+export const refLink = (slug: string) => productLink(slug);
 
 export async function getMe(): Promise<{ expert: ActiveExpert; plan: CommissionPlan; now: Date; refUrl: string }> {
   const expert = await requireActiveExpert();

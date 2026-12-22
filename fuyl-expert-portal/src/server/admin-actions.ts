@@ -16,7 +16,7 @@ import { disconnectGoogle } from "./calendar";
 import { assignExpert, cancelRequest, confirmRequest, onCompleted, proposeTime } from "./consultations";
 import { newId } from "./crypto";
 import { connectDB } from "./db";
-import { env } from "./env";
+import { env, productLink } from "./env";
 import { notify, retryFailed, templateById } from "./messaging";
 import {
   AdminModel,
@@ -112,7 +112,7 @@ export async function approveExpert(id: string, input: { planId: string; code?: 
   // Create the code in Shopify before the welcome message tells them to share it.
   const sync = await syncExpertCodes(id);
 
-  const link = `${env().STORE_URL.replace(/^https?:\/\//, "")}/?ref=${refSlug}`;
+  const link = productLink(refSlug).replace(/^https?:\/\//, "");
   const v = { name: e.fullName.split(" ")[0], code, link, portalLink: appUrl("/dashboard"), discount: plan.customerDiscountPercent, planName: plan.name };
   await notify("expert.welcome.whatsapp", e.phone, v, { expertId: id });
   await notify("expert.welcome.email", e.email, v, { expertId: id });

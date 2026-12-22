@@ -61,7 +61,8 @@ Every variable is described in [.env.example](.env.example).
 | `SHOPIFY_WEBHOOK_SECRET`, `STORE_WEBHOOK_SECRET` | Signing secrets for the order webhooks. |
 | `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_ADMIN_TOKEN`, `SHOPIFY_API_VERSION` | Creates and updates each expert's discount codes in Shopify. Empty: codes are recorded but must be made in Shopify by hand. |
 | `CRON_SECRET` | Bearer token for `/api/cron`. Required in production. |
-| `STORE_URL` | Where referral and recommendation links land (default `https://fuyl.in`). |
+| `STORE_URL` | The store (default `https://fuyl.in`). |
+| `PRODUCT_PATH` | The Complete+ product page that expert links and recommendations open (default `/products/fuyl-complete`). |
 | `DEMO_MODE`, `DEMO_PASSWORD` | `DEMO_MODE=true` makes a production deployment behave like development for sign-in: codes appear on screen and WhatsApp/email are only recorded (see Admin → Messages). A banner says so on every page. `DEMO_PASSWORD` puts the whole site behind the browser's password prompt (any username), except the webhooks and `/api/cron`, which have their own secrets. **In demo mode anyone who gets past the password can sign in as any expert or admin; never put real data in it.** |
 
 ## Deploy a demo on Vercel
