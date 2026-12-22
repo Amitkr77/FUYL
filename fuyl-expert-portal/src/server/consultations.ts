@@ -127,6 +127,7 @@ export async function confirmRequest(id: string, actor: string, manualLink?: str
   if (Date.parse(r.slotStart) < Date.now()) return { ok: false, error: "This slot has passed. Propose a new time instead." };
   const e = await loadExpert(r.expertId);
   if (!e) return { ok: false, error: "The assigned expert no longer exists." };
+  if (e.status !== "active") return { ok: false, error: `${e.fullName} is ${e.status}, so can't take this call. Reassign it to another expert.` };
   // The slot may have been offered to someone else since (for example after the hold lapsed).
   if (!(await expertFreeAt(e, r.slotStart, r.id, { scheduleMatters: false }))) {
     return { ok: false, error: `${e.fullName} already has another call at that time. Assign another expert or propose a new time.` };

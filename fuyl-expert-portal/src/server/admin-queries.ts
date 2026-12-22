@@ -247,6 +247,8 @@ export async function getExpertDetail(id: string) {
 
 export interface QueueRow extends ConsultationRequest {
   expertName?: string;
+  /** Set when the assigned expert is paused or suspended, so the call needs another expert. */
+  expertUnavailable?: "paused" | "suspended";
   waitingMinutes: number;
   holdState: "held" | "released" | "n/a";
   candidates: { id: string; name: string; free: boolean; languageMatch: boolean; goalMatch: number }[];
@@ -268,9 +270,9 @@ export async function getQueue(view: "open" | "upcoming" | "closed") {
   );
   const experts = plainAll<Expert>(await ExpertModel.find({ status: "active", consultationsOptIn: true }).lean());
   const names = new Map(
-    (await ExpertModel.find({ _id: { $in: requests.map((r) => r.expertId).filter(Boolean) } }, { fullName: 1 }).lean<{ _id: string; fullName: string }[]>()).map((e) => [
+    (await ExpertModel.find({ _id: { $in: requests.map((r) => r.expertId).filter(Boolean) } }, { fullName: 1, status: 1 }).lean<{ _id: string; fullName: string; status: string }[]>()).map((e) => [
       e._id,
-      e.fullName,
+      e,
     ]),
   );
   const rows: QueueRow[] = [];
@@ -292,7 +294,11 @@ export async function getQueue(view: "open" | "upcoming" | "closed") {
     }
     rows.push({
       ...r,
-      expertName: r.expertId ? names.get(r.expertId) : undefined,
+      expertName: r.expertId ? names.get(r.expertId)?.fullName : undefined,
+      expertUnavailable: (() => {
+        const st = r.expertId ? names.get(r.expertId)?.status : undefined;
+        return view !== "closed" && (st === "paused" || st === "suspended") ? st : undefined;
+      })(),
       waitingMinutes: Math.round((now.getTime() - Date.parse(r.createdAt)) / 60_000),
       holdState: !["requested", "reassigned"].includes(r.status) ? "n/a" : r.holdReleasedAt ? "released" : "held",
       candidates,

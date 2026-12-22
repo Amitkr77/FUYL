@@ -319,7 +319,7 @@ export interface MessageTemplate {
   updatedAt?: string;
 }
 
-export type NotificationStatus = "queued" | "sent" | "logged" | "failed" | "received";
+export type NotificationStatus = "sent" | "logged" | "failed" | "received";
 
 export interface NotificationRecord {
   id: string;

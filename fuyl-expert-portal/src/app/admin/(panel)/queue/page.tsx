@@ -108,6 +108,7 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/admin/queue">
                         <Link href={`/admin/experts/${r.expertId}`} className="font-semibold text-forest hover:underline">
                           {r.expertName ?? r.expertId}
                         </Link>
+                        {r.expertUnavailable ? <span className="ml-2 font-semibold text-rose-ink">is {r.expertUnavailable}; reassign this call</span> : null}
                       </>
                     ) : (
                       <span className="text-ember-ink">No expert yet</span>

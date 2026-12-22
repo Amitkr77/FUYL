@@ -8,8 +8,8 @@ import { getMessages } from "@/server/admin-queries";
 
 export const metadata: Metadata = { title: "Messages" };
 
-const TONE: Record<string, Tone> = { sent: "approved", logged: "info", queued: "pending", failed: "danger", received: "solid" };
-const STATUS_LABEL: Record<string, string> = { sent: "Sent", logged: "Logged (dev)", queued: "Queued", failed: "Failed", received: "Reply" };
+const TONE: Record<string, Tone> = { sent: "approved", logged: "info", failed: "danger", received: "solid" };
+const STATUS_LABEL: Record<string, string> = { sent: "Sent", logged: "Logged (dev)", failed: "Failed", received: "Reply" };
 const DELIVERY_LABEL: Record<string, string> = { delivered: "Delivered", read: "Read" };
 
 /** Recipients are shown masked: enough to tell people apart, not to copy contact details out. */

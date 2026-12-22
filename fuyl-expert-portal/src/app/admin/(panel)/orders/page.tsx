@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { OrderReassign } from "@/components/admin/order-reassign";
+import { ActButton } from "@/components/admin/ui";
+import { markOrderDelivered } from "@/server/admin-actions";
 import { PageHeader, PageSkeleton, Panel, Pill, Stat, td, th, type Tone } from "@/components/kit";
 import { dayMonth, inr } from "@/lib/format";
 import { getOrders } from "@/server/admin-queries";
@@ -141,7 +143,16 @@ async function Orders({ searchParams }: { searchParams: PageProps<"/admin/orders
                   <td className={td}>
                     <Pill tone={o.state === "returned" ? "danger" : (STATUS_TONE[o.status] ?? "neutral")}>{o.state === "returned" ? "Returned" : o.status}</Pill>
                   </td>
-                  <td className={td}>{o.paidOutIn || o.payoutId ? null : <OrderReassign orderId={o.id} storeOrderId={o.storeOrderId} current={o.expertId} experts={assignable} />}</td>
+                  <td className={td}>
+                    <div className="flex flex-wrap gap-2">
+                      {o.state === "placed" ? (
+                        <ActButton action={markOrderDelivered.bind(null, o.id)} confirm={`Mark order ${o.storeOrderId} as delivered? Use this only when you've checked delivery with the courier.`}>
+                          Mark delivered
+                        </ActButton>
+                      ) : null}
+                      {o.paidOutIn || o.payoutId ? null : <OrderReassign orderId={o.id} storeOrderId={o.storeOrderId} current={o.expertId} experts={assignable} />}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

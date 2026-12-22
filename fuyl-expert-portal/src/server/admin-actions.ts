@@ -157,7 +157,10 @@ export async function setExpertStatus(id: string, status: Extract<ExpertStatus, 
   const label = before === "under_review" && status === "suspended" ? "not approved" : status === "active" ? "active again" : status;
   await notify("expert.status.email", e.email, { name: e.fullName.split(" ")[0], status: label, note: clean }, { expertId: id });
   const sync = e.code ? await syncExpertCodes(id) : null;
-  return ok(`${e.fullName} is now ${label}.${sync ? syncMessage(sync) : ""}`);
+  // Calls still assigned to them need another expert; the queue flags them too.
+  const calls = status === "active" ? 0 : await RequestModel.countDocuments({ expertId: id, status: { $in: ["requested", "reassigned", "rescheduled", "confirmed"] }, slotStart: { $gte: new Date() } });
+  const callsNote = calls ? ` They still have ${calls} upcoming consultation${calls === 1 ? "" : "s"}; reassign ${calls === 1 ? "it" : "them"} in the queue.` : "";
+  return ok(`${e.fullName} is now ${label}.${sync ? syncMessage(sync) : ""}${callsNote}`);
 }
 
 export async function assignPlan(expertId: string, planId: string): Promise<ActionResult> {
@@ -714,4 +717,21 @@ export async function saveSettings(form: FormData): Promise<ActionResult> {
   const { ip } = await requestMeta();
   await audit({ actor: a.id, action: "settings.updated", object: "programme", before: before?.value, after: value, ip });
   return ok("Settings saved.");
+}
+
+/**
+ * For stores whose courier doesn't send delivery back to Shopify: mark an order delivered by hand, so its
+ * commission starts the hold period. Goes through the same path as the store's own delivery event.
+ */
+export async function markOrderDelivered(orderId: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const o = await OrderModel.findById(orderId).lean<{ storeOrderId: string; state: string }>();
+  if (!o) return fail("Order not found.");
+  if (o.state !== "placed") return fail(`This order is already ${o.state}.`);
+  const { ingestOrderEvent } = await import("./orders");
+  const r = await ingestOrderEvent({ kind: "delivered", storeOrderId: o.storeOrderId, at: new Date() }, a.id);
+  if (r.status !== "updated") return fail("The order couldn't be updated. Reload and try again.");
+  await audit({ actor: a.id, action: "order.marked_delivered", object: orderId, before: { state: "placed" }, after: { state: "delivered" } });
+  return ok("Marked delivered. Commission is approved after the plan's hold period.");
 }
