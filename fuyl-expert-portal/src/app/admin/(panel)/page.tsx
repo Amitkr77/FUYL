@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, Stat } from "@/components/kit";
 import { BATCH_LABEL, inr, monthYear } from "@/lib/format";
 import { getOverview } from "@/server/admin-queries";
+import { goLiveChecks, type GoLiveCheck } from "@/server/go-live";
 import { supportCounts } from "@/server/support";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -34,6 +35,7 @@ async function Overview({ searchParams }: { searchParams: PageProps<"/admin">["s
     <>
       {sp.denied ? <p className="mb-5 rounded-xl bg-rose p-4 text-rose-ink">That page is for super admins only.</p> : null}
       <PageHeader eyebrow={`Signed in as ${d.admin.name}`} title="Programme overview" />
+      {d.admin.role === "super_admin" ? <GoLive checks={await goLiveChecks()} /> : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Stat label="Active experts (30 days)" value={d.kpis.activeExperts} sub="At least one attributed order" dark />
         <Stat label="Consultation show rate" value={pct(d.kpis.showRate)} sub="Completed ÷ held calls" />
@@ -90,5 +92,41 @@ async function Overview({ searchParams }: { searchParams: PageProps<"/admin">["s
         </Panel>
       </div>
     </>
+  );
+}
+
+/** Shown to super admins until every check passes; then it disappears. */
+function GoLive({ checks }: { checks: GoLiveCheck[] }) {
+  const open = checks.filter((c) => !c.ok);
+  if (!open.length) return null;
+  const blocking = open.filter((c) => c.required).length;
+  return (
+    <Panel className="mb-6">
+      <PanelHeader
+        title="Before going live"
+        aside={
+          <Pill tone={blocking ? "danger" : "pending"}>
+            {blocking ? `${blocking} to fix` : `${open.length} recommended`}
+          </Pill>
+        }
+      />
+      <p className="mb-4 text-[15px] text-muted-foreground">
+        {blocking
+          ? "Fix these before real experts and customers use the site. This list disappears once everything is set."
+          : "The site is ready for real use. These would still make it work better."}
+      </p>
+      <ul className="space-y-3 text-[15px]">
+        {open.map((c) => (
+          <li key={c.label} className="flex items-start gap-3">
+            <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${c.required ? "bg-rose-ink" : "bg-ember-ink"}`} aria-hidden />
+            <span className="min-w-0">
+              <span className="font-medium">{c.label}</span>
+              {c.required ? null : <span className="text-muted-foreground"> (recommended)</span>}
+              <span className="block text-muted-foreground">{c.fix}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
