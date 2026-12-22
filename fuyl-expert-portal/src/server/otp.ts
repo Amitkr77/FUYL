@@ -47,7 +47,9 @@ export async function issueOtp(purpose: OtpPurpose, phone: string, ip: string): 
     await OtpModel.deleteOne({ _id });
     return { ok: false, error: "We couldn't send the code right now. Please try again shortly." };
   }
-  return { ok: true, devCode: showCodes() && delivery.status === "logged" ? code : undefined };
+  // Development and the demo always show the code too: Meta accepts messages to numbers that aren't on
+  // WhatsApp (like the sample ones) and only reports the failure later, after the person is already waiting.
+  return { ok: true, devCode: showCodes() ? code : undefined };
 }
 
 export type VerifyResult = { ok: true } | { ok: false; error: string };

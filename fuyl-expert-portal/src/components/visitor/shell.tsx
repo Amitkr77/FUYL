@@ -17,11 +17,13 @@ export function HelpLink({ href = "/help" }: { href?: string }) {
   );
 }
 
-export function VisitorShell({ children, help = "/help" }: { children: React.ReactNode; help?: string | false }) {
+/** `wide`: room for a side panel on large screens (the booking form and its summary). */
+export function VisitorShell({ children, help = "/help", wide = false }: { children: React.ReactNode; help?: string | false; wide?: boolean }) {
+  const width = wide ? "max-w-5xl" : "max-w-xl";
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-white/70 bg-white/45 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-xl items-center justify-between px-5 py-6">
+        <div className={`mx-auto flex ${width} items-center justify-between px-5 py-6`}>
           <Link href="/book" className="text-[30px] leading-none font-semibold tracking-[0.18em]">
             FUYL
           </Link>
@@ -30,9 +32,9 @@ export function VisitorShell({ children, help = "/help" }: { children: React.Rea
           </a>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-xl flex-1 px-5 py-8">{children}</main>
+      <main className={`mx-auto w-full ${width} flex-1 px-5 py-8`}>{children}</main>
       {help ? (
-        <footer className="mx-auto w-full max-w-xl px-5 pb-10 text-center text-[16px] text-muted-foreground">
+        <footer className={`mx-auto w-full ${width} px-5 pb-10 text-center text-[16px] text-muted-foreground`}>
           Something not right?{" "}
           <Link href={help} className="font-medium text-foreground underline underline-offset-4">
             Get help

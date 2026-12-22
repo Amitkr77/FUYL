@@ -40,10 +40,17 @@ describe("issueOtp when WhatsApp can't deliver", () => {
     expect(store.size).toBe(1);
   });
 
-  it("doesn't show a code that WhatsApp delivered, even in the demo", async () => {
+  it("in development or the demo, also shows a code WhatsApp accepted (it may still fail later)", async () => {
     demo = true;
     delivery = { status: "sent" };
     const r = await issueOtp("login", "+919876500002", "1.1.1.1");
+    expect(r).toEqual({ ok: true, devCode: "123456" });
+  });
+
+  it("in production, never shows the code", async () => {
+    demo = false;
+    delivery = { status: "sent" };
+    const r = await issueOtp("login", "+919876500003", "1.1.1.1");
     expect(r).toEqual({ ok: true, devCode: undefined });
   });
 });

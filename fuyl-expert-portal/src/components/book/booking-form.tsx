@@ -1,28 +1,63 @@
 "use client";
 
-import { CheckCircle2 } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  Dumbbell,
+  HeartPulse,
+  Leaf,
+  Moon,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+  Sunrise,
+  Sun,
+  Sunset,
+  Video,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Goal } from "@/lib/domain/types";
 import { clock12, GOAL_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requestConsultation, sendOtp } from "@/server/actions";
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LANGUAGES = ["English", "Hindi", "Marathi", "Gujarati", "Tamil", "Telugu", "Kannada", "Malayalam", "Bengali"];
 const GENDERS = [
   ["female", "Female"],
   ["male", "Male"],
   ["unspecified", "Prefer not to say"],
 ] as const;
+const GOAL_ICON: Record<Goal, LucideIcon> = {
+  energy: Zap,
+  gut_health: Leaf,
+  weight: Scale,
+  fitness_recovery: Dumbbell,
+  immunity: ShieldCheck,
+  skin_hair: Sparkles,
+  stress_sleep: Moon,
+  general_wellness: HeartPulse,
+};
+const PARTS: { label: string; icon: LucideIcon; from: number; to: number }[] = [
+  { label: "Morning", icon: Sunrise, from: 0, to: 12 },
+  { label: "Afternoon", icon: Sun, from: 12, to: 17 },
+  { label: "Evening", icon: Sunset, from: 17, to: 24 },
+];
+const STEPS = ["When", "About you", "Confirm"] as const;
 
 export interface PoolDay {
   date: string;
@@ -30,48 +65,149 @@ export interface PoolDay {
   slots: { time: string; start: string }[];
 }
 
-const chip = (on: boolean) =>
-  cn(
-    "rounded-full border-2 px-5 py-3 text-[17px] font-medium transition-colors",
-    on ? "border-pine bg-mint text-forest" : "border-line bg-white/70 hover:border-sage",
+type Gender = (typeof GENDERS)[number][0];
+type Errors = Partial<Record<"slot" | "goals" | "name" | "gender" | "email" | "phone" | "otp" | "consent", string>>;
+
+const ymd = (date: string) => date.split("-").map(Number) as [number, number, number];
+const tenDigits = (raw: string) => raw.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function FieldError({ id, children }: { id: string; children?: string }) {
+  if (!children) return null;
+  return (
+    <p id={id} role="alert" className="mt-2 text-[15px] font-medium text-rose-ink">
+      {children}
+    </p>
   );
+}
 
 /** `confirmWithin`: the promise from Admin → Settings, e.g. "4 working hours". */
 export function BookingForm({ days, confirmWithin }: { days: PoolDay[]; confirmWithin: string }) {
   const router = useRouter();
   const firstOpen = days.findIndex((d) => d.slots.length);
+  const [step, setStep] = useState(0);
   const [dayIdx, setDayIdx] = useState(Math.max(firstOpen, 0));
   const [slot, setSlot] = useState<string | null>(null);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [language, setLanguage] = useState("English");
   const [name, setName] = useState("");
+  const [gender, setGender] = useState<Gender | null>(null);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [gender, setGender] = useState<(typeof GENDERS)[number][0] | null>(null);
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [language, setLanguage] = useState("English");
+  const [otpFor, setOtpFor] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
   const [consent, setConsent] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
   const [done, setDone] = useState<null | { when: string; id?: string }>(null);
   const [pending, start] = useTransition();
   const [sending, startSend] = useTransition();
+  const topRef = useRef<HTMLDivElement>(null);
+  const otpRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   const day = days[dayIdx];
   const chosen = day?.slots.find((s) => s.start === slot);
-  const [, m, dd] = day?.date.split("-").map(Number) ?? [0, 1, 1];
-  const whenLabel = chosen ? `${DAY[day.weekday]} ${dd} ${MONTH[m - 1]}, ${clock12(chosen.time)}` : "";
+  const [, m, dd] = day ? ymd(day.date) : [0, 1, 1];
+  const whenShort = chosen ? `${DAY[day.weekday]} ${dd} ${MONTH[m - 1]}, ${clock12(chosen.time)}` : "";
+  const whenLong = chosen ? `${DAY_LONG[day.weekday]}, ${dd} ${MONTH_LONG[m - 1]}` : "";
+  const digits = tenDigits(phone);
+  const codeSent = otpFor !== null && otpFor === digits;
+
+  const go = (n: number) => {
+    setStep(n);
+    setErrors({});
+    // Bring the step into view on small screens, where the next step starts below the fold.
+    requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
+  const check = (n: number): Errors => {
+    const e: Errors = {};
+    if (n === 0 && !chosen) e.slot = "Pick a time to continue.";
+    if (n === 1) {
+      if (!goals.length) e.goals = "Pick at least one goal, so we can match the right expert.";
+      if (name.trim().length < 2) e.name = "Enter your name.";
+      if (!gender) e.gender = "Choose one. \"Prefer not to say\" is fine.";
+    }
+    if (n === 2) {
+      if (!EMAIL_RE.test(email.trim())) e.email = "Enter a valid email, for example you@example.com.";
+      if (!/^[6-9]\d{9}$/.test(digits)) e.phone = "Enter your 10-digit mobile number.";
+      else if (!codeSent) e.otp = "Send yourself a code and enter it here.";
+      else if (!/^\d{6}$/.test(otp)) e.otp = "Enter the 6-digit code from WhatsApp.";
+      if (!consent) e.consent = "Please agree so we can arrange your call.";
+    }
+    return e;
+  };
+
+  const next = () => {
+    const e = check(step);
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    go(step + 1);
+  };
+
+  const sendCode = () => {
+    if (!/^[6-9]\d{9}$/.test(digits)) return setErrors((e) => ({ ...e, phone: "Enter your 10-digit mobile number." }));
+    startSend(async () => {
+      const r = await sendOtp(digits);
+      if (!r.ok) return void setErrors((e) => ({ ...e, phone: r.error }));
+      setOtpFor(digits);
+      setOtp("");
+      setCooldown(30);
+      setErrors((e) => ({ ...e, phone: undefined, otp: undefined }));
+      toast.success(r.devCode ? `${(r.message ?? "Code sent").replace(/\.$/, "")}. Dev code: ${r.devCode}` : (r.message ?? "Code sent on WhatsApp"));
+      requestAnimationFrame(() => otpRef.current?.focus());
+    });
+  };
+
+  const submit = () => {
+    const e = check(2);
+    setErrors(e);
+    if (Object.keys(e).length || !chosen || !gender) return;
+    start(async () => {
+      const r = await requestConsultation({ slotStart: chosen.start, name, email: email.trim(), phone: digits, otp, gender, goals, language, consent: true });
+      if (r.ok) {
+        setDone({ when: `${whenLong}, ${clock12(chosen.time)}`, id: r.id });
+        requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        return;
+      }
+      if (r.error.startsWith("Someone just took that slot")) {
+        // Back to the times, showing only those still free.
+        toast.error(r.error);
+        setSlot(null);
+        go(0);
+        router.refresh();
+        return;
+      }
+      if (/code/i.test(r.error)) return void setErrors({ otp: r.error });
+      toast.error(r.error);
+    });
+  };
 
   if (done) {
     return (
-      <div className="glass rounded-[20px] p-7 text-center">
-        <CheckCircle2 className="mx-auto size-14 text-pine" aria-hidden />
-        <h2 className="mt-4 text-[26px] font-semibold">Request received</h2>
-        <p className="mt-2 text-[17px] text-muted-foreground">
-          You asked for <strong className="text-foreground">{done.when}</strong>. We&apos;re matching you with the right expert and will send
-          their name and a video link on WhatsApp and email, usually within {confirmWithin}. If we can&apos;t make that time, we&apos;ll tell you
-          and help you pick another.
+      <div ref={topRef} className="glass mx-auto max-w-xl scroll-mt-6 rounded-[24px] p-8 text-center">
+        <span className="mx-auto grid size-16 place-items-center rounded-full bg-mint">
+          <CheckCircle2 className="size-9 text-pine" aria-hidden />
+        </span>
+        <h2 className="mt-5 text-[28px] font-semibold tracking-[-0.02em]">Request received</h2>
+        <p className="mt-2 text-[18px]">
+          <strong>{done.when}</strong> <span className="text-muted-foreground">(IST)</span>
         </p>
-        <p className="mt-5 text-[16px] text-muted-foreground">
-          Something not right?{" "}
+        <ol className="mx-auto mt-7 max-w-sm space-y-4 text-left text-[16px]">
+          <NextStep n={1} done>
+            We&apos;re holding this time for you.
+          </NextStep>
+          <NextStep n={2}>We match you with an expert for your goals and language.</NextStep>
+          <NextStep n={3}>You get their name and the video link on WhatsApp and email, usually within {confirmWithin}.</NextStep>
+        </ol>
+        <p className="mt-7 text-[15px] text-muted-foreground">
+          If that time doesn&apos;t work out, we&apos;ll offer you another.{" "}
           <Link href={done.id ? `/help?ref=${encodeURIComponent(done.id)}` : "/help"} className="font-medium text-foreground underline underline-offset-4">
             Get help
           </Link>
@@ -80,177 +216,405 @@ export function BookingForm({ days, confirmWithin }: { days: PoolDay[]; confirmW
     );
   }
 
-  const submit = () =>
-    start(async () => {
-      if (!chosen) return void toast.error("Pick a time first.");
-      if (!gender) return void toast.error("Choose an option for gender (\"Prefer not to say\" is fine).");
-      const r = await requestConsultation({ slotStart: chosen.start, name, email, phone, otp, gender, goals, language, consent: consent as true });
-      if (r.ok) return void setDone({ when: whenLabel, id: r.id });
-      toast.error(r.error);
-      if (r.error.startsWith("Someone just took that slot")) {
-        // Show the times that are actually still free.
-        setSlot(null);
-        router.refresh();
-      }
-    });
-
-  const inputCls = "h-16 rounded-2xl bg-white/70 px-6 text-[18px]";
+  const chipBase = "rounded-full border px-4 py-2.5 text-[16px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
+  const chipOn = "border-forest bg-forest text-white";
+  const chipOff = "border-line bg-white/80 hover:border-pine";
+  const inputCls = "h-14 rounded-2xl bg-white/80 px-5 text-[17px]";
 
   return (
-    <form
-      className="space-y-9"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      <section>
-        <h2 className="mb-4 text-[22px] font-semibold">1. Pick a date and time (IST)</h2>
-        <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Date">
-          {days.map((d, i) => {
-            const [, dm, ddd] = d.date.split("-").map(Number);
-            const on = i === dayIdx;
-            const empty = !d.slots.length;
+    <div ref={topRef} className="grid scroll-mt-6 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <div className="glass min-w-0 rounded-[24px] p-5 sm:p-8">
+        {/* Progress */}
+        <ol className="mb-8 grid grid-cols-3 gap-2" aria-label="Booking steps">
+          {STEPS.map((label, i) => {
+            const state = i < step ? "done" : i === step ? "current" : "todo";
             return (
-              <button
-                key={d.date}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                aria-label={`${DAY[d.weekday]} ${ddd} ${MONTH[dm - 1]}${empty ? ", fully booked" : ""}`}
-                disabled={empty}
-                onClick={() => {
-                  setDayIdx(i);
-                  setSlot(null);
-                }}
-                className={cn(
-                  "grid h-[88px] w-[84px] shrink-0 place-items-center content-center rounded-2xl border-2 text-center",
-                  on ? "border-forest bg-forest text-white" : empty ? "border-transparent bg-sand text-muted-foreground" : "border-line bg-white/70",
-                )}
-              >
-                <span className="text-[15px]">{DAY[d.weekday]}</span>
-                <span className="text-[24px] font-semibold">{ddd}</span>
-              </button>
+              <li key={label}>
+                <button
+                  type="button"
+                  disabled={i >= step}
+                  onClick={() => go(i)}
+                  aria-current={state === "current" ? "step" : undefined}
+                  className="group w-full text-left disabled:cursor-default"
+                >
+                  <span className={cn("block h-1.5 rounded-full transition-colors", state === "todo" ? "bg-line" : "bg-forest")} />
+                  <span className={cn("mt-2 flex items-center gap-1.5 text-[14px] font-medium", state === "todo" ? "text-muted-foreground" : "text-forest")}>
+                    {state === "done" ? <Check className="size-4" aria-hidden /> : <span className="tabular">{i + 1}.</span>}
+                    <span className={cn(state === "done" && "group-hover:underline")}>{label}</span>
+                  </span>
+                </button>
+              </li>
             );
           })}
-        </div>
-        {day?.slots.length ? (
-          <div className="mt-4 grid grid-cols-3 gap-3" role="radiogroup" aria-label="Time">
-            {day.slots.map((s) => {
-              const on = s.start === slot;
-              return (
-                <button
-                  key={s.start}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setSlot(s.start)}
-                  className={cn(
-                    "h-16 rounded-2xl border-2 text-[19px] font-semibold tabular",
-                    on ? "border-forest bg-forest text-white" : "border-pine/60 bg-white/70 hover:border-forest",
-                  )}
-                >
-                  {clock12(s.time)}
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="mt-4 rounded-2xl bg-sand p-5 text-muted-foreground">No free times on this day. Pick another day, or check back soon.</p>
-        )}
-      </section>
+        </ol>
 
-      <section className="space-y-6">
-        <h2 className="text-[22px] font-semibold">2. Your details</h2>
-        <div className="space-y-2">
-          <Label htmlFor="b-name" className="text-[17px]">Full name</Label>
-          <Input id="b-name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className={inputCls} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="b-email" className="text-[17px]">Email</Label>
-          <Input id="b-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={inputCls} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="b-phone" className="text-[17px]">Phone (WhatsApp)</Label>
-          <div className="flex gap-3">
-            <Input id="b-phone" type="tel" inputMode="tel" autoComplete="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98XXX XXXXX" className={cn(inputCls, "flex-1")} />
-            <Button
-              type="button"
-              variant="outline"
-              disabled={sending}
-              className="h-16 shrink-0 rounded-2xl border border-forest/25 px-6 text-[17px]"
-              onClick={() =>
-                startSend(async () => {
-                  const r = await sendOtp(phone);
-                  if (!r.ok) return void toast.error(r.error);
-                  setOtpSent(true);
-                  toast.success(r.devCode ? `${(r.message ?? "Code sent").replace(/\.$/, "")}. Dev code: ${r.devCode}` : r.message);
-                })
-              }
-            >
-              {otpSent ? "Resend" : "Send OTP"}
+        {step === 0 ? (
+          <section aria-labelledby="s-when">
+            <h2 id="s-when" className="text-[24px] font-semibold tracking-[-0.02em]">
+              When suits you?
+            </h2>
+            <p className="mt-1 text-[16px] text-muted-foreground">All times are India time (IST). The call takes 20 minutes.</p>
+
+            <p className="mt-6 mb-3 text-[15px] font-medium text-muted-foreground">
+              {MONTH_LONG[m - 1]} {day ? ymd(day.date)[0] : ""}
+            </p>
+            <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-2" role="radiogroup" aria-label="Date">
+              {days.map((d, i) => {
+                const [, dm, ddd] = ymd(d.date);
+                const on = i === dayIdx;
+                const empty = !d.slots.length;
+                return (
+                  <button
+                    key={d.date}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={`${DAY_LONG[d.weekday]} ${ddd} ${MONTH_LONG[dm - 1]}, ${empty ? "fully booked" : `${d.slots.length} times free`}`}
+                    disabled={empty}
+                    onClick={() => {
+                      setDayIdx(i);
+                      setSlot(null);
+                    }}
+                    className={cn(
+                      "grid h-[92px] w-[76px] shrink-0 content-center justify-items-center gap-0.5 rounded-2xl border text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
+                      on ? "border-forest bg-forest text-white" : empty ? "border-transparent bg-black/[0.03] text-muted-foreground/70" : "border-line bg-white/80 hover:border-pine",
+                    )}
+                  >
+                    <span className="text-[14px]">{DAY[d.weekday]}</span>
+                    <span className="text-[24px] leading-none font-semibold tabular">{ddd}</span>
+                    <span className={cn("text-[12px]", on ? "text-white/75" : "text-muted-foreground")}>{empty ? "Full" : `${d.slots.length} free`}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {day?.slots.length ? (
+              <div className="mt-6 space-y-5">
+                {PARTS.map((part) => {
+                  const list = day.slots.filter((s) => {
+                    const h = Number(s.time.slice(0, 2));
+                    return h >= part.from && h < part.to;
+                  });
+                  if (!list.length) return null;
+                  const Icon = part.icon;
+                  return (
+                    <div key={part.label}>
+                      <p className="mb-2.5 flex items-center gap-2 text-[15px] font-medium text-muted-foreground">
+                        <Icon className="size-4" aria-hidden />
+                        {part.label}
+                      </p>
+                      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4" role="radiogroup" aria-label={`${part.label} times`}>
+                        {list.map((s) => {
+                          const on = s.start === slot;
+                          return (
+                            <button
+                              key={s.start}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              onClick={() => {
+                                setSlot(s.start);
+                                setErrors({});
+                              }}
+                              className={cn(
+                                "h-12 rounded-xl border text-[16px] font-semibold tabular transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
+                                on ? chipOn : chipOff,
+                              )}
+                            >
+                              {clock12(s.time)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="mt-6 rounded-2xl bg-black/[0.03] p-5 text-muted-foreground">This day is fully booked. Pick another day.</p>
+            )}
+            <FieldError id="e-slot">{errors.slot}</FieldError>
+          </section>
+        ) : null}
+
+        {step === 1 ? (
+          <section aria-labelledby="s-about" className="space-y-7">
+            <div>
+              <h2 id="s-about" className="text-[24px] font-semibold tracking-[-0.02em]">
+                Tell us a little about you
+              </h2>
+              <p className="mt-1 text-[16px] text-muted-foreground">So we can match you with the right expert.</p>
+            </div>
+
+            <fieldset aria-describedby={errors.goals ? "e-goals" : undefined}>
+              <legend className="mb-3 text-[17px] font-medium">
+                What would you like help with? <span className="font-normal text-muted-foreground">Pick any</span>
+              </legend>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {(Object.keys(GOAL_LABEL) as Goal[]).map((g) => {
+                  const on = goals.includes(g);
+                  const Icon = GOAL_ICON[g];
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setGoals((xs) => (on ? xs.filter((x) => x !== g) : [...xs, g]));
+                        setErrors((e) => ({ ...e, goals: undefined }));
+                      }}
+                      className={cn(
+                        "flex min-h-[84px] flex-col items-start justify-between gap-2 rounded-2xl border p-3.5 text-left text-[15px] leading-tight font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
+                        on ? "border-forest bg-forest text-white" : "border-line bg-white/80 hover:border-pine",
+                      )}
+                    >
+                      <span className="flex w-full items-center justify-between">
+                        <Icon className={cn("size-5", on ? "text-white" : "text-pine")} aria-hidden />
+                        {on ? <Check className="size-4" aria-hidden /> : null}
+                      </span>
+                      {GOAL_LABEL[g]}
+                    </button>
+                  );
+                })}
+              </div>
+              <FieldError id="e-goals">{errors.goals}</FieldError>
+            </fieldset>
+
+            <fieldset>
+              <legend className="mb-3 text-[17px] font-medium">Language for the call</legend>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Language">
+                {LANGUAGES.map((l) => (
+                  <button key={l} type="button" role="radio" aria-checked={language === l} onClick={() => setLanguage(l)} className={cn(chipBase, language === l ? chipOn : chipOff)}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <div>
+              <Label htmlFor="b-name" className="mb-2 text-[17px]">
+                Your name
+              </Label>
+              <Input
+                id="b-name"
+                autoComplete="name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setErrors((x) => ({ ...x, name: undefined }));
+                }}
+                placeholder="Full name"
+                aria-invalid={Boolean(errors.name)}
+                aria-describedby={errors.name ? "e-name" : undefined}
+                className={inputCls}
+              />
+              <FieldError id="e-name">{errors.name}</FieldError>
+            </div>
+
+            <fieldset aria-describedby={errors.gender ? "e-gender" : undefined}>
+              <legend className="mb-3 text-[17px] font-medium">Gender</legend>
+              <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-white/60 p-1" role="radiogroup" aria-label="Gender">
+                {GENDERS.map(([v, l]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={gender === v}
+                    onClick={() => {
+                      setGender(v);
+                      setErrors((e) => ({ ...e, gender: undefined }));
+                    }}
+                    className={cn(
+                      "min-h-11 rounded-xl px-2 text-[15px] leading-tight font-medium transition-colors focus-visible:outline-2 focus-visible:outline-forest",
+                      gender === v ? "bg-forest text-white" : "hover:bg-white",
+                    )}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <FieldError id="e-gender">{errors.gender}</FieldError>
+            </fieldset>
+          </section>
+        ) : null}
+
+        {step === 2 ? (
+          <section aria-labelledby="s-confirm" className="space-y-7">
+            <div>
+              <h2 id="s-confirm" className="text-[24px] font-semibold tracking-[-0.02em]">
+                Where should we send the details?
+              </h2>
+              <p className="mt-1 text-[16px] text-muted-foreground">Your expert&apos;s name and the video link arrive on WhatsApp and email.</p>
+            </div>
+
+            <div>
+              <Label htmlFor="b-email" className="mb-2 text-[17px]">
+                Email
+              </Label>
+              <Input
+                id="b-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setErrors((x) => ({ ...x, email: undefined }));
+                }}
+                placeholder="you@example.com"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "e-email" : undefined}
+                className={inputCls}
+              />
+              <FieldError id="e-email">{errors.email}</FieldError>
+            </div>
+
+            <div>
+              <Label htmlFor="b-phone" className="mb-2 text-[17px]">
+                WhatsApp number
+              </Label>
+              <div className="flex flex-col gap-2.5 sm:flex-row">
+                <div className={cn("flex flex-1 items-center rounded-2xl border bg-white/80 focus-within:ring-3 focus-within:ring-ring/50", errors.phone ? "border-destructive" : "border-input")}>
+                  <span className="border-r border-line px-4 text-[17px] text-muted-foreground">+91</span>
+                  <input
+                    id="b-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value.replace(/[^\d\s]/g, "").slice(0, 12));
+                      setErrors((x) => ({ ...x, phone: undefined, otp: undefined }));
+                    }}
+                    placeholder="98765 43210"
+                    aria-invalid={Boolean(errors.phone)}
+                    aria-describedby={errors.phone ? "e-phone" : undefined}
+                    className="h-14 min-w-0 flex-1 rounded-r-2xl bg-transparent px-4 text-[17px] tabular outline-none"
+                  />
+                </div>
+                <Button type="button" variant="outline" disabled={sending || cooldown > 0} onClick={sendCode} className="h-14 shrink-0 rounded-2xl px-5 text-[16px]">
+                  {sending ? "Sending…" : cooldown > 0 ? `Resend in ${cooldown}s` : codeSent ? "Resend code" : "Send code"}
+                </Button>
+              </div>
+              <FieldError id="e-phone">{errors.phone}</FieldError>
+              {!codeSent && !errors.phone ? <p className="mt-2 text-[14px] text-muted-foreground">We&apos;ll send a 6-digit code on WhatsApp to check it&apos;s your number.</p> : null}
+
+              {codeSent ? (
+                <div className="mt-4">
+                  <Label htmlFor="b-otp" className="mb-2 text-[16px]">
+                    Code from WhatsApp
+                  </Label>
+                  <Input
+                    ref={otpRef}
+                    id="b-otp"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => {
+                      setOtp(e.target.value.replace(/\D/g, ""));
+                      setErrors((x) => ({ ...x, otp: undefined }));
+                    }}
+                    placeholder="••••••"
+                    aria-invalid={Boolean(errors.otp)}
+                    aria-describedby={errors.otp ? "e-otp" : undefined}
+                    className={cn(inputCls, "max-w-[220px] text-center text-[22px] tracking-[0.4em] tabular")}
+                  />
+                </div>
+              ) : null}
+              <FieldError id="e-otp">{errors.otp}</FieldError>
+            </div>
+
+            <div>
+              <label className="flex items-start gap-3.5 text-[15px] leading-relaxed text-muted-foreground">
+                <Checkbox
+                  className="mt-0.5 size-6 rounded-md"
+                  checked={consent}
+                  onCheckedChange={(v) => {
+                    setConsent(Boolean(v));
+                    setErrors((x) => ({ ...x, consent: undefined }));
+                  }}
+                  aria-invalid={Boolean(errors.consent)}
+                />
+                I agree that FUYL may contact me on WhatsApp and email, and share these details with the expert assigned to my consultation.
+              </label>
+              <FieldError id="e-consent">{errors.consent}</FieldError>
+            </div>
+          </section>
+        ) : null}
+
+        {/* Navigation */}
+        <div className="mt-9 flex items-center gap-3 border-t border-line pt-6">
+          {step > 0 ? (
+            <Button type="button" variant="ghost" onClick={() => go(step - 1)} className="h-14 rounded-2xl px-4 text-[16px]">
+              <ArrowLeft className="size-4" aria-hidden />
+              Back
             </Button>
-          </div>
-          {otpSent ? (
-            <Input
-              aria-label="6-digit code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-              placeholder="6-digit code"
-              className={cn(inputCls, "mt-3 tracking-[0.3em]")}
-            />
           ) : null}
+          {step < 2 ? (
+            <Button type="button" onClick={next} className="h-14 flex-1 rounded-2xl text-[17px] font-semibold">
+              {step === 0 ? (chosen ? `Continue with ${clock12(chosen.time)}` : "Continue") : "Continue"}
+            </Button>
+          ) : (
+            <Button type="button" onClick={submit} disabled={pending} className="h-14 flex-1 rounded-2xl text-[17px] font-semibold">
+              {pending ? "Sending…" : "Request my free call"}
+            </Button>
+          )}
         </div>
-        <fieldset className="space-y-3">
-          <legend className="mb-3 text-[17px] font-medium">Gender</legend>
-          <div className="grid grid-cols-3 gap-3">
-            {GENDERS.map(([v, l]) => (
-              <button key={v} type="button" aria-pressed={gender === v} onClick={() => setGender(v)} className={cn(chip(gender === v), "leading-tight")}>
-                {l}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend className="mb-3 text-[17px] font-medium">
-            Main goals <span className="font-normal text-muted-foreground">· pick any</span>
-          </legend>
-          <div className="flex flex-wrap gap-3">
-            {(Object.keys(GOAL_LABEL) as Goal[]).map((g) => {
-              const on = goals.includes(g);
-              return (
-                <button key={g} type="button" aria-pressed={on} onClick={() => setGoals((xs) => (on ? xs.filter((x) => x !== g) : [...xs, g]))} className={chip(on)}>
-                  {GOAL_LABEL[g]}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-        <div className="space-y-2">
-          <Label htmlFor="b-lang" className="text-[17px]">Preferred language</Label>
-          <NativeSelect id="b-lang" value={language} onChange={(e) => setLanguage(e.target.value)} className="w-full [&_select]:h-16 [&_select]:rounded-2xl [&_select]:bg-white [&_select]:pl-6 [&_select]:text-[18px]">
-            {LANGUAGES.map((l) => (
-              <NativeSelectOption key={l} value={l}>{l}</NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <label className="flex items-start gap-4 text-[16px] leading-relaxed text-muted-foreground">
-          <Checkbox className="mt-1 size-6 rounded-md" checked={consent} onCheckedChange={(v) => setConsent(Boolean(v))} />
-          I agree that FUYL may contact me on WhatsApp and email, and share these details with the expert assigned to my consultation.
-        </label>
-      </section>
-
-      <div>
-        <Button type="submit" disabled={pending || !chosen} className="h-[68px] w-full rounded-2xl text-[19px] font-semibold">
-          {pending ? "Sending…" : chosen ? `Request ${whenLabel}` : "Pick a time to continue"}
-        </Button>
-        <p className="mt-4 text-center text-[15px] leading-relaxed text-muted-foreground">
-          We&apos;ll match you with an expert and confirm their name on WhatsApp and email, usually within {confirmWithin}.
-        </p>
       </div>
-    </form>
+
+      {/* Summary: beside the form on wide screens, under it on phones. */}
+      <aside className="glass rounded-[24px] p-6 lg:sticky lg:top-6" aria-label="Your booking">
+        <p className="text-[15px] font-medium text-muted-foreground">Your free consultation</p>
+        <dl className="mt-4 space-y-4 text-[16px]">
+          <SummaryRow icon={CalendarDays} label="When">
+            {chosen ? (
+              <>
+                {whenShort} <span className="text-muted-foreground">IST</span>
+              </>
+            ) : (
+              <span className="text-muted-foreground">Not picked yet</span>
+            )}
+          </SummaryRow>
+          <SummaryRow icon={Video} label="Call">
+            20 minutes on video, free
+          </SummaryRow>
+          <SummaryRow icon={HeartPulse} label="For">
+            {goals.length ? goals.map((g) => GOAL_LABEL[g]).join(", ") : <span className="text-muted-foreground">Your goals</span>}
+            <span className="text-muted-foreground"> · {language}</span>
+          </SummaryRow>
+        </dl>
+        <div className="mt-6 border-t border-line pt-5">
+          <p className="text-[15px] font-medium">What happens next</p>
+          <ol className="mt-3 space-y-3 text-[15px] text-muted-foreground">
+            <NextStep n={1}>We match you with an expert for your goals and language.</NextStep>
+            <NextStep n={2}>Their name and the video link arrive on WhatsApp and email, usually within {confirmWithin}.</NextStep>
+            <NextStep n={3}>Join the call. No payment, no obligation.</NextStep>
+          </ol>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function SummaryRow({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <Icon className="mt-0.5 size-5 shrink-0 text-pine" aria-hidden />
+      <div className="min-w-0">
+        <dt className="sr-only">{label}</dt>
+        <dd>{children}</dd>
+      </div>
+    </div>
+  );
+}
+
+function NextStep({ n, done, children }: { n: number; done?: boolean; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-[13px] font-semibold", done ? "bg-forest text-white" : "bg-mint text-forest")}>
+        {done ? <Check className="size-3.5" aria-hidden /> : n}
+      </span>
+      <span>{children}</span>
+    </li>
   );
 }

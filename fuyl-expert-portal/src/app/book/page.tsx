@@ -13,10 +13,12 @@ export const metadata: Metadata = {
 
 export default function BookPage() {
   return (
-    <VisitorShell>
-      <span className="inline-block rounded-full bg-white/70 px-4 py-1.5 text-[15px] font-medium text-pine ring-1 ring-white">Free 20-minute call</span>
-      <h1 className="mt-4 text-[34px] leading-[1.15] font-semibold tracking-[-0.025em] sm:text-[40px]">Book a free consultation with a FUYL expert</h1>
-      <p className="mt-3 mb-8 text-[18px] text-muted-foreground">Pick a time that suits you. We&apos;ll match you with the right expert for your goals and language.</p>
+    <VisitorShell wide>
+      <div className="mb-8 max-w-2xl">
+        <span className="inline-block rounded-full bg-white/70 px-4 py-1.5 text-[15px] font-medium text-pine ring-1 ring-white">Free 20-minute call</span>
+        <h1 className="mt-4 text-[34px] leading-[1.12] font-semibold tracking-[-0.025em] sm:text-[44px]">Talk to a FUYL expert, free</h1>
+        <p className="mt-3 text-[18px] text-muted-foreground">Three quick steps: pick a time, tell us what you&apos;d like help with, and confirm your number.</p>
+      </div>
       <Suspense fallback={<Skeleton className="h-[640px]" />}>
         <Pool />
       </Suspense>
