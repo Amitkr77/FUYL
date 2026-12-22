@@ -39,9 +39,9 @@ function repeatLine(p: CommissionPlan) {
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[150px_1fr] gap-4 py-3 sm:grid-cols-[200px_1fr]">
+    <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-4 py-3 sm:grid-cols-[200px_minmax(0,1fr)]">
       <dt className="text-muted-foreground">{k}</dt>
-      <dd className="font-medium">{v || "—"}</dd>
+      <dd className="font-medium break-words">{v || "—"}</dd>
     </div>
   );
 }
@@ -85,7 +85,7 @@ async function Profile() {
           <ReacceptAgreement agreement={agreement} plan={plan} termsAccepted={!termsPending} acceptedVersion={e.agreementVersion} fullName={e.fullName} phoneMasked={maskPhone(e.phone)} />
         </div>
       ) : null}
-      <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-[1.4fr_1fr]">
         <Panel>
           <PanelHeader title="Public profile" />
           <dl className="divide-y divide-line">
@@ -154,13 +154,13 @@ async function Profile() {
               When FUYL publishes a new version you&apos;ll be asked to accept it here. Earnings keep accruing; payouts wait until you do.
             </p>
             {e.agreementVersion ? (
-              <a href={`/agreement/${encodeURIComponent(e.agreementVersion)}`} target="_blank" rel="noopener" className="mt-3 inline-block font-medium text-pine hover:underline">
+              <a href={`/agreement/${encodeURIComponent(e.agreementVersion)}`} target="_blank" rel="noopener" className="mt-2 inline-flex min-h-10 items-center font-medium text-pine hover:underline">
                 View or print the agreement
               </a>
             ) : null}
           </Panel>
           <Panel>
-            <PanelHeader title="Payout details" aside={<Link href="/profile/edit#payout" className="text-pine hover:underline">Change</Link>} />
+            <PanelHeader title="Payout details" aside={<Link href="/profile/edit#payout" className="inline-flex min-h-10 items-center text-pine hover:underline">Change</Link>} />
             {payout ? <PayoutSummaryView payout={payout} /> : <p className="text-muted-foreground">No payout details yet. Add them so FUYL can pay you.</p>}
           </Panel>
         </div>

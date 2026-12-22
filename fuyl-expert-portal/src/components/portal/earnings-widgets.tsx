@@ -25,10 +25,10 @@ export function EarningsFilters({ month, months, source }: { month: string; mont
     router.replace(`${pathname}?${next}`, { scroll: false });
   };
   return (
-    <div className="grid w-full grid-cols-2 gap-3 sm:w-auto">
+    <div className="grid w-full grid-cols-2 gap-3 *:min-w-0 sm:w-auto">
       <div className="space-y-1.5">
         <Label htmlFor="period" className="text-[15px] font-normal text-muted-foreground">Period</Label>
-        <NativeSelect id="period" className={`${selectCls} sm:w-60`} value={month} onChange={(e) => set("period", e.target.value)}>
+        <NativeSelect id="period" className={`${selectCls} sm:w-48 xl:w-60`} value={month} onChange={(e) => set("period", e.target.value)}>
           {months.map((m) => (
             <NativeSelectOption key={m.value} value={m.value}>{m.label}</NativeSelectOption>
           ))}
@@ -36,7 +36,7 @@ export function EarningsFilters({ month, months, source }: { month: string; mont
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="source" className="text-[15px] font-normal text-muted-foreground">Source</Label>
-        <NativeSelect id="source" className={`${selectCls} sm:w-60`} value={source} onChange={(e) => set("source", e.target.value)}>
+        <NativeSelect id="source" className={`${selectCls} sm:w-48 xl:w-60`} value={source} onChange={(e) => set("source", e.target.value)}>
           <NativeSelectOption value="all">All sources</NativeSelectOption>
           <NativeSelectOption value="own">Your clients</NativeSelectOption>
           <NativeSelectOption value="fuyl">FUYL leads</NativeSelectOption>
@@ -63,9 +63,9 @@ export function ShareCard({ code, slug, url }: { code: string; slug: string; url
           <QRCodeCanvas value={url} size={512} fgColor="#13291f" bgColor="#f1ece4" marginSize={1} style={{ width: "100%", height: "100%" }} aria-label={`QR code for ${url}`} />
         </div>
         <div className="min-w-0">
-          <p className="text-[30px] font-semibold tracking-[0.12em]">{code}</p>
+          <p className="truncate text-[26px] font-semibold tracking-[0.12em] sm:text-[30px]">{code}</p>
           <p className="truncate text-[16px] text-muted-foreground">{shortLink(url)}</p>
-          <button type="button" onClick={download} className="mt-1 text-[16px] font-semibold underline underline-offset-4 hover:text-pine">
+          <button type="button" onClick={download} className="mt-1 inline-flex min-h-10 items-center text-[16px] font-semibold underline underline-offset-4 hover:text-pine">
             Download QR for your clinic
           </button>
         </div>

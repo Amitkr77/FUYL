@@ -10,7 +10,7 @@ export function HelpLink({ href = "/help" }: { href?: string }) {
   return (
     <p className="mt-10 text-center text-[16px] text-muted-foreground">
       Something not right?{" "}
-      <Link href={href} className="font-medium text-foreground underline underline-offset-4">
+      <Link href={href} className="inline-flex min-h-10 items-center font-medium text-foreground underline underline-offset-4">
         Get help
       </Link>
     </p>
@@ -23,11 +23,11 @@ export function VisitorShell({ children, help = "/help", wide = false }: { child
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-white/70 bg-white/45 backdrop-blur-xl">
-        <div className={`mx-auto flex ${width} items-center justify-between px-5 py-6`}>
-          <Link href="/book" className="text-[30px] leading-none font-semibold tracking-[0.18em]">
+        <div className={`mx-auto flex ${width} items-center justify-between px-5 py-4`}>
+          <Link href="/book" className="inline-flex min-h-11 items-center text-[30px] leading-none font-semibold tracking-[0.18em]">
             FUYL
           </Link>
-          <a href={env().STORE_URL} className="text-[17px] font-medium underline underline-offset-4">
+          <a href={env().STORE_URL} className="inline-flex min-h-11 items-center text-[17px] font-medium underline underline-offset-4">
             Shop Complete+
           </a>
         </div>
@@ -36,7 +36,7 @@ export function VisitorShell({ children, help = "/help", wide = false }: { child
       {help ? (
         <footer className={`mx-auto w-full ${width} px-5 pb-10 text-center text-[16px] text-muted-foreground`}>
           Something not right?{" "}
-          <Link href={help} className="font-medium text-foreground underline underline-offset-4">
+          <Link href={help} className="inline-flex min-h-10 items-center font-medium text-foreground underline underline-offset-4">
             Get help
           </Link>
         </footer>

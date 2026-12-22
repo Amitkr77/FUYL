@@ -89,13 +89,13 @@ export function WeeklySchedule({ week }: { week: { day: Weekday; windows: TimeWi
             <div className="flex flex-1 flex-wrap items-center gap-3">
               {windows.length === 0 ? <span className="text-muted-foreground">Unavailable</span> : null}
               {windows.map((w) => (
-                <span key={w.start} className="group inline-flex h-12 items-center gap-1 rounded-xl bg-mint pr-2 pl-4 text-[16px] font-semibold text-mint-ink tabular">
+                <span key={w.start} className="group inline-flex h-12 items-center gap-1 rounded-xl bg-mint pr-1 pl-4 text-[16px] font-semibold whitespace-nowrap text-mint-ink tabular">
                   {w.start} – {w.end}
                   <button
                     type="button"
                     disabled={pending}
                     onClick={() => run(() => removeWindow(day, w.start, target))}
-                    className="grid size-7 place-items-center rounded-lg text-mint-ink/60 hover:bg-white/70 hover:text-rose-ink"
+                    className="grid size-10 place-items-center rounded-lg text-mint-ink/60 hover:bg-white/70 hover:text-rose-ink"
                     aria-label={`Remove ${DAY_NAME[day]} ${w.start} to ${w.end}`}
                   >
                     <X className="size-4" />
@@ -210,7 +210,7 @@ export function Overrides({ overrides, today }: { overrides: DateOverride[]; tod
                 type="button"
                 disabled={pending}
                 onClick={() => run(() => removeOverride(o.id, target))}
-                className="grid size-7 place-items-center rounded-lg hover:bg-white hover:text-rose-ink"
+                className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-white hover:text-rose-ink lg:size-8"
                 aria-label="Remove"
               >
                 <X className="size-4" />

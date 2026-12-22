@@ -159,7 +159,7 @@ function Desktop({ d }: { d: Data }) {
         </Panel>
 
         <Panel>
-          <PanelHeader title="Today's consultations" aside={<Link href="/consultations" className="text-[16px] text-foreground underline underline-offset-4">See all</Link>} />
+          <PanelHeader title="Today's consultations" aside={<Link href="/consultations" className="inline-flex min-h-10 items-center text-[16px] text-foreground underline underline-offset-4">See all</Link>} />
           {d.consultationsToday.length === 0 ? (
             <p className="rounded-xl bg-muted p-5 text-muted-foreground">No consultations today. New leads appear here as FUYL confirms them.</p>
           ) : (
@@ -331,7 +331,7 @@ function Mobile({ d }: { d: Data }) {
         <section className="glass rounded-[20px] p-6">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[20px] font-semibold">Latest orders</h2>
-            <Link href="/earnings" className="underline underline-offset-4">
+            <Link href="/earnings" className="inline-flex min-h-10 items-center underline underline-offset-4">
               See all
             </Link>
           </div>

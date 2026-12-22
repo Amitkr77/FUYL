@@ -39,7 +39,7 @@ export default function Home() {
         ))}
       </ul>
       <p className="mt-10 text-center text-[14px] text-muted-foreground">
-        <Link href="/admin/login" className="underline underline-offset-4">
+        <Link href="/admin/login" className="inline-flex min-h-10 items-center underline underline-offset-4">
           FUYL team sign in
         </Link>
       </p>

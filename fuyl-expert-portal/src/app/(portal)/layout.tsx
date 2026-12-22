@@ -58,7 +58,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       </div>
 
       <header className="glass sticky top-0 z-30 flex items-center justify-between rounded-b-[24px] border-t-0 px-5 pt-5 pb-4 lg:hidden">
-        <Link href="/dashboard">
+        <Link href="/dashboard" className="inline-flex min-h-11 items-center">
           <Logo tagline="Expert" inline />
         </Link>
         <div className="flex items-center gap-2">

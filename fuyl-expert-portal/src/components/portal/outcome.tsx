@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/components/use-action";
 import { logOutcome, saveNotes } from "@/server/actions";
 
-const linkCls = "text-[16px] font-semibold underline underline-offset-4 hover:text-pine";
+const linkCls = "inline-flex min-h-10 items-center text-[16px] font-semibold underline underline-offset-4 hover:text-pine";
 
 /** "Log outcome" for a call that has happened, or "Notes" to edit private notes. */
 export function OutcomeButton({ id, name, notes, mode }: { id: string; name: string; notes?: string; mode: "log" | "notes" }) {

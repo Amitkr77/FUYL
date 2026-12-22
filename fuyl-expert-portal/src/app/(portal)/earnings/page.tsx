@@ -73,7 +73,7 @@ async function Earnings({ searchParams }: { searchParams: PageProps<"/earnings">
         )}
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+      <div className="mt-6 grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-[1.5fr_1fr]">
         <Panel>
           <PanelHeader
             title="Day by day"

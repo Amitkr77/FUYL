@@ -78,11 +78,11 @@ export function Stat({
 export function PageHeader({ eyebrow, title, actions }: { eyebrow?: React.ReactNode; title: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <header className="mb-6 flex flex-col gap-4 sm:mb-8 lg:flex-row lg:items-end lg:justify-between">
-      <div>
+      <div className="min-w-0">
         {eyebrow ? <p className="max-w-[72ch] text-[15px] text-muted-foreground">{eyebrow}</p> : null}
         <h1 className="mt-1.5 text-[28px] leading-tight font-semibold tracking-[-0.025em] sm:text-[34px]">{title}</h1>
       </div>
-      {actions ? <div className="flex flex-wrap items-end gap-3">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 flex-wrap items-end gap-3">{actions}</div> : null}
     </header>
   );
 }
