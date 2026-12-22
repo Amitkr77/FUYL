@@ -24,6 +24,8 @@ const TYPES: [ContentItem["type"], string][] = [
 /** Upload new content, or (with `item`) re-submit content FUYL sent back for changes. */
 export function ContentUpload({ item }: { item?: ContentItem }) {
   const [open, setOpen] = useState(false);
+  const [type, setType] = useState<string>(item?.type ?? "video");
+  const isVideo = type === "video";
   const { pending, run } = useAction();
   return (
     <>
@@ -59,7 +61,7 @@ export function ContentUpload({ item }: { item?: ContentItem }) {
             <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
               <label className="text-[15px]">
                 <span className="mb-1 block font-medium">Type</span>
-                <select name="type" defaultValue={item?.type ?? "video"} className={`${field} h-12`}>
+                <select name="type" value={type} onChange={(e) => setType(e.target.value)} className={`${field} h-12`}>
                   {TYPES.map(([v, l]) => (
                     <option key={v} value={v}>
                       {l}
@@ -76,17 +78,47 @@ export function ContentUpload({ item }: { item?: ContentItem }) {
               <span className="mb-1 block font-medium">Caption or text</span>
               <textarea name="caption" defaultValue={item?.caption} rows={4} maxLength={2200} className={`${field} py-2`} />
             </label>
-            <label className="block text-[15px]">
-              <span className="mb-1 block font-medium">File</span>
-              <input name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4,video/quicktime,video/webm" className="block w-full text-[15px]" />
-              <span className="mt-1 block text-[13px] text-muted-foreground">
-                Image, PDF or video up to {CONTENT_LIMIT_MB} MB.{item?.file ? ` Leave empty to keep ${item.file.filename}.` : ""}
-              </span>
-            </label>
-            <label className="block text-[15px]">
-              <span className="mb-1 block font-medium">Or a link (Instagram, YouTube, Drive)</span>
-              <input name="link" type="url" defaultValue={item?.link} placeholder="https://" className={`${field} h-12`} />
-            </label>
+            {isVideo ? (
+              <>
+                <label className="block text-[15px]">
+                  <span className="mb-1 block font-medium">{isVideo ? "Google Drive link to the video" : "Or a link (Instagram, YouTube, Drive)"}</span>
+                  <input name="link" type="url" defaultValue={item?.link} placeholder={isVideo ? "https://drive.google.com/file/d/…" : "https://"} className={`${field} h-12`} />
+                  {isVideo ? (
+                    <span className="mt-1 block text-[13px] text-muted-foreground">
+                      In Google Drive: right-click the video, choose Share, set General access to &quot;Anyone with the link&quot;, then Copy link. FUYL can&apos;t review it otherwise.
+                    </span>
+                  ) : null}
+                </label>
+                <label className="block text-[15px]">
+                  <span className="mb-1 block font-medium">{isVideo ? "Or upload a short clip" : "File"}</span>
+                  <input name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4,video/quicktime,video/webm" className="block w-full text-[15px]" />
+                  <span className="mt-1 block text-[13px] text-muted-foreground">
+                    {isVideo ? `Only for clips up to ${CONTENT_LIMIT_MB} MB; for anything longer, share a Drive link.` : `Image, PDF or video up to ${CONTENT_LIMIT_MB} MB.`}
+                    {item?.file ? ` Leave empty to keep ${item.file.filename}.` : ""}
+                  </span>
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="block text-[15px]">
+                  <span className="mb-1 block font-medium">{isVideo ? "Or upload a short clip" : "File"}</span>
+                  <input name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4,video/quicktime,video/webm" className="block w-full text-[15px]" />
+                  <span className="mt-1 block text-[13px] text-muted-foreground">
+                    {isVideo ? `Only for clips up to ${CONTENT_LIMIT_MB} MB; for anything longer, share a Drive link.` : `Image, PDF or video up to ${CONTENT_LIMIT_MB} MB.`}
+                    {item?.file ? ` Leave empty to keep ${item.file.filename}.` : ""}
+                  </span>
+                </label>
+                <label className="block text-[15px]">
+                  <span className="mb-1 block font-medium">{isVideo ? "Google Drive link to the video" : "Or a link (Instagram, YouTube, Drive)"}</span>
+                  <input name="link" type="url" defaultValue={item?.link} placeholder={isVideo ? "https://drive.google.com/file/d/…" : "https://"} className={`${field} h-12`} />
+                  {isVideo ? (
+                    <span className="mt-1 block text-[13px] text-muted-foreground">
+                      In Google Drive: right-click the video, choose Share, set General access to &quot;Anyone with the link&quot;, then Copy link. FUYL can&apos;t review it otherwise.
+                    </span>
+                  ) : null}
+                </label>
+              </>
+            )}
             <fieldset>
               <legend className="mb-1 text-[15px] font-medium">Topics (up to 5)</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-2">

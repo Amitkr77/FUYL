@@ -68,7 +68,7 @@ export async function submitContent(form: FormData): Promise<ActionResult> {
 
   let stored: (StoredFile & { filename: string; contentType: string; size: number }) | undefined;
   if (hasFile) {
-    if (file.size > MAX_CONTENT_BYTES) return { ok: false, error: `Files can be up to ${CONTENT_LIMIT_MB} MB. For longer videos, share a link.` };
+    if (file.size > MAX_CONTENT_BYTES) return { ok: false, error: `Files can be up to ${CONTENT_LIMIT_MB} MB. For videos, share a Google Drive link instead (set to "Anyone with the link").` };
     const data = Buffer.from(await file.arrayBuffer());
     const contentType = sniffMedia(data.subarray(0, 16));
     if (!contentType) return { ok: false, error: "Upload a JPG, PNG, WebP, PDF, MP4, MOV or WebM file." };
