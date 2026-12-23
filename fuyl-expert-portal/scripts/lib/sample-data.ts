@@ -16,7 +16,7 @@ import type {
   OrderSource,
   Recommendation,
 } from "@/lib/domain/types";
-import { PRODUCT } from "@/lib/products";
+import { PRODUCT, STANDARD_PLAN_ID } from "@/lib/products";
 import { addDays, istDate, istInstant } from "@/lib/time";
 
 export { PRODUCT };
@@ -88,7 +88,16 @@ export function createSampleDb(now: Date): Db {
 
   const plans: CommissionPlan[] = [
     {
-      version: 1, id: "plan-nutri", name: "Nutritionist Standard", categories: ["nutritionist", "dietitian", "other"], payoutFrequency: "monthly",
+      version: 1, id: STANDARD_PLAN_ID, name: "FUYL Standard", categories: [], payoutFrequency: "monthly",
+      products: [
+        { product: "complete", feeType: "percent", own: 10, fuylLead: 8, repeat: { kind: "same" }, codeRequired: false },
+        { product: "shaker", feeType: "flat", own: 20, fuylLead: 15, repeat: { kind: "first_only" }, codeRequired: true },
+      ],
+      feeType: "percent", flatFee: 0, ownPercent: 10, fuylLeadPercent: 8, repeat: { kind: "same" }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
+    },
+    // Earlier per-profession plans: the sample experts below are still on them.
+    {
+      version: 1, id: "plan-nutri", name: "Nutritionist Standard", categories: [], payoutFrequency: "monthly",
       products: [
         { product: "complete", feeType: "percent", own: 10, fuylLead: 8, repeat: { kind: "same" }, codeRequired: false },
         { product: "shaker", feeType: "flat", own: 20, fuylLead: 15, repeat: { kind: "first_only" }, codeRequired: true },
@@ -96,7 +105,7 @@ export function createSampleDb(now: Date): Db {
       feeType: "percent", flatFee: 0, ownPercent: 10, fuylLeadPercent: 8, repeat: { kind: "same" }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
     },
     {
-      version: 1, id: "plan-trainer", name: "Trainer Standard", categories: ["gym_trainer", "yoga_instructor", "life_coach"], payoutFrequency: "monthly",
+      version: 1, id: "plan-trainer", name: "Trainer Standard", categories: [], payoutFrequency: "monthly",
       products: [
         { product: "complete", feeType: "percent", own: 8, fuylLead: 6, repeat: { kind: "none_after", months: 6 }, codeRequired: false },
         { product: "shaker", feeType: "flat", own: 20, fuylLead: 15, repeat: { kind: "first_only" }, codeRequired: true },
@@ -104,7 +113,7 @@ export function createSampleDb(now: Date): Db {
       feeType: "percent", flatFee: 0, ownPercent: 8, fuylLeadPercent: 6, repeat: { kind: "none_after", months: 6 }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
     },
     {
-      version: 1, id: "plan-doctor", name: "Doctor · separate terms", categories: ["doctor"], feeType: "flat", flatFee: 0, ownPercent: 0, fuylLeadPercent: 0,
+      version: 1, id: "plan-doctor", name: "Doctor · separate terms", categories: [], feeType: "flat", flatFee: 0, ownPercent: 0, fuylLeadPercent: 0,
       repeat: { kind: "same" }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
       note: "No per-order commission. FUYL agrees a consultation fee or content honorarium with you before approval, under NMC conduct rules.",
     },

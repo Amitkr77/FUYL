@@ -143,11 +143,11 @@ async function Profile() {
           <Panel>
             <PanelHeader title="Partner agreement" />
             <p className="text-[16px]">
-              You accepted version <strong>{e.agreementVersion ?? "—"}</strong>
+              {e.agreementVersion ? "You accepted the partner agreement" : "You haven't accepted the partner agreement yet"}
               {e.agreementAcceptedAt ? ` on ${dayMonthLong(e.agreementAcceptedAt)}` : ""}.
             </p>
             <p className="mt-2 text-muted-foreground">
-              When FUYL publishes a new version you&apos;ll be asked to accept it here. Earnings keep accruing; payouts wait until you do.
+              When FUYL updates the agreement you&apos;ll be asked to accept it here. Earnings keep accruing; payouts wait until you do.
             </p>
             {e.agreementVersion ? (
               <a href={`/agreement/${encodeURIComponent(e.agreementVersion)}`} target="_blank" rel="noopener" className="mt-2 inline-flex min-h-10 items-center font-medium text-pine hover:underline">

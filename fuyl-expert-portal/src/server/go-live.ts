@@ -3,8 +3,7 @@ import { calendarReady } from "./calendar";
 import { connectDB } from "./db";
 import { env, isDemo } from "./env";
 import { emailConfigured } from "./messaging";
-import type { Profession } from "@/lib/domain/types";
-import { PROFESSION_LABEL } from "@/lib/format";
+import { STANDARD_PLAN_ID } from "@/lib/products";
 import { AdminModel, ExpertModel, PlanModel } from "./models";
 import { loadSettings } from "./settings";
 import { shopifyConfigured } from "./shopify-discounts";
@@ -29,8 +28,7 @@ export async function goLiveChecks(): Promise<GoLiveCheck[]> {
   const e = env();
   await connectDB();
   const settings = await loadSettings();
-  const covered = new Set((await PlanModel.distinct("categories")) as string[]);
-  const uncovered = (Object.keys(PROFESSION_LABEL) as Profession[]).filter((p) => !covered.has(p));
+  const hasStandard = Boolean(await PlanModel.exists({ _id: STANDARD_PLAN_ID }));
   const [sampleAdmins, realSuperAdmins, sampleExperts] = await Promise.all([
     AdminModel.countDocuments({ active: true, phone: SAMPLE_PHONE }),
     AdminModel.countDocuments({ active: true, role: "super_admin", phone: { $not: SAMPLE_PHONE } }),
@@ -75,9 +73,9 @@ export async function goLiveChecks(): Promise<GoLiveCheck[]> {
       required: true,
     },
     {
-      label: "Every profession has a commission plan",
-      ok: uncovered.length === 0,
-      fix: `No plan covers ${uncovered.map((p) => PROFESSION_LABEL[p]).join(", ")}, so those experts see no commercials at signup. In Commission plans, edit a plan and tick them.`,
+      label: "Standard commercials are set",
+      ok: hasStandard,
+      fix: "New experts see no commercials at signup. In Commission plans, set up the standard commercials.",
       required: true,
     },
     {

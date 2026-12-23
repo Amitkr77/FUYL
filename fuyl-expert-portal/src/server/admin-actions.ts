@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { orderCommission } from "@/lib/commission";
-import type { AdminUser, CommissionPlan, ContentStatus, Expert, ExpertStatus, OrderLine, Profession, Settings } from "@/lib/domain/types";
-import { PROFESSION_LABEL } from "@/lib/format";
+import type { AdminUser, CommissionPlan, ContentStatus, Expert, ExpertStatus, OrderLine, Settings } from "@/lib/domain/types";
+import { STANDARD_PLAN_ID } from "@/lib/products";
 import { planTermsPending } from "@/lib/signup";
 import { CLAIMS_CHECKLIST } from "@/lib/content";
 import { toE164 } from "@/lib/phone";
@@ -358,7 +358,6 @@ const planSchema = z.object({
   id: z.string().optional(),
   customFor: z.string().optional(),
   name: z.string().trim().min(3).max(80),
-  categories: z.array(z.enum(Object.keys(PROFESSION_LABEL) as [Profession, ...Profession[]])),
   note: z.string().trim().max(300).optional(),
   terms: z.string().trim().max(10_000, "Keep plan terms under 10,000 characters.").optional(),
 }).extend(sharedTermsSchema.shape);
@@ -367,7 +366,6 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
   const raw = Object.fromEntries(form) as Record<string, string>;
   const p = planSchema.safeParse({
     ...raw,
-    categories: form.getAll("categories"),
     id: raw.id || undefined,
     customFor: raw.customFor || undefined,
     note: raw.note || undefined,
@@ -375,7 +373,7 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
   });
   if (!p.success) return fail(p.error.issues[0]?.message ?? "Check the plan.");
   const v = p.data;
-  // Profession plans are super-admin only; a plan for one expert can be adjusted by any admin until they're approved.
+  // The standard plan is super-admin only; a plan for one expert can be adjusted by any admin until they're approved.
   let role: Role = "super_admin";
   let openOwner = false;
   if (v.customFor) {
@@ -391,7 +389,7 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
   if (!products.length && !v.note) return fail("Include at least one product, or add a note for non-commission terms.");
   const body = {
     name: v.name,
-    categories: v.customFor ? [] : v.categories,
+    categories: [],
     customFor: v.customFor,
     note: v.note,
     terms: v.terms ?? "",
@@ -402,8 +400,6 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
     holdDays: v.holdDays,
     minPayout: v.minPayout,
   };
-  // A profession's default plan is unique: take the categories off other plans.
-  if (body.categories.length) await PlanModel.updateMany({ _id: { $ne: v.id }, categories: { $in: body.categories } }, { $pull: { categories: { $in: body.categories } } });
   if (v.id) {
     const before = await PlanModel.findById(v.id).lean<Record<string, unknown> & { version?: number; terms?: string; termsVersion?: number; customerDiscountPercent?: number }>();
     if (!before) return fail("Plan not found.");
@@ -430,10 +426,13 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
     }
     return ok(`${v.name} saved as version ${version}. It applies to new orders; earlier orders keep their commission.${reaccept}`);
   }
-  const id = newId("plan");
-  await PlanModel.create({ _id: id, ...body, version: 1, termsVersion: body.terms ? 1 : 0 });
-  await audit({ actor: a.id, action: "plan.created", object: id, after: body });
-  return ok(`${v.name} created.`);
+  // New plans are only ever the standard one (plans for one expert are copies made from their page).
+  if (v.customFor) return fail("Use Adjust for this expert on their page.");
+  if (await PlanModel.exists({ _id: STANDARD_PLAN_ID })) return fail("The standard commercials already exist. Edit them instead.");
+  await PlanModel.create({ _id: STANDARD_PLAN_ID, ...body, version: 1, termsVersion: body.terms ? 1 : 0 });
+  await audit({ actor: a.id, action: "plan.created", object: STANDARD_PLAN_ID, after: body });
+  await refreshProposedCodes(STANDARD_PLAN_ID);
+  return ok(`${v.name} set as the standard commercials. New experts start from them.`);
 }
 
 /**
@@ -447,8 +446,8 @@ export async function adjustForExpert(expertId: string): Promise<ActionResult> {
   const open = ["draft", "under_review", "changes_requested"].includes(e.status);
   const a = await guard(open ? "admin" : "super_admin");
   if (!isAdmin(a)) return open ? a : fail("This expert is approved, so their commercials are locked. Only a super admin can change them.");
-  const current = e.commissionPlanId ? await PlanModel.findById(e.commissionPlanId).lean() : await PlanModel.findOne({ categories: e.profession }).lean();
-  if (!current) return fail(`There's no plan for ${PROFESSION_LABEL[e.profession]} yet. Create one in Commission plans first.`);
+  const current = await PlanModel.findById(e.commissionPlanId ?? STANDARD_PLAN_ID).lean();
+  if (!current) return fail("There are no standard commercials yet. Set them up in Commission plans first.");
   const base = plain<CommissionPlan>(current);
   if (base.customFor === expertId) return ok("This expert already has their own plan. Use Edit commercials.");
   const id = newId("plan");
@@ -462,28 +461,6 @@ export async function adjustForExpert(expertId: string): Promise<ActionResult> {
   await refreshProposedCode(expertId);
   await audit({ actor: a.id, action: "plan.adjusted_for_expert", object: expertId, before: { planId: base.id }, after: { planId: id } });
   return ok(`${e.fullName} now has their own copy of ${base.name}. Use Edit commercials to change it.`);
-}
-
-/** Move every approved expert in the plan's professions onto it. */
-export async function applyPlanToCategories(planId: string): Promise<ActionResult> {
-  const a = await guard("super_admin");
-  if (!isAdmin(a)) return a;
-  const plan = await PlanModel.findById(planId).lean<{ name: string; categories: string[]; terms?: string; termsVersion?: number }>();
-  if (!plan?.categories.length) return fail("Give the plan at least one profession first.");
-  // Experts with their own adjusted plan keep it.
-  const custom = (await PlanModel.find({ customFor: { $exists: true } }, { _id: 1 }).lean<{ _id: string }[]>()).map((x) => x._id);
-  const moving = await ExpertModel.find(
-    { profession: { $in: plan.categories }, code: { $exists: true }, commissionPlanId: { $nin: [planId, ...custom] } },
-    { _id: 1 },
-  ).lean<{ _id: string }[]>();
-  const res = await ExpertModel.updateMany({ _id: { $in: moving.map((x) => x._id) } }, { $set: { commissionPlanId: planId } });
-  await audit({ actor: a.id, action: "plan.applied_to_categories", object: planId, after: { categories: plan.categories, experts: res.modifiedCount } });
-  if (res.modifiedCount) await syncPlanCodes(planId);
-  const hasTerms = Boolean(plan.terms?.trim());
-  if (hasTerms && moving.length) await notifyPlanTerms(moving.map((x) => x._id), plan.name, plan.termsVersion ?? 1);
-  return ok(
-    `${plan.name} now applies to ${res.modifiedCount} more experts' new orders.${hasTerms && res.modifiedCount ? " Their payouts wait until they accept the plan's terms; they've been asked to." : ""}`,
-  );
 }
 
 /** Ask experts to accept a plan's terms (new plan, or the terms changed). Their payouts wait until they do. */

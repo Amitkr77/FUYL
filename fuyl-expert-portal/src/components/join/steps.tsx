@@ -20,7 +20,7 @@ import { DOC_HINT, DOC_LABEL, UPLOADABLE_DOCS, requiredDocs } from "@/lib/signup
 import { DOC_LIMIT_MB } from "@/lib/limits";
 import { cn } from "@/lib/utils";
 import type { AgreementView, PayoutSummary } from "@/server/queries";
-import { acceptAgreement, deleteDocument, resetMyCommercials, saveMyCommercials, savePayout, sendAgreementOtp, uploadDocument } from "@/server/signup-actions";
+import { acceptAgreement, deleteDocument, resetMyAgreementText, resetMyCommercials, saveMyAgreementText, saveMyCommercials, savePayout, sendAgreementOtp, uploadDocument } from "@/server/signup-actions";
 
 const inputCls = "h-14 rounded-xl bg-white/70 px-4 text-[17px]";
 
@@ -160,7 +160,7 @@ export function PlanTerms({ plan }: { plan: Pick<CommissionPlan, "name" | "terms
   return (
     <div className="mt-5">
       <h3 className="mb-3 text-[17px] font-semibold">
-        {plan.name} terms <span className="font-normal text-muted-foreground">· version {plan.termsVersion ?? 1}</span>
+        {plan.name} terms
       </h3>
       <div tabIndex={0} className="max-h-64 overflow-y-auto rounded-xl border border-line bg-white/70 p-5 text-[15px] leading-relaxed whitespace-pre-line" aria-label="Plan terms">
         {plan.terms}
@@ -254,7 +254,7 @@ function CommercialsEditor({
   return (
     <div>
       {!plan && !standard ? (
-        <p className="mb-4 rounded-xl bg-muted/70 p-5 text-[16px]">FUYL hasn&apos;t set standard terms for your profession yet. Propose your commercials below and FUYL reviews them.</p>
+        <p className="mb-4 rounded-xl bg-muted/70 p-5 text-[16px]">FUYL hasn&apos;t set its standard terms yet. Propose your commercials below and FUYL reviews them.</p>
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -292,11 +292,129 @@ function CommercialsEditor({
   );
 }
 
+function PrintLink({ version }: { version: string }) {
+  return (
+    <a href={`/agreement/${encodeURIComponent(version)}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-[15px] font-medium text-pine hover:underline">
+      <Printer className="size-4" aria-hidden /> Print
+    </a>
+  );
+}
+
+function AgreementBody({ text }: { text: string }) {
+  return (
+    <div tabIndex={0} className="max-h-80 overflow-y-auto rounded-xl border border-line bg-white/70 p-5 text-[15px] leading-relaxed whitespace-pre-line" aria-label="Agreement text">
+      {text}
+    </div>
+  );
+}
+
+/** The agreement text during signup: FUYL's wording to start with, which the expert can edit to propose their own. */
+function AgreementTextEditor({
+  agreement,
+  own,
+  locked,
+  accepted,
+  onSaved,
+}: {
+  agreement: AgreementView;
+  own?: string;
+  locked: boolean;
+  accepted: boolean;
+  onSaved?: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(own ?? agreement.body);
+  const [pending, start] = useSafeTransition();
+  const shown = own ?? agreement.body;
+
+  const save = () =>
+    start(async () => {
+      const r = await saveMyAgreementText(text);
+      if (!r.ok) return void toast.error(r.error);
+      toast.success(r.message ?? "Saved");
+      setEditing(false);
+      onSaved?.();
+    });
+  const reset = () =>
+    start(async () => {
+      if (accepted && !window.confirm("Go back to FUYL's wording? You'll need to accept the agreement again.")) return;
+      const r = await resetMyAgreementText();
+      if (!r.ok) return void toast.error(r.error);
+      toast.success(r.message ?? "Done");
+      setText(agreement.body);
+      onSaved?.();
+    });
+
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-[17px] font-semibold">{agreement.title}</h3>
+          {own ? <span className="rounded-full bg-dusk px-3 py-1 text-sm font-medium text-dusk-ink">Your wording · FUYL reviews it</span> : null}
+        </div>
+        <PrintLink version={agreement.version} />
+      </div>
+      {editing && !locked ? (
+        <div className="space-y-3">
+          <p className="text-[15px] text-muted-foreground">
+            Edit the wording to propose your own. The key clauses below stay as they are. FUYL sees exactly what you changed and approves it or asks you to change it.
+            {accepted ? " Saving a change means you accept the agreement again." : ""}
+          </p>
+          <Textarea aria-label="Agreement text" value={text} onChange={(e) => setText(e.target.value)} rows={18} maxLength={30000} className="bg-white/80 text-[15px] leading-relaxed" />
+          <div className="flex flex-wrap gap-3">
+            <Button type="button" size="xl" disabled={pending} onClick={save} className="rounded-xl">
+              {pending ? "Saving…" : "Save agreement text"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="xl"
+              onClick={() => {
+                setText(shown);
+                setEditing(false);
+              }}
+              className="rounded-xl"
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <AgreementBody text={shown} />
+          {locked ? null : (
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="xl"
+                onClick={() => {
+                  setText(shown);
+                  setEditing(true);
+                }}
+                className="rounded-xl border border-forest/25"
+              >
+                {own ? "Change my wording" : "Edit the agreement text"}
+              </Button>
+              {own ? (
+                <Button type="button" variant="ghost" size="xl" disabled={pending} onClick={reset} className="rounded-xl">
+                  Go back to FUYL&apos;s wording
+                </Button>
+              ) : null}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function AgreementStep({
   agreement,
   plan,
   standard = null,
   signup = false,
+  agreementText,
   acceptedVersion,
   acceptedAt,
   acceptedComments,
@@ -308,10 +426,12 @@ export function AgreementStep({
 }: {
   agreement: AgreementView;
   plan: CommissionPlan | null;
-  /** Their profession's standard plan, to show what they changed. */
+  /** FUYL's standard plan, to show what they changed. */
   standard?: CommissionPlan | null;
-  /** During signup: the expert can propose their own commercials and comment on clauses. */
+  /** During signup: the expert can propose their own commercials and agreement wording, and comment on clauses. */
   signup?: boolean;
+  /** The expert's own wording of the agreement text, if they edited it. */
+  agreementText?: { body: string; basedOn: string };
   /** False when the plan has terms the expert hasn't accepted in their current version. */
   termsAccepted?: boolean;
   acceptedVersion?: string;
@@ -331,6 +451,7 @@ export function AgreementStep({
   const [sent, setSent] = useState(false);
   const [pending, start] = useSafeTransition();
   const hasTerms = Boolean(plan?.terms?.trim());
+  const ownText = signup && agreementText?.basedOn === agreement.version ? agreementText.body : undefined;
   const current = acceptedVersion === agreement.version && termsAccepted;
   const all = agreement.clauses.every((c) => ticked.includes(c.id)) && (!hasTerms || ticked.includes("plan_terms"));
 
@@ -368,8 +489,8 @@ export function AgreementStep({
       title="Agreement and commercials"
       intro={
         signup
-          ? "Your commercials start from FUYL's standard terms for your profession; change any of them to propose your own. Then read the partner agreement, tick each key clause (add a comment on any you want to raise) and accept with a code sent to your phone. We record your name, the time, IP address, device and agreement version."
-          : "Your commission card and the partner agreement. Tick each key clause and accept with a code sent to your phone. We record your name, the time, IP address, device and agreement version."
+          ? "Your commercials and the partner agreement start from FUYL's standard. Change any commercial value or the agreement wording to propose your own; FUYL reviews it with your application. Then tick each key clause (add a comment on any you want to raise) and accept with a code sent to your phone. We record your name, the time, IP address and device."
+          : "Your commission card and the partner agreement. Tick each key clause and accept with a code sent to your phone. We record your name, the time, IP address and device."
       }
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
@@ -383,17 +504,17 @@ export function AgreementStep({
           {plan ? <PlanTerms plan={plan} /> : null}
         </div>
         <div className="min-w-0">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h3 className="text-[17px] font-semibold">
-              {agreement.title} <span className="font-normal text-muted-foreground">· version {agreement.version}</span>
-            </h3>
-            <a href={`/agreement/${encodeURIComponent(agreement.version)}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-[15px] font-medium text-pine hover:underline">
-              <Printer className="size-4" aria-hidden /> Print
-            </a>
-          </div>
-          <div tabIndex={0} className="max-h-80 overflow-y-auto rounded-xl border border-line bg-white/70 p-5 text-[15px] leading-relaxed whitespace-pre-line" aria-label="Agreement text">
-            {agreement.body}
-          </div>
+          {signup ? (
+            <AgreementTextEditor agreement={agreement} own={ownText} locked={locked} accepted={Boolean(acceptedVersion)} onSaved={onAccepted} />
+          ) : (
+            <>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h3 className="text-[17px] font-semibold">{agreement.title}</h3>
+                <PrintLink version={agreement.version} />
+              </div>
+              <AgreementBody text={agreement.body} />
+            </>
+          )}
         </div>
       </div>
 
@@ -402,7 +523,7 @@ export function AgreementStep({
           <p className="flex items-center gap-2 rounded-xl bg-mint p-5 text-[16px] text-mint-ink">
             <CheckCircle2 className="size-5 shrink-0" aria-hidden />
             Accepted by {fullName || "you"}
-            {acceptedAt ? ` on ${dayMonthLong(acceptedAt)}` : ""} (version {agreement.version}).
+            {acceptedAt ? ` on ${dayMonthLong(acceptedAt)}` : ""}.
           </p>
           {written.length ? (
             <div className="rounded-xl border border-line bg-white/70 p-4 text-[15px]">
@@ -422,11 +543,11 @@ export function AgreementStep({
         <div className="mt-6 space-y-4">
           {acceptedVersion && acceptedVersion !== agreement.version ? (
             <p className="rounded-xl bg-ember-wash p-4 text-[15px] text-ember-ink">
-              FUYL published a new version of the agreement. You accepted version {acceptedVersion}; please read and accept version {agreement.version}.
+              FUYL updated the partner agreement. Please read it and accept it again.
             </p>
           ) : acceptedVersion && !termsAccepted ? (
             <p className="rounded-xl bg-ember-wash p-4 text-[15px] text-ember-ink">
-              Your commission plan has new terms ({plan?.name}, version {plan?.termsVersion ?? 1}). Please read them and accept again. Payouts wait until you do.
+              Your commission plan has new terms ({plan?.name}). Please read them and accept again. Payouts wait until you do.
             </p>
           ) : null}
           <fieldset className="space-y-3">
@@ -477,7 +598,7 @@ export function AgreementStep({
                   checked={ticked.includes("plan_terms")}
                   onCheckedChange={(v) => setTicked((t) => (v ? [...t, "plan_terms"] : t.filter((x) => x !== "plan_terms")))}
                 />
-                <span>I have read and accept the {plan?.name} terms (version {plan?.termsVersion ?? 1}).</span>
+                <span>I have read and accept the {plan?.name} terms.</span>
               </label>
             ) : null}
           </fieldset>

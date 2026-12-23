@@ -79,6 +79,8 @@ const ExpertSchema = schema(
     agreementVersion: String,
     agreementAcceptedAt: Date,
     planTerms: Schema.Types.Mixed,
+    /** The expert's own wording of the agreement text, proposed during signup. */
+    agreementText: Schema.Types.Mixed,
     consultationsOptIn: { type: Boolean, default: false },
     submittedAt: Date,
     reviewNote: String,
@@ -152,6 +154,8 @@ const AcceptanceSchema = schema(
     /** The expert's comments on the agreement: per clause, and one overall. */
     comments: [{ _id: false, clauseId: String, label: String, text: String }],
     note: String,
+    /** The expert's own wording of the agreement, when they edited it (a copy). */
+    body: String,
     acceptedAt: { type: Date, default: Date.now },
     ip: String,
     userAgent: String,

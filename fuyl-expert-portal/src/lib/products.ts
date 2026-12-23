@@ -25,3 +25,6 @@ export function productOf(titleOrHandle: string | undefined): ProductId | undefi
   if (/complete/.test(t)) return "complete";
   return undefined;
 }
+
+/** The one standard commission plan every new expert starts from (they can propose changes). */
+export const STANDARD_PLAN_ID = "plan-standard";

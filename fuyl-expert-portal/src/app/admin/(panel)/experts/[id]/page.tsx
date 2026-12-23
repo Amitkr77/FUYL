@@ -7,6 +7,7 @@ import { AdminProfileEditor, PlanAndCodes, ReviewActions, StatusActions, VerifyT
 import { STATUS_TONE, statusLabel } from "@/components/admin/experts-table";
 import { ActButton, KV } from "@/components/admin/ui";
 import { PlanForm } from "@/components/admin/plan-form";
+import { TextDiffView } from "@/components/admin/text-diff-view";
 import { Commercials } from "@/components/commercials";
 import { adjustForExpert } from "@/server/admin-actions";
 import { PayoutSummaryView } from "@/components/join/steps";
@@ -15,6 +16,7 @@ import { AcceptingToggle, AvailabilityTarget, BookingRules, Overrides, WeeklySch
 import type { Weekday } from "@/lib/domain/types";
 import { dayMonthLong, PAYOUT_LABEL, formatDob, formatPhone, GENDER_LABEL, inr, monthYear, professionName } from "@/lib/format";
 import { planChanges } from "@/lib/plan-text";
+import { STANDARD_PLAN_ID } from "@/lib/products";
 import { DOC_LABEL } from "@/lib/signup";
 import { slotsInWindows } from "@/lib/slots";
 import { getExpertDetail } from "@/server/admin-queries";
@@ -38,14 +40,16 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
   const { expert: e, stats } = d;
   const inReview = ["under_review", "changes_requested", "draft"].includes(e.status);
   const allMissing = [...d.signup.profile, ...d.signup.documents, ...d.signup.agreement, ...d.signup.payout];
-  const defaultPlan = e.commissionPlanId ?? d.plans.find((p) => p.categories.includes(e.profession))?.id;
-  const plans = d.plans.filter((p) => !p.customFor || p.customFor === e.id);
+  const defaultPlan = e.commissionPlanId ?? d.plans.find((p) => p.id === STANDARD_PLAN_ID)?.id;
+  // Approve on the standard, on their own plan, or (already approved) on the plan they're on.
+  const plans = d.plans.filter((p) => p.id === STANDARD_PLAN_ID || p.customFor === e.id || p.id === e.commissionPlanId);
   const approved = Boolean(e.code);
-  const commercials = d.plan ?? d.plans.find((p) => p.categories.includes(e.profession));
-  const standard = d.plans.find((p) => p.id === commercials?.basePlanId) ?? d.plans.find((p) => p.categories.includes(e.profession));
+  const commercials = d.plan ?? d.plans.find((p) => p.id === STANDARD_PLAN_ID);
+  const standard = d.plans.find((p) => p.id === commercials?.basePlanId) ?? d.plans.find((p) => p.id === STANDARD_PLAN_ID);
   const own = commercials?.customFor === e.id;
   const changes = own && standard ? planChanges(standard, commercials) : [];
   const lastAcceptance = d.acceptances[0];
+  const ownWording = e.agreementText && d.agreementBase !== undefined ? e.agreementText : undefined;
   // They accepted, then the commercials changed (an admin edited them): what they agreed isn't what they'd be approved on.
   const agreedOther = Boolean(!approved && e.agreementVersion && lastAcceptance && commercials && (lastAcceptance.planId !== commercials.id || (lastAcceptance.planVersion ?? 1) !== (commercials.version ?? 1)));
   const canChangeCommercials = !approved || d.admin.role === "super_admin";
@@ -77,9 +81,10 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                   <span className="text-pine">Profile, documents, agreement and payout details are complete.</span>
                 )}
               </p>
-              {changes.length || lastAcceptance?.comments?.length || lastAcceptance?.note ? (
+              {changes.length || ownWording || lastAcceptance?.comments?.length || lastAcceptance?.note ? (
                 <ul className="mb-4 space-y-1 rounded-xl bg-dusk p-4 text-[15px] text-dusk-ink">
                   {changes.length ? <li>{commercials?.proposedAt ? "They proposed their own commercials" : "Their commercials were adjusted for them"} ({changes.length} change{changes.length === 1 ? "" : "s"} from the standard terms). See Commercials.</li> : null}
+                  {ownWording ? <li>They proposed their own wording of the agreement text. See Agreement.</li> : null}
                   {lastAcceptance?.comments?.length || lastAcceptance?.note ? <li>They left comments on the agreement. See Agreement.</li> : null}
                 </ul>
               ) : null}
@@ -202,7 +207,7 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                 These commercials changed after the expert accepted the agreement (they agreed to version {lastAcceptance?.planVersion ?? 1}). Use Request changes so they can accept the current terms.
               </p>
             ) : null}
-            {commercials ? <Commercials plan={commercials} code={e.code ?? e.proposedCode} /> : <p className="text-muted-foreground">No plan for this profession yet.</p>}
+            {commercials ? <Commercials plan={commercials} code={e.code ?? e.proposedCode} /> : <p className="text-muted-foreground">No standard commercials yet. Set them up in Commission plans.</p>}
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {!canChangeCommercials ? (
                 <p className="text-sm text-muted-foreground">Locked since they were approved and agreed. Only a super admin can change them.</p>
@@ -249,6 +254,19 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
 
           <Panel>
             <PanelHeader title="Agreement" aside={d.latestAgreement ? `Current: ${d.latestAgreement}` : undefined} />
+            {ownWording ? (
+              <div className="mb-4 space-y-2">
+                <p className="text-[15px] font-semibold">
+                  {e.code ? "Their own wording of the text" : "They proposed their own wording of the text"}
+                  <span className="font-normal text-muted-foreground">
+                    {" "}
+                    (based on {ownWording.basedOn}, edited {dayMonthLong(ownWording.editedAt)})
+                  </span>
+                </p>
+                <TextDiffView before={d.agreementBase ?? ""} after={ownWording.body} />
+                {!e.code ? <p className="text-sm text-muted-foreground">Approving agrees to this wording. The key clauses are FUYL&apos;s. To ask for different wording, use Request changes with a note.</p> : null}
+              </div>
+            ) : null}
             {d.acceptances.length ? (
               <ul className="space-y-3 text-[15px]">
                 {d.acceptances.map((a) => (

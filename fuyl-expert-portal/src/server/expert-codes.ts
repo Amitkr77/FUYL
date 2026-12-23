@@ -1,6 +1,7 @@
 import "server-only";
 import { codeCandidates } from "@/lib/codes";
 import type { Profession } from "@/lib/domain/types";
+import { STANDARD_PLAN_ID } from "@/lib/products";
 import { ExpertModel, PlanModel } from "./models";
 
 /** Taken as a live code, a campaign code or another applicant's proposed code. */
@@ -30,7 +31,7 @@ export async function refreshProposedCode(expertId: string): Promise<string | un
   if (!e || e.code || !e.fullName || !e.profession) return e?.code ?? e?.proposedCode;
   const plan = e.commissionPlanId
     ? await PlanModel.findById(e.commissionPlanId, { customerDiscountPercent: 1 }).lean<{ customerDiscountPercent?: number }>()
-    : await PlanModel.findOne({ categories: e.profession }, { customerDiscountPercent: 1 }).lean<{ customerDiscountPercent?: number }>();
+    : await PlanModel.findById(STANDARD_PLAN_ID, { customerDiscountPercent: 1 }).lean<{ customerDiscountPercent?: number }>();
   const discount = plan?.customerDiscountPercent ?? 10;
   const wanted = codeCandidates(e.fullName, e.profession, discount);
   // Keep the current one if it still matches this name, profession and discount.
@@ -42,9 +43,8 @@ export async function refreshProposedCode(expertId: string): Promise<string | un
 
 /** After a plan's client discount changes: applicants on it (or defaulting to it) get a matching code. */
 export async function refreshProposedCodes(planId: string) {
-  const plan = await PlanModel.findById(planId, { categories: 1 }).lean<{ categories?: string[] }>();
   const ids = await ExpertModel.find(
-    { code: { $exists: false }, $or: [{ commissionPlanId: planId }, { commissionPlanId: { $exists: false }, profession: { $in: plan?.categories ?? [] } }] },
+    { code: { $exists: false }, $or: [{ commissionPlanId: planId }, ...(planId === STANDARD_PLAN_ID ? [{ commissionPlanId: { $exists: false } }] : [])] },
     { _id: 1 },
   ).lean<{ _id: string }[]>();
   for (const x of ids) await refreshProposedCode(x._id);

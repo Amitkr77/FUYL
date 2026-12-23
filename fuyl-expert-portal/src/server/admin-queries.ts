@@ -218,6 +218,10 @@ export async function getExpertDetail(id: string) {
     plan,
     plans: [...plans.values()],
     latestAgreement: latest,
+    /** FUYL's text of the version the expert reworded, to compare with theirs. */
+    agreementBase: expert.agreementText
+      ? ((await AgreementModel.findById(expert.agreementText.basedOn, { body: 1 }).lean<{ body?: string }>())?.body ?? "")
+      : undefined,
     signup,
     termsPending: planTermsPending(expert, plan),
     codeSync: await codeSyncRows(id),

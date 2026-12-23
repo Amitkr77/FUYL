@@ -2,6 +2,7 @@ import "server-only";
 import { connection } from "next/server";
 import { commissionFor, commissionStatus } from "@/lib/commission";
 import { inr } from "@/lib/format";
+import { STANDARD_PLAN_ID } from "@/lib/products";
 import { planTermsPending } from "@/lib/signup";
 import { financialYear, tdsFor } from "@/lib/tds";
 import type {
@@ -52,10 +53,10 @@ export async function planById(id: string): Promise<CommissionPlan> {
   return plain<CommissionPlan>(p);
 }
 
-/** The plan an expert of this profession would get by default (shown before they sign). */
-export async function defaultPlanFor(profession: Profession): Promise<CommissionPlan | null> {
+/** FUYL's standard commercials: what every new expert starts from, before proposing their own. */
+export async function standardPlan(): Promise<CommissionPlan | null> {
   await connectDB();
-  const p = await PlanModel.findOne({ categories: profession }).lean();
+  const p = await PlanModel.findById(STANDARD_PLAN_ID).lean();
   return p ? plain<CommissionPlan>(p) : null;
 }
 
@@ -432,8 +433,8 @@ export async function getSignup() {
     DocumentModel.find({ expertId: expert.id }).sort({ uploadedAt: 1 }).lean(),
     ExpertModel.findById(expert.id).select("+payout").lean<{ payout?: PayoutDoc }>(),
     currentAgreement(),
-    expert.commissionPlanId ? planById(expert.commissionPlanId) : defaultPlanFor(expert.profession),
-    defaultPlanFor(expert.profession),
+    expert.commissionPlanId ? planById(expert.commissionPlanId) : standardPlan(),
+    standardPlan(),
     AcceptanceModel.findOne({ expertId: expert.id }).sort({ acceptedAt: -1 }).lean(),
   ]);
   const verifyLink = expert.email && !expert.emailVerifiedAt ? await devVerifyLink(expert.id) : undefined;
@@ -448,7 +449,7 @@ export async function getSignup() {
     payout,
     agreement,
     plan,
-    /** Their profession's standard plan, to show what they changed. */
+    /** FUYL's standard plan, to show what they changed. */
     standard,
     acceptance: acceptance ? plain<{ version: string; acceptedAt: string; comments?: { clauseId: string; label: string; text: string }[]; note?: string }>(acceptance) : null,
     /** Development/demo only: the unsent email confirmation link. */
