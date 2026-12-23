@@ -5,6 +5,7 @@ import { ApplyPlan, PlanForm } from "@/components/admin/plan-form";
 import { Commercials } from "@/components/commercials";
 import Link from "next/link";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, td, th } from "@/components/kit";
+import type { Profession } from "@/lib/domain/types";
 import { dayMonthLong, PROFESSION_LABEL } from "@/lib/format";
 import { getPlans } from "@/server/admin-queries";
 
@@ -30,6 +31,15 @@ async function Plans() {
         actions={superAdmin ? <PlanForm /> : null}
       />
       {!superAdmin ? <p className="mb-4 rounded-xl bg-dusk p-4 text-[15px] text-dusk-ink">Only a super admin can change plans.</p> : null}
+      {(() => {
+        const covered = new Set(plans.filter((p) => !p.customFor).flatMap((p) => p.categories));
+        const missing = (Object.keys(PROFESSION_LABEL) as Profession[]).filter((k) => !covered.has(k));
+        return missing.length ? (
+          <p className="mb-5 rounded-xl bg-rose p-4 text-[15px] text-rose-ink">
+            No plan covers {missing.map((k) => PROFESSION_LABEL[k]).join(", ")}. Experts in {missing.length === 1 ? "that profession" : "those professions"} see no commercials at signup until you tick {missing.length === 1 ? "it" : "them"} on a plan.
+          </p>
+        ) : null;
+      })()}
       <h2 className="mb-3 text-[19px] font-semibold">Plans by profession</h2>
       <p className="mb-4 text-[15px] text-muted-foreground">New experts start on their profession&apos;s plan. Admins can adjust one expert&apos;s commercials from their page.</p>
       <div className="mb-10 grid gap-5 xl:grid-cols-2">
