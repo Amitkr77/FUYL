@@ -14,7 +14,7 @@ import { ResendVerification } from "@/components/portal/resend-verify";
 import { cn } from "@/lib/utils";
 import type { getSignup } from "@/server/queries";
 import { submitForReview } from "@/server/signup-actions";
-import { ProfessionTable, ProfileForm } from "./profile-step";
+import { JoinGuide, ProfileForm } from "./profile-step";
 import { AgreementStep, DocumentsStep, PayoutStep, StepCard } from "./steps";
 
 export type SignupData = Awaited<ReturnType<typeof getSignup>>;
@@ -49,8 +49,9 @@ export function JoinWizard({ data }: { data: SignupData }) {
     <>
       {expert.status === "changes_requested" ? (
         <div className="mt-6 rounded-2xl border border-ember bg-ember-wash p-5 text-[16px] text-ember-ink">
-          <p className="font-semibold">FUYL asked for changes</p>
+          <p className="font-semibold">Your application is on hold: FUYL asked for changes</p>
           <p className="mt-1 whitespace-pre-line">{expert.reviewNote || "Please review your details and send them again."}</p>
+          <p className="mt-2 text-[15px]">Every step is open to edit again. Make the changes, then send it to FUYL again from the last step.</p>
         </div>
       ) : null}
       {expert.status === "under_review" ? (
@@ -110,7 +111,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
               if (next) go(1);
             }}
           />
-          <ProfessionTable current={profession} />
+          <JoinGuide current={profession} />
         </div>
       ) : null}
 
@@ -120,9 +121,12 @@ export function JoinWizard({ data }: { data: SignupData }) {
         <AgreementStep
           agreement={agreement}
           plan={plan}
+          standard={data.standard}
+          signup
           acceptedVersion={expert.agreementVersion}
           termsAccepted={!planTermsPending(expert, plan)}
           acceptedAt={acceptance?.acceptedAt}
+          acceptedComments={acceptance ?? undefined}
           fullName={expert.fullName}
           phoneMasked={maskPhone(expert.phone)}
           locked={locked}

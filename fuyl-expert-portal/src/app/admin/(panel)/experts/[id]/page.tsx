@@ -14,6 +14,7 @@ import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, Stat, td, th } from
 import { AcceptingToggle, AvailabilityTarget, BookingRules, Overrides, WeeklySchedule } from "@/components/portal/availability";
 import type { Weekday } from "@/lib/domain/types";
 import { dayMonthLong, PAYOUT_LABEL, formatDob, formatPhone, GENDER_LABEL, inr, monthYear, professionName } from "@/lib/format";
+import { planChanges } from "@/lib/plan-text";
 import { DOC_LABEL } from "@/lib/signup";
 import { slotsInWindows } from "@/lib/slots";
 import { getExpertDetail } from "@/server/admin-queries";
@@ -39,8 +40,14 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
   const allMissing = [...d.signup.profile, ...d.signup.documents, ...d.signup.agreement, ...d.signup.payout];
   const defaultPlan = e.commissionPlanId ?? d.plans.find((p) => p.categories.includes(e.profession))?.id;
   const plans = d.plans.filter((p) => !p.customFor || p.customFor === e.id);
-  const commercials = d.plan ?? d.plans.find((p) => p.categories.includes(e.profession));
   const approved = Boolean(e.code);
+  const commercials = d.plan ?? d.plans.find((p) => p.categories.includes(e.profession));
+  const standard = d.plans.find((p) => p.id === commercials?.basePlanId) ?? d.plans.find((p) => p.categories.includes(e.profession));
+  const own = commercials?.customFor === e.id;
+  const changes = own && standard ? planChanges(standard, commercials) : [];
+  const lastAcceptance = d.acceptances[0];
+  // They accepted, then the commercials changed (an admin edited them): what they agreed isn't what they'd be approved on.
+  const agreedOther = Boolean(!approved && e.agreementVersion && lastAcceptance && commercials && (lastAcceptance.planId !== commercials.id || (lastAcceptance.planVersion ?? 1) !== (commercials.version ?? 1)));
   const canChangeCommercials = !approved || d.admin.role === "super_admin";
   const av = e.availability;
 
@@ -70,6 +77,12 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                   <span className="text-pine">Profile, documents, agreement and payout details are complete.</span>
                 )}
               </p>
+              {changes.length || lastAcceptance?.comments?.length || lastAcceptance?.note ? (
+                <ul className="mb-4 space-y-1 rounded-xl bg-dusk p-4 text-[15px] text-dusk-ink">
+                  {changes.length ? <li>{commercials?.proposedAt ? "They proposed their own commercials" : "Their commercials were adjusted for them"} ({changes.length} change{changes.length === 1 ? "" : "s"} from the standard terms). See Commercials.</li> : null}
+                  {lastAcceptance?.comments?.length || lastAcceptance?.note ? <li>They left comments on the agreement. See Agreement.</li> : null}
+                </ul>
+              ) : null}
               {e.status === "under_review" ? (
                 <ReviewActions expert={e} plans={plans} defaultPlanId={defaultPlan} canApprove={!allMissing.length} />
               ) : (
@@ -166,6 +179,29 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                 <span className="text-muted-foreground">Their code is made once they save their profile.</span>
               )}
             </p>
+            {own && commercials?.proposedAt && !approved ? (
+              <div className="mb-4 rounded-xl border border-line bg-dusk p-4 text-[15px] text-dusk-ink">
+                <p className="font-semibold">
+                  Proposed by the expert on {dayMonthLong(commercials.proposedAt)}
+                  {standard ? ` (from ${standard.name})` : ""}
+                </p>
+                {changes.length ? (
+                  <ul className="mt-2 list-disc space-y-1 pl-5">
+                    {changes.map((c) => (
+                      <li key={c}>{c}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1">Same as the standard terms.</p>
+                )}
+                <p className="mt-2 text-sm">Approving puts them on these terms. To ask for different terms, use Request changes with a note.</p>
+              </div>
+            ) : null}
+            {agreedOther ? (
+              <p className="mb-4 rounded-xl bg-ember-wash p-3 text-[15px] text-ember-ink">
+                These commercials changed after the expert accepted the agreement (they agreed to version {lastAcceptance?.planVersion ?? 1}). Use Request changes so they can accept the current terms.
+              </p>
+            ) : null}
             {commercials ? <Commercials plan={commercials} code={e.code ?? e.proposedCode} /> : <p className="text-muted-foreground">No plan for this profession yet.</p>}
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {!canChangeCommercials ? (
@@ -221,6 +257,22 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                     <span className="block text-sm text-muted-foreground">
                       IP {a.ip ?? "—"} · {a.clauses.length} clauses · {a.userAgent?.slice(0, 60) ?? ""}
                     </span>
+                    {a.comments?.length || a.note ? (
+                      <dl className="mt-3 space-y-2 border-t border-line pt-3">
+                        {(a.comments ?? []).map((c) => (
+                          <div key={c.clauseId}>
+                            <dt className="text-sm text-muted-foreground">On: {c.label}</dt>
+                            <dd className="whitespace-pre-line">{c.text}</dd>
+                          </div>
+                        ))}
+                        {a.note ? (
+                          <div>
+                            <dt className="text-sm text-muted-foreground">Overall comment</dt>
+                            <dd className="whitespace-pre-line">{a.note}</dd>
+                          </div>
+                        ) : null}
+                      </dl>
+                    ) : null}
                   </li>
                 ))}
               </ul>

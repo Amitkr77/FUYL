@@ -100,6 +100,10 @@ export interface CommissionPlan {
   products?: ProductTerms[];
   /** Set on a plan made for one expert ("Adjust for this expert"); never a profession's default. */
   customFor?: string;
+  /** On a plan for one expert: the profession plan it was copied from, to show what changed. */
+  basePlanId?: string;
+  /** On a plan for one expert: when the expert last changed it themselves (their proposal for FUYL to review). */
+  proposedAt?: string;
   /** How often payouts run. Monthly for now. */
   payoutFrequency?: "monthly";
   /** Older single-product fields, kept in step with the FUYL Complete+ block. */

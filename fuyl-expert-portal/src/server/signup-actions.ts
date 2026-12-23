@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import type { DocumentType, Expert } from "@/lib/domain/types";
+import type { CommissionPlan, DocumentType, Expert } from "@/lib/domain/types";
+import { planChanges } from "@/lib/plan-text";
 import { missing } from "@/lib/signup";
 import { CONSULTING, PROFILE_FIELDS, profileSchema } from "./profile-schema";
 import type { ActionResult } from "./actions";
@@ -17,10 +18,12 @@ import { refreshProposedCode } from "./expert-codes";
 import { connectDB } from "./db";
 import { DOC_LIMIT_MB } from "@/lib/limits";
 import { deleteFile, MAX_FILE_BYTES, putFile, sniffType, type StoredFile } from "./files";
-import { AcceptanceModel, AdminModel, DocumentModel, ExpertModel, type PayoutDoc } from "./models";
+import { AcceptanceModel, AdminModel, DocumentModel, ExpertModel, PlanModel, type PayoutDoc } from "./models";
+import { legacyFields, productsFrom, sharedTermsSchema } from "./plan-input";
 import { issueOtp, verifyOtp } from "./otp";
 import { currentAgreement, defaultPlanFor, planById } from "./queries";
 import { rateLimitShared, requestMeta } from "./rate-limit";
+import { plain } from "./serialize";
 import { requireExpert } from "./session";
 
 const EDITABLE: Expert["status"][] = ["draft", "changes_requested"];
@@ -150,7 +153,14 @@ async function planFor(e: Expert) {
   return e.commissionPlanId ? planById(e.commissionPlanId) : defaultPlanFor(e.profession);
 }
 
-export async function acceptAgreement(input: { version: string; clauses: string[]; code: string; termsVersion?: number }): Promise<ActionResult> {
+export interface AgreementComments {
+  /** Clause id → the expert's comment on it. */
+  clauses?: Record<string, string>;
+  /** One overall comment. */
+  note?: string;
+}
+
+export async function acceptAgreement(input: { version: string; clauses: string[]; code: string; termsVersion?: number; comments?: AgreementComments }): Promise<ActionResult> {
   const e = await requireExpert();
   if (!(EDITABLE.includes(e.status) || e.status === "active" || e.status === "paused")) return { ok: false, error: LOCKED };
   if (!e.fullName) return { ok: false, error: "Add your full name in step 1 first. It goes on the agreement." };
@@ -170,12 +180,76 @@ export async function acceptAgreement(input: { version: string; clauses: string[
   const id = newId("acc");
   await connectDB();
   const planRecord = plan ? { planId: plan.id, planVersion: plan.version ?? 1, termsVersion: terms ? (terms.termsVersion ?? 1) : undefined, terms: terms?.terms } : {};
-  await AcceptanceModel.create({ _id: id, expertId: e.id, version: agreement.version, name: e.fullName, clauses: required, acceptedAt, ...planRecord, ...meta });
+  const comments = agreement.clauses
+    .map((c) => ({ clauseId: c.id, label: c.label, text: String(input.comments?.clauses?.[c.id] ?? "").trim().slice(0, 1000) }))
+    .filter((c) => c.text);
+  const note = String(input.comments?.note ?? "").trim().slice(0, 2000) || undefined;
+  await AcceptanceModel.create({ _id: id, expertId: e.id, version: agreement.version, name: e.fullName, clauses: required, comments, note, acceptedAt, ...planRecord, ...meta });
   const set: Record<string, unknown> = { agreementVersion: agreement.version, agreementAcceptedAt: acceptedAt };
   if (terms) set.planTerms = { planId: terms.id, termsVersion: terms.termsVersion ?? 1, acceptedAt: acceptedAt.toISOString() };
   await ExpertModel.updateOne({ _id: e.id }, { $set: set });
-  await audit({ actor: e.id, action: "agreement.accepted", object: id, after: { version: agreement.version, plan: plan?.id, termsVersion: terms?.termsVersion }, ip: meta.ip });
+  await audit({ actor: e.id, action: "agreement.accepted", object: id, after: { version: agreement.version, plan: plan?.id, termsVersion: terms?.termsVersion, comments: comments.length, note: Boolean(note) }, ip: meta.ip });
   return done("Agreement accepted");
+}
+
+/* ----------------------------- Commercials -------------------------------- */
+
+/** What the expert accepted no longer matches: they read and accept again. */
+const UNACCEPT = { $unset: { agreementVersion: 1, agreementAcceptedAt: 1, planTerms: 1 } };
+
+/**
+ * The expert proposes their own commercials while their application is open.
+ * They go on a plan for this expert only (the same one FUYL adjusts from the
+ * admin panel), so FUYL sees exactly what was proposed and approves with it.
+ */
+export async function saveMyCommercials(form: FormData): Promise<ActionResult> {
+  const e = await draftExpert();
+  if ("error" in e) return { ok: false, error: e.error };
+  const shared = sharedTermsSchema.safeParse(Object.fromEntries(form));
+  if (!shared.success) return { ok: false, error: shared.error.issues[0]?.message ?? "Check the values." };
+  const products = productsFrom(form);
+  if (typeof products === "string") return { ok: false, error: products };
+
+  await connectDB();
+  const mine = e.commissionPlanId ? await PlanModel.findById(e.commissionPlanId).lean() : null;
+  const own = mine && (mine as { customFor?: string }).customFor === e.id ? plain<CommissionPlan>(mine) : null;
+  const base = own ?? (await defaultPlanFor(e.profession));
+  if (!products.length && !base?.note) return { ok: false, error: "Include at least one product." };
+
+  const body = { products, payoutFrequency: "monthly" as const, ...legacyFields(products), ...shared.data };
+  if (own && !planChanges(own, { ...own, ...body }).length) return done("No changes to save");
+
+  if (own) {
+    await PlanModel.updateOne({ _id: own.id }, { $set: { ...body, version: (own.version ?? 1) + 1, proposedAt: new Date() } });
+  } else {
+    if (base && !planChanges(base, { ...base, ...body }).length) return done("These are the standard terms already");
+    const id = newId("plan");
+    const name = `${base?.name ?? "Proposed terms"} (${e.fullName || "expert"})`.slice(0, 80);
+    const copy = base ? (({ id: _id, ...rest }) => (void _id, rest))(base) : {};
+    await PlanModel.create({ ...copy, ...body, _id: id, name, categories: [], customFor: e.id, basePlanId: base?.id, version: 1, termsVersion: base?.termsVersion ?? 0, proposedAt: new Date() });
+    await ExpertModel.updateOne({ _id: e.id }, { $set: { commissionPlanId: id } });
+  }
+  const wasAccepted = Boolean(e.agreementVersion);
+  if (wasAccepted) await ExpertModel.updateOne({ _id: e.id }, UNACCEPT);
+  await refreshProposedCode(e.id);
+  const { ip } = await requestMeta();
+  await audit({ actor: e.id, action: "plan.proposed_by_expert", object: e.id, before: own ?? (base ? { planId: base.id } : undefined), after: body, ip });
+  return done(wasAccepted ? "Commercials saved. Please accept the agreement again with these terms." : "Commercials saved. FUYL reviews them with your application.");
+}
+
+/** Drop the expert's proposed commercials and go back to their profession's standard terms. */
+export async function resetMyCommercials(): Promise<ActionResult> {
+  const e = await draftExpert();
+  if ("error" in e) return { ok: false, error: e.error };
+  await connectDB();
+  const mine = e.commissionPlanId ? await PlanModel.findById(e.commissionPlanId, { customFor: 1 }).lean<{ customFor?: string }>() : null;
+  if (mine?.customFor !== e.id) return done("You're on the standard terms already");
+  await PlanModel.deleteOne({ _id: e.commissionPlanId, customFor: e.id });
+  await ExpertModel.updateOne({ _id: e.id }, { $unset: { commissionPlanId: 1, ...(e.agreementVersion ? UNACCEPT.$unset : {}) } });
+  await refreshProposedCode(e.id);
+  const { ip } = await requestMeta();
+  await audit({ actor: e.id, action: "plan.proposal_withdrawn", object: e.id, before: { planId: e.commissionPlanId }, ip });
+  return done(e.agreementVersion ? "Back on the standard terms. Please accept the agreement again." : "Back on the standard terms");
 }
 
 /* ------------------------------- Payout ---------------------------------- */

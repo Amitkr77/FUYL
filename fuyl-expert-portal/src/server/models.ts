@@ -149,6 +149,9 @@ const AcceptanceSchema = schema(
     planVersion: Number,
     termsVersion: Number,
     terms: String,
+    /** The expert's comments on the agreement: per clause, and one overall. */
+    comments: [{ _id: false, clauseId: String, label: String, text: String }],
+    note: String,
     acceptedAt: { type: Date, default: Date.now },
     ip: String,
     userAgent: String,
@@ -173,6 +176,8 @@ const PlanSchema = schema(
     repeat: Schema.Types.Mixed,
     products: Schema.Types.Mixed,
     customFor: { type: String, index: true },
+    basePlanId: String,
+    proposedAt: Date,
     payoutFrequency: String,
     customerDiscountPercent: Number,
     holdDays: Number,

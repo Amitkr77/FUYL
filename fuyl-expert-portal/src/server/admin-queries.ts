@@ -227,7 +227,19 @@ export async function getExpertDetail(id: string) {
       delete d.storage;
       return d as ExpertDocument;
     }),
-    acceptances: plainAll<{ id: string; version: string; name: string; acceptedAt: string; ip?: string; userAgent?: string; clauses: string[] }>(acceptances),
+    acceptances: plainAll<{
+      id: string;
+      version: string;
+      name: string;
+      acceptedAt: string;
+      ip?: string;
+      userAgent?: string;
+      clauses: string[];
+      planId?: string;
+      planVersion?: number;
+      comments?: { clauseId: string; label: string; text: string }[];
+      note?: string;
+    }>(acceptances),
     stats: {
       orders: o.filter((x) => x.state !== "returned").length,
       revenue: o.filter((x) => x.state !== "returned").reduce((s, x) => s + x.netValue, 0),

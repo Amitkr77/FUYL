@@ -428,11 +428,12 @@ export async function agreementByVersion(version: string): Promise<AgreementView
 export async function getSignup() {
   const expert = await requireExpert();
   await connectDB();
-  const [docs, payoutDoc, agreement, plan, acceptance] = await Promise.all([
+  const [docs, payoutDoc, agreement, plan, standard, acceptance] = await Promise.all([
     DocumentModel.find({ expertId: expert.id }).sort({ uploadedAt: 1 }).lean(),
     ExpertModel.findById(expert.id).select("+payout").lean<{ payout?: PayoutDoc }>(),
     currentAgreement(),
     expert.commissionPlanId ? planById(expert.commissionPlanId) : defaultPlanFor(expert.profession),
+    defaultPlanFor(expert.profession),
     AcceptanceModel.findOne({ expertId: expert.id }).sort({ acceptedAt: -1 }).lean(),
   ]);
   const verifyLink = expert.email && !expert.emailVerifiedAt ? await devVerifyLink(expert.id) : undefined;
@@ -447,7 +448,9 @@ export async function getSignup() {
     payout,
     agreement,
     plan,
-    acceptance: acceptance ? plain<{ version: string; acceptedAt: string }>(acceptance) : null,
+    /** Their profession's standard plan, to show what they changed. */
+    standard,
+    acceptance: acceptance ? plain<{ version: string; acceptedAt: string; comments?: { clauseId: string; label: string; text: string }[]; note?: string }>(acceptance) : null,
     /** Development/demo only: the unsent email confirmation link. */
     verifyLink,
   };

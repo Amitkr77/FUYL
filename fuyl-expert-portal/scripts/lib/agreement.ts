@@ -8,7 +8,6 @@ export const AGREEMENT_V1 = {
   _id: "v1.0",
   title: "FUYL Expert Partner Agreement",
   clauses: [
-    { id: "disclosure", label: "I will say that I earn from FUYL whenever I recommend it." },
     { id: "claims", label: "I will make only claims FUYL has approved: no disease, cure or treatment claims, and no product-level outcome promises." },
     { id: "content", label: "FUYL may reuse content I upload on its website, Instagram and ads, with credit, for the uses I tick." },
     { id: "client_data", label: "I won't share a client's health details with FUYL without that client's consent." },

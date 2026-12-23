@@ -3,8 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { orderCommission } from "@/lib/commission";
-import type { AdminUser, CommissionPlan, ContentStatus, Expert, ExpertStatus, OrderLine, ProductTerms, Profession, RepeatRule, Settings } from "@/lib/domain/types";
-import { PRODUCTS } from "@/lib/products";
+import type { AdminUser, CommissionPlan, ContentStatus, Expert, ExpertStatus, OrderLine, Profession, Settings } from "@/lib/domain/types";
 import { PROFESSION_LABEL } from "@/lib/format";
 import { planTermsPending } from "@/lib/signup";
 import { CLAIMS_CHECKLIST } from "@/lib/content";
@@ -37,6 +36,7 @@ import {
 } from "./models";
 import { approveBatch, discardBatch, generateBatch, markFailed, markPaid, markPaidBulk } from "./payouts";
 import { CONSULTING, PROFILE_FIELDS, profileSchema } from "./profile-schema";
+import { legacyFields, productsFrom, sharedTermsSchema } from "./plan-input";
 import { requestMeta } from "./rate-limit";
 import { plain } from "./serialize";
 import { DEFAULT_SETTINGS } from "./settings";
@@ -354,15 +354,6 @@ export async function reviewContent(
 
 /* ------------------------------- Plans ------------------------------------ */
 
-const productSchema = z.object({
-  feeType: z.enum(["flat", "percent"]),
-  own: z.coerce.number().min(0),
-  fuylLead: z.coerce.number().min(0),
-  repeatKind: z.enum(["same", "first_only", "none_after"]),
-  months: z.coerce.number().min(0).max(60),
-  codeRequired: z.boolean(),
-});
-
 const planSchema = z.object({
   id: z.string().optional(),
   customFor: z.string().optional(),
@@ -370,29 +361,7 @@ const planSchema = z.object({
   categories: z.array(z.enum(Object.keys(PROFESSION_LABEL) as [Profession, ...Profession[]])),
   note: z.string().trim().max(300).optional(),
   terms: z.string().trim().max(10_000, "Keep plan terms under 10,000 characters.").optional(),
-  customerDiscountPercent: z.coerce.number().min(0).max(50),
-  holdDays: z.coerce.number().refine((n) => [7, 10, 15].includes(n), "The buffer is 7, 10 or 15 days."),
-  minPayout: z.coerce.number().min(0).max(100000),
-});
-
-/** Read the product blocks (fields p_<product>_<field>) from the plan form. */
-function productsFrom(form: FormData): ProductTerms[] | string {
-  const out: ProductTerms[] = [];
-  for (const id of form.getAll("products").map(String)) {
-    const info = PRODUCTS.find((x) => x.id === id);
-    if (!info) continue;
-    const g = (k: string) => form.get(`p_${id}_${k}`);
-    const p = productSchema.safeParse({ feeType: g("feeType"), own: g("own"), fuylLead: g("fuylLead"), repeatKind: g("repeatKind"), months: g("months") ?? 0, codeRequired: g("codeRequired") === "on" });
-    if (!p.success) return `${info.name}: ${p.error.issues[0]?.message ?? "check the values"}`;
-    const v = p.data;
-    const max = v.feeType === "flat" ? 10_000 : 50;
-    if (v.own > max || v.fuylLead > max) return `${info.name}: ${v.feeType === "flat" ? "a flat fee can be at most ₹10,000 a unit" : "a rate can be at most 50%"}.`;
-    if (v.repeatKind === "none_after" && v.months < 1) return `${info.name}: say for how many months repeat orders earn.`;
-    const repeat: RepeatRule = v.repeatKind === "none_after" ? { kind: "none_after", months: Math.round(v.months) } : { kind: v.repeatKind };
-    out.push({ product: info.id, feeType: v.feeType, own: v.own, fuylLead: v.fuylLead, repeat, codeRequired: v.codeRequired });
-  }
-  return out;
-}
+}).extend(sharedTermsSchema.shape);
 
 export async function savePlan(form: FormData): Promise<ActionResult> {
   const raw = Object.fromEntries(form) as Record<string, string>;
@@ -408,18 +377,18 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
   const v = p.data;
   // Profession plans are super-admin only; a plan for one expert can be adjusted by any admin until they're approved.
   let role: Role = "super_admin";
+  let openOwner = false;
   if (v.customFor) {
     const owner = await ExpertModel.findById(v.customFor, { status: 1 }).lean<{ status: string }>();
     if (!owner) return fail("Expert not found.");
-    if (!["draft", "under_review", "changes_requested"].includes(owner.status)) role = "super_admin";
-    else role = "admin";
+    openOwner = ["draft", "under_review", "changes_requested"].includes(owner.status);
+    role = openOwner ? "admin" : "super_admin";
   }
   const a = await guard(role);
   if (!isAdmin(a)) return a.ok === false && v.customFor ? fail("This expert is approved, so their commercials are locked. Only a super admin can change them.") : a;
   const products = productsFrom(form);
   if (typeof products === "string") return fail(products);
   if (!products.length && !v.note) return fail("Include at least one product, or add a note for non-commission terms.");
-  const complete = products.find((x) => x.product === "complete") ?? products[0];
   const body = {
     name: v.name,
     categories: v.customFor ? [] : v.categories,
@@ -428,12 +397,7 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
     terms: v.terms ?? "",
     products,
     payoutFrequency: "monthly" as const,
-    // Older single-product fields, kept in step with the FUYL Complete+ block.
-    feeType: complete?.feeType ?? "percent",
-    flatFee: complete?.feeType === "flat" ? complete.own : 0,
-    ownPercent: complete?.feeType === "percent" ? complete.own : 0,
-    fuylLeadPercent: complete?.feeType === "percent" ? complete.fuylLead : 0,
-    repeat: complete?.repeat ?? { kind: "same" },
+    ...legacyFields(products),
     customerDiscountPercent: v.customerDiscountPercent,
     holdDays: v.holdDays,
     minPayout: v.minPayout,
@@ -449,6 +413,11 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
     await PlanVersionModel.create({ _id: newId("plv"), planId: v.id, version: before.version ?? 1, plan: before, changedBy: a.id, changedAt: new Date() });
     await PlanModel.updateOne({ _id: v.id }, { $set: { ...body, version, termsVersion } });
     await audit({ actor: a.id, action: "plan.updated", object: v.id, before, after: { ...body, version, termsVersion } });
+    // An applicant agreed to the terms as they were: they accept again before approval.
+    if (openOwner && v.customFor) {
+      const r = await ExpertModel.updateOne({ _id: v.customFor, agreementVersion: { $exists: true } }, { $unset: { agreementVersion: 1, agreementAcceptedAt: 1, planTerms: 1 } });
+      if (r.modifiedCount) return ok(`${v.name} saved. The expert accepted the earlier terms, so they need to accept these: use Request changes to send the application back to them.`);
+    }
     if (before.customerDiscountPercent !== body.customerDiscountPercent) {
       await syncPlanCodes(v.id);
       await refreshProposedCodes(v.id);
@@ -485,7 +454,7 @@ export async function adjustForExpert(expertId: string): Promise<ActionResult> {
   const id = newId("plan");
   const { id: _old, ...rest } = base;
   void _old;
-  await PlanModel.create({ ...rest, _id: id, name: `${base.name} (${e.fullName})`.slice(0, 80), categories: [], customFor: expertId, version: 1, termsVersion: base.termsVersion ?? 0 });
+  await PlanModel.create({ ...rest, _id: id, name: `${base.name} (${e.fullName})`.slice(0, 80), categories: [], customFor: expertId, basePlanId: base.id, version: 1, termsVersion: base.termsVersion ?? 0 });
   const set: Record<string, unknown> = { commissionPlanId: id };
   // Terms they already accepted on the plan this copies carry over.
   if (e.planTerms?.planId === base.id) set.planTerms = { ...e.planTerms, planId: id };

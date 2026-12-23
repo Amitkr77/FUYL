@@ -55,7 +55,7 @@ export function ReviewActions({ expert, plans, defaultPlanId, canApprove }: { ex
         <AskButton
           label="Request changes"
           title={`Send ${expert.fullName}'s profile back`}
-          description="They see this note in their signup and get it on WhatsApp and email."
+          description="The whole application goes back to them to edit. They see this note on their signup, saying why it's on hold, and get it on WhatsApp and email."
           field="What needs to change"
           multiline
           submitLabel="Send back"

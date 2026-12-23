@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/login-form";
 import { PageSkeleton } from "@/components/kit";
-import { ProfessionTable } from "@/components/join/profile-step";
+import { JoinGuide } from "@/components/join/profile-step";
 import { JoinWizard } from "@/components/join/wizard";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,7 @@ function Start() {
           ))}
         </ol>
       </section>
-      <ProfessionTable />
+      <JoinGuide />
     </div>
   );
 }

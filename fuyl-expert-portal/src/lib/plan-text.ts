@@ -29,3 +29,37 @@ export function planSummary(plan: Pick<CommissionPlan, "products" | "feeType" | 
     .map((t) => `${productName(t.product).replace(/^FUYL /, "")} ${short(t, t.own)} own, ${short(t, t.fuylLead)} FUYL leads`)
     .join("; ");
 }
+
+type Comparable = Pick<CommissionPlan, "products" | "feeType" | "flatFee" | "ownPercent" | "fuylLeadPercent" | "repeat" | "customerDiscountPercent" | "holdDays" | "minPayout">;
+
+const feeTypeText = (t: Pick<ProductTerms, "feeType">) => (t.feeType === "flat" ? "flat fee" : "% of order value");
+const repeatShort = (r: RepeatRule) =>
+  r.kind === "first_only" ? "first order only" : r.kind === "none_after" ? `${r.months} month${r.months === 1 ? "" : "s"}` : r.kind === "reduced" ? `${r.percent}% on repeats` : "every order";
+
+/**
+ * What differs between a plan and the one it was copied from, one line each:
+ * "FUYL Complete+ own clients: 10% → 15%". Empty when they match.
+ */
+export function planChanges(base: Comparable, plan: Comparable): string[] {
+  const out: string[] = [];
+  const was = planProducts(base);
+  const now = planProducts(plan);
+  for (const t of now) {
+    const name = productName(t.product);
+    const b = was.find((x) => x.product === t.product);
+    if (!b) {
+      out.push(`${name} added: ${short(t, t.own)} own, ${short(t, t.fuylLead)} FUYL leads`);
+      continue;
+    }
+    if (b.feeType !== t.feeType) out.push(`${name} fee type: ${feeTypeText(b)} → ${feeTypeText(t)}`);
+    if (b.own !== t.own || b.feeType !== t.feeType) out.push(`${name} own clients: ${short(b, b.own)} → ${short(t, t.own)}`);
+    if (b.fuylLead !== t.fuylLead || b.feeType !== t.feeType) out.push(`${name} FUYL leads: ${short(b, b.fuylLead)} → ${short(t, t.fuylLead)}`);
+    if (repeatShort(b.repeat) !== repeatShort(t.repeat)) out.push(`${name} repeat orders: ${repeatShort(b.repeat)} → ${repeatShort(t.repeat)}`);
+    if (b.codeRequired !== t.codeRequired) out.push(`${name} code required: ${b.codeRequired ? "yes" : "no"} → ${t.codeRequired ? "yes" : "no"}`);
+  }
+  for (const b of was) if (!now.some((t) => t.product === b.product)) out.push(`${productName(b.product)} removed`);
+  if (base.customerDiscountPercent !== plan.customerDiscountPercent) out.push(`Client discount: ${base.customerDiscountPercent}% → ${plan.customerDiscountPercent}%`);
+  if (base.holdDays !== plan.holdDays) out.push(`Buffer: ${base.holdDays} → ${plan.holdDays} days`);
+  if (base.minPayout !== plan.minPayout) out.push(`Minimum payout: ${inr(base.minPayout)} → ${inr(plan.minPayout)}`);
+  return out;
+}

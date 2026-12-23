@@ -1,6 +1,6 @@
 "use client";
 
-import { Dumbbell, HeartPulse, MessageSquareText, PersonStanding, Soup, Sparkles, Stethoscope, type LucideIcon } from "lucide-react";
+import { CheckCircle2, Dumbbell, HeartPulse, MessageSquareText, PersonStanding, Soup, Sparkles, Stethoscope, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSafeTransition } from "@/components/use-action";
@@ -126,31 +126,57 @@ function Chips({ options, value, onChange, label, disabled }: { options: string[
   );
 }
 
-export function ProfessionTable({ current }: { current?: Profession }) {
+const PARTNER_GETS = [
+  "Your own discount code for your clients",
+  "A referral link to the FUYL Complete+ page",
+  "An earnings dashboard with every order and payout",
+  "Content uploads, reviewed and shared by FUYL",
+];
+
+const KEEP_READY = ["PAN card and Aadhaar card", "Your qualification or certificate, if you have one", "Bank account or UPI ID for payouts"];
+
+const AFTER_APPLYING = [
+  "Check the commercials and partner agreement, and propose changes if you'd like",
+  "FUYL reviews your application within 2 working days",
+  "You're approved, or FUYL asks for changes with a note",
+  "Your code and link go live and you start earning",
+];
+
+/** Beside the signup: what every partner gets and what to keep ready. The same for every profession. */
+export function JoinGuide({ current }: { current?: Profession }) {
   return (
-    <aside className="h-fit glass rounded-[20px] p-6 sm:p-7">
-      <h2 className="mb-4 text-[20px] font-semibold">What each profession needs</h2>
-      <table className="w-full text-[15px]">
-        <thead className="text-left text-muted-foreground">
-          <tr className="border-b border-line">
-            <th className="py-3 pr-3 font-semibold">Profession</th>
-            <th className="py-3 pr-3 font-semibold">We verify</th>
-            <th className="py-3 font-semibold">Free Consultations</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {PROFESSION_ORDER.map((p) => (
-            <tr key={p} className={cn(p === current && "bg-muted/70")}>
-              <td className="py-3 pr-3 pl-1 font-semibold">{PROFESSION_LABEL[p]}</td>
-              <td className="py-3 pr-3">{PROFESSIONS[p].verify}</td>
-              <td className="py-3">{PROFESSIONS[p].consults}</td>
-            </tr>
+    <aside className="h-fit glass space-y-6 rounded-[20px] p-6 sm:p-7">
+      <section>
+        <h2 className="mb-3 text-[20px] font-semibold">Every FUYL partner gets</h2>
+        <ul className="space-y-2.5 text-[16px]">
+          {PARTNER_GETS.map((x) => (
+            <li key={x} className="flex items-start gap-3">
+              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-pine" aria-hidden />
+              {x}
+            </li>
           ))}
-        </tbody>
-      </table>
-      <p className="mt-5 text-[15px] text-muted-foreground">
-        All professions get a discount code, referral link, earnings dashboard and content uploads. PAN and bank or UPI details are needed for payouts.
-      </p>
+        </ul>
+      </section>
+      <section className="border-t border-line pt-5">
+        <h2 className="mb-3 text-[17px] font-semibold">Keep these ready</h2>
+        <ul className="list-disc space-y-1.5 pl-5 text-[15px] text-muted-foreground">
+          {KEEP_READY.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+          {current === "doctor" ? <li>Your medical council registration</li> : null}
+        </ul>
+      </section>
+      <section className="border-t border-line pt-5">
+        <h2 className="mb-3 text-[17px] font-semibold">After you fill in your details</h2>
+        <ol className="space-y-2.5 text-[15px]">
+          {AFTER_APPLYING.map((x, i) => (
+            <li key={x} className="flex items-start gap-3">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white/70 text-[13px] font-semibold ring-1 ring-line">{i + 1}</span>
+              <span className="text-muted-foreground">{x}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
     </aside>
   );
 }
