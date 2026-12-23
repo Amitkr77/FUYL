@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { AgreementStep } from "@/components/join/steps";
+import { AgreementStep } from "@/components/join/agreement-step";
 import type { CommissionPlan } from "@/lib/domain/types";
 import type { AgreementView } from "@/server/queries";
 

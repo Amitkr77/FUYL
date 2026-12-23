@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 import type { getSignup } from "@/server/queries";
 import { submitForReview } from "@/server/signup-actions";
 import { JoinGuide, ProfileForm } from "./profile-step";
-import { AgreementStep, DocumentsStep, PayoutStep, StepCard } from "./steps";
+import { AgreementStep } from "./agreement-step";
+import { DocumentsStep, PayoutStep, StepCard } from "./steps";
 
 export type SignupData = Awaited<ReturnType<typeof getSignup>>;
 
@@ -127,7 +128,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
           acceptedVersion={expert.agreementVersion}
           termsAccepted={!planTermsPending(expert, plan)}
           acceptedAt={acceptance?.acceptedAt}
-          acceptedComments={acceptance ?? undefined}
+          acceptedNote={acceptance?.note}
           fullName={expert.fullName}
           phoneMasked={maskPhone(expert.phone)}
           locked={locked}

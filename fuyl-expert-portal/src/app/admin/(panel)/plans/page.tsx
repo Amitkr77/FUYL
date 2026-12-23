@@ -5,7 +5,6 @@ import { PlanForm } from "@/components/admin/plan-form";
 import { Commercials } from "@/components/commercials";
 import Link from "next/link";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, td, th } from "@/components/kit";
-import type { CommissionPlan } from "@/lib/domain/types";
 import { dayMonthLong } from "@/lib/format";
 import { STANDARD_PLAN_ID } from "@/lib/products";
 import { getPlans } from "@/server/admin-queries";
@@ -50,7 +49,6 @@ async function Plans() {
             {superAdmin ? <PlanForm plan={standard} /> : null}
           </div>
           <Commercials plan={standard} tds={tds} />
-          <PlanTermsDetails plan={standard} />
         </div>
       ) : (
         <div className="mb-10 max-w-3xl rounded-xl bg-rose p-5 text-[15px] text-rose-ink">
@@ -102,7 +100,6 @@ async function Plans() {
                   {superAdmin && p.experts ? <PlanForm plan={p} /> : null}
                 </div>
                 <Commercials plan={p} tds={tds} />
-                <PlanTermsDetails plan={p} />
               </div>
             ))}
           </div>
@@ -143,12 +140,3 @@ async function Plans() {
   );
 }
 
-function PlanTermsDetails({ plan }: { plan: Pick<CommissionPlan, "terms" | "termsVersion"> }) {
-  if (!plan.terms?.trim()) return null;
-  return (
-    <details className="mt-3 rounded-xl border border-line bg-white/60 px-4 py-3 text-[15px]">
-      <summary className="cursor-pointer font-medium">Plan terms · version {plan.termsVersion ?? 1}</summary>
-      <p className="mt-3 leading-relaxed whitespace-pre-line text-muted-foreground">{plan.terms}</p>
-    </details>
-  );
-}
