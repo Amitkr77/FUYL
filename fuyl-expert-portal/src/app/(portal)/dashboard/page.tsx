@@ -142,7 +142,7 @@ function Desktop({ d }: { d: Data }) {
       <div className="grid gap-5 xl:grid-cols-4 sm:grid-cols-2">
         <Stat dark label="Today's earnings" value={inr(d.today.earnings)} sub={`${d.today.orders} order${d.today.orders === 1 ? "" : "s"} · approved ${plan.holdDays} days after delivery`} />
         <Stat label={`${monthYear(now).split(" ")[0]} so far`} value={inr(d.month.total)} sub={`${inr(d.month.approved)} approved · ${inr(d.month.pending)} pending`} />
-        <Stat label="New FUYL leads today" value={d.leadsToday.total} sub={`${d.leadsToday.confirmed} confirmed · ${d.leadsToday.awaiting} awaiting FUYL`} />
+        <Stat label="New consultations today" value={d.leadsToday.total} sub={`${d.leadsToday.confirmed} confirmed · ${d.leadsToday.awaiting} awaiting FUYL`} />
         <Stat label="Lead conversion, 30 days" value={`${d.funnel.conversion}%`} sub={`${d.funnel.ordered} orders from ${d.funnel.completed} consultations`} />
       </div>
 

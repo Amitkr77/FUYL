@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/kit";
 import { productUrl } from "@/server/env";
 
 /**
@@ -24,8 +25,8 @@ export function VisitorShell({ children, help = "/help", wide = false }: { child
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-white/70 bg-white/45 backdrop-blur-xl">
         <div className={`mx-auto flex ${width} items-center justify-between px-5 py-4`}>
-          <Link href="/book" className="inline-flex min-h-11 items-center text-[30px] leading-none font-semibold tracking-[0.18em]">
-            FUYL
+          <Link href="/book" className="inline-flex min-h-11 items-center" aria-label="FUYL">
+            <Logo tagline="" inline />
           </Link>
           <a href={productUrl()} className="inline-flex min-h-11 items-center text-[17px] font-medium underline underline-offset-4">
             Shop Complete+

@@ -123,10 +123,10 @@ async function Profile() {
               k="Free Consultations"
               v={
                 pool.inPool ? (
-                  "Taking FUYL leads"
+                  "Taking consultations"
                 ) : (
                   <>
-                    Not taking leads
+                    Not taking consultations
                     <span className="block text-[14px] font-normal text-muted-foreground">{pool.reason}</span>
                   </>
                 )

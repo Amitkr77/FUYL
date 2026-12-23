@@ -157,7 +157,7 @@ async function Consultations({ searchParams }: { searchParams: PageProps<"/consu
       <Panel className="mt-6">
         <PanelHeader title="Consultations" />
         {d.consultations.length === 0 ? (
-          <p className="text-muted-foreground">No consultations yet. Once you&apos;re approved and open hours, FUYL leads land here.</p>
+          <p className="text-muted-foreground">No consultations yet. Once you&apos;re approved and open hours, your Free Consultations land here.</p>
         ) : (
           <div className="-mx-4 overflow-x-auto">
             <table className="w-full min-w-[820px]">
