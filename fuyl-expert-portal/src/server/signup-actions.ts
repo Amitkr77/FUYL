@@ -74,14 +74,18 @@ export async function saveProfile(_: ActionResult | null, form: FormData): Promi
   };
   await connectDB();
   const emailChanged = v.email !== e.email;
-  await ExpertModel.updateOne({ _id: e.id }, emailChanged ? { $set: update, $unset: { emailVerifiedAt: 1 } } : { $set: update });
+  if (emailChanged && v.email && !(await rateLimitShared(`verify:${e.id}`, 5, 60 * 60_000)).ok) return { ok: false, error: "You've changed your email several times. Please wait a while before changing it again." };
+  // Their name goes on the agreement: a new name means accepting it again.
+  const renamed = !editingLive && Boolean(e.agreementVersion) && v.fullName !== e.fullName;
+  const unset = { ...(emailChanged ? { emailVerifiedAt: 1 } : {}), ...(renamed ? UNACCEPT.$unset : {}) };
+  await ExpertModel.updateOne({ _id: e.id }, Object.keys(unset).length ? { $set: update, $unset: unset } : { $set: update });
   if (emailChanged && v.email) await sendVerification({ id: e.id, fullName: v.fullName, email: v.email });
   if (!editingLive) await refreshProposedCode(e.id);
   if (editingLive) {
     const { ip } = await requestMeta();
     await audit({ actor: e.id, action: "expert.profile_updated", object: e.id, before: pick(e, Object.keys(update)), after: update, ip });
   }
-  const saved = editingLive ? "Profile saved" : "Draft saved";
+  const saved = editingLive ? "Profile saved" : renamed ? "Draft saved. Your name changed, so please accept the agreement again" : "Draft saved";
   return done(emailChanged && v.email ? `${saved}. Check ${v.email} for a link to confirm it.` : saved);
 }
 
@@ -151,7 +155,8 @@ export async function sendAgreementOtp(): Promise<ActionResult> {
  */
 /** The plan whose terms an expert accepts: their own plan, or the standard one. */
 async function planFor(e: Expert) {
-  return e.commissionPlanId ? planById(e.commissionPlanId) : standardPlan();
+  // A plan that was removed falls back to the standard one rather than breaking the signup.
+  return (e.commissionPlanId ? await planById(e.commissionPlanId).catch(() => null) : null) ?? standardPlan();
 }
 
 export interface AgreementComments {
@@ -161,7 +166,17 @@ export interface AgreementComments {
   note?: string;
 }
 
-export async function acceptAgreement(input: { version: string; clauses: string[]; code: string; termsVersion?: number; comments?: AgreementComments }): Promise<ActionResult> {
+export async function acceptAgreement(input: {
+  version: string;
+  clauses: string[];
+  code: string;
+  termsVersion?: number;
+  comments?: AgreementComments;
+  /** The plan and text the expert was shown; refused if either changed since (another tab, an admin edit). */
+  planId?: string;
+  planVersion?: number;
+  text?: string;
+}): Promise<ActionResult> {
   const e = await requireExpert();
   if (!(EDITABLE.includes(e.status) || e.status === "active" || e.status === "paused")) return { ok: false, error: LOCKED };
   if (!e.fullName) return { ok: false, error: "Add your full name in step 1 first. It goes on the agreement." };
@@ -172,6 +187,9 @@ export async function acceptAgreement(input: { version: string; clauses: string[
   const plan = await planFor(e);
   const terms = plan?.terms?.trim() ? plan : null;
   if (terms && input.termsVersion !== (terms.termsVersion ?? 1)) return { ok: false, error: "Your plan terms were just updated. Please reload and read them." };
+  const changed = "Your commission or the agreement changed since this page loaded. Please reload and read it again.";
+  if (input.planVersion !== undefined && plan && (input.planId !== plan.id || input.planVersion !== (plan.version ?? 1))) return { ok: false, error: changed };
+  if (input.text !== undefined && !sameText(input.text, ownAgreementText(e, agreement.version) ?? agreement.body)) return { ok: false, error: changed };
 
   const otp = await verifyOtp("agreement", e.phone, input.code.trim());
   if (!otp.ok) return otp;
@@ -188,6 +206,7 @@ export async function acceptAgreement(input: { version: string; clauses: string[
   const own = ownAgreementText(e, agreement.version);
   await AcceptanceModel.create({ _id: id, expertId: e.id, version: agreement.version, name: e.fullName, clauses: required, comments, note, body: own, acceptedAt, ...planRecord, ...meta });
   const set: Record<string, unknown> = { agreementVersion: agreement.version, agreementAcceptedAt: acceptedAt };
+  if (plan) set.acceptedPlan = { id: plan.id, version: plan.version ?? 1 };
   if (terms) set.planTerms = { planId: terms.id, termsVersion: terms.termsVersion ?? 1, acceptedAt: acceptedAt.toISOString() };
   await ExpertModel.updateOne({ _id: e.id }, { $set: set });
   await audit({ actor: e.id, action: "agreement.accepted", object: id, after: { version: agreement.version, plan: plan?.id, termsVersion: terms?.termsVersion, comments: comments.length, note: Boolean(note) }, ip: meta.ip });
@@ -241,7 +260,7 @@ export async function resetMyAgreementText(): Promise<ActionResult> {
 /* ----------------------------- Commercials -------------------------------- */
 
 /** What the expert accepted no longer matches: they read and accept again. */
-const UNACCEPT = { $unset: { agreementVersion: 1, agreementAcceptedAt: 1, planTerms: 1 } };
+const UNACCEPT = { $unset: { agreementVersion: 1, agreementAcceptedAt: 1, planTerms: 1, acceptedPlan: 1 } };
 
 /**
  * The expert proposes their own commercials while their application is open.

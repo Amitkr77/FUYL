@@ -9,7 +9,7 @@ import { useSafeTransition } from "@/components/use-action";
 import { Button } from "@/components/ui/button";
 import type { Profession } from "@/lib/domain/types";
 import { maskPhone } from "@/lib/phone";
-import { missing, planTermsPending } from "@/lib/signup";
+import { missing, planChangedSinceAccepted, planTermsPending } from "@/lib/signup";
 import { ResendVerification } from "@/components/portal/resend-verify";
 import { cn } from "@/lib/utils";
 import type { getSignup } from "@/server/queries";
@@ -126,7 +126,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
           signup
           agreementText={expert.agreementText}
           acceptedVersion={expert.agreementVersion}
-          termsAccepted={!planTermsPending(expert, plan)}
+          termsAccepted={!planTermsPending(expert, plan) && !planChangedSinceAccepted(expert, plan)}
           acceptedAt={acceptance?.acceptedAt}
           acceptedNote={acceptance?.note}
           fullName={expert.fullName}

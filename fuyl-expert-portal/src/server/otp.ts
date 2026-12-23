@@ -73,6 +73,8 @@ export async function verifyOtp(purpose: OtpPurpose, phone: string, code: string
     const left = OTP_MAX_ATTEMPTS - doc.attempts;
     return { ok: false, error: left > 0 ? `That code didn't match. ${left} ${left === 1 ? "try" : "tries"} left.` : "Too many wrong tries. Ask for a new code." };
   }
-  await OtpModel.deleteOne({ _id });
+  // Use the code up atomically: of two requests racing with the same code, only one gets it.
+  const used = await OtpModel.deleteOne({ _id, codeHash: doc.codeHash });
+  if (!used.deletedCount) return { ok: false, error: "That code was just used. Ask for a new one." };
   return { ok: true };
 }

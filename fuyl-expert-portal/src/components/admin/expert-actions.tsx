@@ -27,21 +27,18 @@ import { ActButton, AskButton } from "./ui";
 const selectCls = "w-full [&_select]:h-11 [&_select]:rounded-xl [&_select]:bg-white [&_select]:pl-4 [&_select]:text-[15px]";
 
 export function ReviewActions({ expert, plans, defaultPlanId, canApprove }: { expert: Expert; plans: CommissionPlan[]; defaultPlanId?: string; canApprove: boolean }) {
-  const [planId, setPlanId] = useState(defaultPlanId ?? plans[0]?.id ?? "");
+  // They're approved on the commission they accepted; to change it, the application goes back to them.
+  const planId = defaultPlanId ?? "";
+  const plan = plans.find((p) => p.id === planId);
   const [code, setCode] = useState("");
   const { pending, run } = useAction();
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="approve-plan">Commission plan</Label>
-          <NativeSelect id="approve-plan" value={planId} onChange={(e) => setPlanId(e.target.value)} className={selectCls}>
-            {plans.map((p) => (
-              <NativeSelectOption key={p.id} value={p.id}>
-                {p.name} (v{p.version ?? 1})
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <p className="text-sm font-medium">Commission plan</p>
+          <p className="flex h-11 items-center rounded-xl bg-muted/60 px-3 text-[15px]">{plan ? `${plan.name} (v${plan.version ?? 1})` : "No plan: set up the standard commercials first"}</p>
+          <p className="text-[13px] text-muted-foreground">The commission they accepted. To change it, use Request changes.</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="approve-code">Discount code (optional)</Label>

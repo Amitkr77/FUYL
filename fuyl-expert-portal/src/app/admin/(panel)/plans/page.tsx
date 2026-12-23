@@ -62,7 +62,8 @@ async function Plans() {
       )}
       {plans.some((p) => p.customFor) ? (
         <>
-          <h2 className="mb-3 text-[19px] font-semibold">Adjusted for one expert</h2>
+          <h2 className="mb-1 text-[19px] font-semibold">Plans for one expert</h2>
+          <p className="mb-3 max-w-3xl text-[15px] text-muted-foreground">Each approved expert keeps the commercials they were approved on, so editing the standard never changes theirs.</p>
           <Panel className="mb-8">
             <ul className="divide-y divide-line">
               {plans
@@ -75,7 +76,10 @@ async function Plans() {
                       </Link>
                       <span className="block text-muted-foreground">{planSummary(p)}; {p.customerDiscountPercent}% client discount</span>
                     </span>
-                    <Pill tone="neutral">v{p.version ?? 1}</Pill>
+                    <span className="flex items-center gap-2">
+                      <Pill tone={p.proposedAt ? "pending" : "neutral"}>{p.proposedAt ? "Proposed by the expert" : p.basePlanId === STANDARD_PLAN_ID ? "From the standard" : "Adjusted by FUYL"}</Pill>
+                      <Pill tone="neutral">v{p.version ?? 1}</Pill>
+                    </span>
                   </li>
                 ))}
             </ul>

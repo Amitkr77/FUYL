@@ -61,6 +61,7 @@ function CommissionPart({
   editable,
   accepted,
   onSaved,
+  onEditing,
 }: {
   plan: CommissionPlan | null;
   standard: CommissionPlan | null;
@@ -68,8 +69,13 @@ function CommissionPart({
   editable: boolean;
   accepted: boolean;
   onSaved?: () => void;
+  onEditing?: (on: boolean) => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingState] = useState(false);
+  const setEditing = (on: boolean) => {
+    setEditingState(on);
+    onEditing?.(on);
+  };
   const [pending, start] = useSafeTransition();
   const p = plan ?? standard ?? { ...BLANK, id: "", version: 1 };
   const proposal = Boolean(plan?.customFor);
@@ -126,7 +132,7 @@ function CommissionPart({
             <Button type="submit" size="xl" disabled={pending} className="rounded-xl">
               {pending ? "Saving…" : "Save my proposal"}
             </Button>
-            <Button type="button" variant="outline" size="xl" onClick={() => setEditing(false)} className="rounded-xl">
+            <Button type="button" variant="outline" size="xl" disabled={pending} onClick={() => setEditing(false)} className="rounded-xl">
               Cancel
             </Button>
           </div>
@@ -183,8 +189,29 @@ function AgreementBody({ text }: { text: string }) {
   );
 }
 
-function AgreementPart({ agreement, own, editable, accepted, onSaved }: { agreement: AgreementView; own?: string; editable: boolean; accepted: boolean; onSaved?: () => void }) {
-  const [editing, setEditing] = useState(false);
+function AgreementPart({
+  agreement,
+  own,
+  stale,
+  editable,
+  accepted,
+  onSaved,
+  onEditing,
+}: {
+  agreement: AgreementView;
+  own?: string;
+  /** They reworded an earlier version, which no longer applies. */
+  stale?: boolean;
+  editable: boolean;
+  accepted: boolean;
+  onSaved?: () => void;
+  onEditing?: (on: boolean) => void;
+}) {
+  const [editing, setEditingState] = useState(false);
+  const setEditing = (on: boolean) => {
+    setEditingState(on);
+    onEditing?.(on);
+  };
   const [text, setText] = useState(own ?? agreement.body);
   const [pending, start] = useSafeTransition();
   const shown = own ?? agreement.body;
@@ -222,13 +249,18 @@ function AgreementPart({ agreement, own, editable, accepted, onSaved }: { agreem
             <Button type="button" size="xl" disabled={pending} onClick={save} className="rounded-xl">
               {pending ? "Saving…" : "Save my wording"}
             </Button>
-            <Button type="button" variant="outline" size="xl" onClick={() => setEditing(false)} className="rounded-xl">
+            <Button type="button" variant="outline" size="xl" disabled={pending} onClick={() => setEditing(false)} className="rounded-xl">
               Cancel
             </Button>
           </div>
         </div>
       ) : (
         <>
+          {stale && editable ? (
+            <p className="mb-4 rounded-xl bg-ember-wash p-4 text-[15px] text-ember-ink">
+              FUYL updated the agreement since you edited the wording, so your earlier changes no longer apply. Below is the new text; edit it again if you still want changes.
+            </p>
+          ) : null}
           <AgreementBody text={shown} />
           <div className="mt-5 flex flex-wrap items-center gap-3">
             {editable ? (
@@ -304,9 +336,13 @@ export function AgreementStep({
   const [note, setNote] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  const [editingParts, setEditingParts] = useState<string[]>([]);
   const [pending, start] = useSafeTransition();
   const editable = signup && !locked;
+  const editing = editingParts.length > 0;
+  const trackEditing = (part: string) => (on: boolean) => setEditingParts((x) => (on ? [...new Set([...x, part])] : x.filter((y) => y !== part)));
   const own = signup && agreementText?.basedOn === agreement.version ? agreementText.body : undefined;
+  const staleWording = Boolean(signup && agreementText && agreementText.basedOn !== agreement.version);
   const current = acceptedVersion === agreement.version && termsAccepted;
   const count = agreement.clauses.filter((c) => ticked.includes(c.id)).length;
   const all = count === agreement.clauses.length;
@@ -327,6 +363,10 @@ export function AgreementStep({
         // Older plans may still carry their own terms; the expert accepts them with the agreement.
         termsVersion: plan?.terms?.trim() ? (plan.termsVersion ?? 1) : undefined,
         comments: { note },
+        // What was on screen, so the server can refuse if it changed in another tab.
+        planId: plan?.id ?? standard?.id,
+        planVersion: (plan ?? standard)?.version,
+        text: own ?? agreement.body,
       });
       if (!r.ok) return void toast.error(r.error);
       toast.success("Agreement accepted");
@@ -343,8 +383,8 @@ export function AgreementStep({
       intro={signup ? "Three parts: check your commission, read the partner agreement, then accept. Your progress is saved as you go." : "Read your commission and the partner agreement, then accept."}
     >
       <div className="space-y-5">
-        <CommissionPart plan={plan} standard={standard} tds={agreement.tds} editable={editable} accepted={Boolean(acceptedVersion)} onSaved={onAccepted} />
-        <AgreementPart agreement={agreement} own={own} editable={editable} accepted={Boolean(acceptedVersion)} onSaved={onAccepted} />
+        <CommissionPart plan={plan} standard={standard} tds={agreement.tds} editable={editable} accepted={Boolean(acceptedVersion)} onSaved={onAccepted} onEditing={trackEditing("commission")} />
+        <AgreementPart agreement={agreement} own={own} stale={staleWording} editable={editable} accepted={Boolean(acceptedVersion)} onSaved={onAccepted} onEditing={trackEditing("agreement")} />
 
         <Part
           n={3}
@@ -409,6 +449,8 @@ export function AgreementStep({
               <div className="rounded-xl bg-muted/60 p-4 sm:p-5">
                 {!fullName ? (
                   <p className="text-[15px] text-rose-ink">Add your full name in step 1 first. It goes on the agreement.</p>
+                ) : editing ? (
+                  <p className="text-[15px] text-ember-ink">Save or cancel your changes above before you accept.</p>
                 ) : !sent ? (
                   <div className="flex flex-wrap items-center gap-3">
                     <Button type="button" size="xl" disabled={!all || pending} onClick={send} className="h-14 rounded-xl px-6">

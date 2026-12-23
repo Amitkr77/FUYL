@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { orderCommission } from "@/lib/commission";
-import type { AdminUser, CommissionPlan, ContentStatus, Expert, ExpertStatus, OrderLine, Settings } from "@/lib/domain/types";
+import type { AdminUser, CommissionPlan, ContentStatus, DocumentType, Expert, ExpertStatus, OrderLine, Settings } from "@/lib/domain/types";
 import { STANDARD_PLAN_ID } from "@/lib/products";
-import { planTermsPending } from "@/lib/signup";
+import { missing, planTermsPending } from "@/lib/signup";
 import { CLAIMS_CHECKLIST } from "@/lib/content";
 import { toE164 } from "@/lib/phone";
 import { variablesOf } from "@/lib/templates";
@@ -85,22 +85,44 @@ export async function approveExpert(id: string, input: { planId: string; code?: 
   const e = await expertById(id);
   if (!e) return fail("Expert not found.");
   if (e.status !== "under_review") return fail(`${e.fullName} is ${e.status.replace("_", " ")}, not under review.`);
-  const planDoc = await PlanModel.findById(input.planId).lean();
-  if (!planDoc) return fail("Choose a commission plan.");
+  // They're approved on the plan they accepted: their own proposal, or the standard one.
+  const theirs = e.commissionPlanId ?? STANDARD_PLAN_ID;
+  if (input.planId !== theirs) return fail("Approve them on the commission they accepted. To change it, use Request changes.");
+  const planDoc = await PlanModel.findById(theirs).lean();
+  if (!planDoc) return fail("Their commission plan is missing. Use Request changes so they can pick the standard one again.");
   const plan = plain<CommissionPlan>(planDoc);
+  // The same checks as sending for review, in case anything changed since (a new agreement, their terms edited).
+  const [docs, withPayout, latest] = await Promise.all([
+    DocumentModel.find({ expertId: id }, { type: 1 }).lean<{ type: DocumentType }[]>(),
+    ExpertModel.findById(id).select("+payout").lean<{ payout?: { method?: "upi" | "bank" } }>(),
+    AgreementModel.findOne().sort({ publishedAt: -1 }).lean<{ _id: string }>(),
+  ]);
+  const m = missing({ expert: e, plan, documents: docs, payoutMethod: withPayout?.payout?.method, agreementVersion: latest?._id ?? "" });
+  if (!m.complete) return fail(`Not ready to approve: ${[...m.profile, ...m.documents, ...m.agreement, ...m.payout].join(", ")}. Use Request changes to send it back.`);
   // The code made when they signed up, unless the discount changed since (then a fresh one in the same format).
   const proposed = e.proposedCode && codeCandidates(e.fullName, e.profession, plan.customerDiscountPercent).includes(e.proposedCode) ? e.proposedCode : undefined;
   const code = input.code?.trim().toUpperCase() || e.code || proposed || (await freeCode(e, plan.customerDiscountPercent));
   if (!CODE.test(code)) return fail("Codes are 4–20 letters and digits.");
   if (await codeTaken(code, e.id)) return fail(`The code ${code} is taken.`);
   const refSlug = e.refSlug ?? (await suggestSlug(e));
+  // Commercials lock at approval: on the standard plan they get their own copy, so later edits to the standard don't change them.
+  let planId = plan.id;
+  if (plan.id === STANDARD_PLAN_ID) {
+    planId = newId("plan");
+    const { id: _std, ...rest } = plan;
+    void _std;
+    await PlanModel.create({ ...rest, _id: planId, name: `${plan.name} (${e.fullName})`.slice(0, 80), categories: [], customFor: id, basePlanId: STANDARD_PLAN_ID, version: 1 });
+  }
   const res = await ExpertModel.updateOne(
     { _id: id, status: "under_review" },
-    { $set: { status: "active", commissionPlanId: plan.id, code, refSlug, approvedAt: new Date() }, $unset: { reviewNote: 1, statusNote: 1, proposedCode: 1 } },
+    { $set: { status: "active", commissionPlanId: planId, code, refSlug, approvedAt: new Date() }, $unset: { reviewNote: 1, statusNote: 1, proposedCode: 1 } },
   );
-  if (!res.modifiedCount) return fail("Someone else just changed this application.");
+  if (!res.modifiedCount) {
+    if (planId !== plan.id) await PlanModel.deleteOne({ _id: planId });
+    return fail("Someone else just changed this application.");
+  }
   await DocumentModel.updateMany({ expertId: id, verifiedAt: { $exists: false } }, { $set: { verifiedAt: new Date(), verifiedBy: a.id } });
-  await audit({ actor: a.id, action: "expert.approved", object: id, after: { plan: plan.id, code, refSlug } });
+  await audit({ actor: a.id, action: "expert.approved", object: id, after: { plan: planId, from: plan.id, planVersion: plan.version ?? 1, code, refSlug } });
   // Create the code in Shopify before the welcome message tells them to share it.
   const sync = await syncExpertCodes(id);
 
@@ -118,7 +140,8 @@ export async function requestChanges(id: string, note: string): Promise<ActionRe
   if (clean.length < 5) return fail("Tell the expert what to change.");
   const e = await expertById(id);
   if (!e || !["under_review", "changes_requested"].includes(e.status)) return fail("Only an application under review can be sent back.");
-  await ExpertModel.updateOne({ _id: id }, { $set: { status: "changes_requested", reviewNote: clean } });
+  const res = await ExpertModel.updateOne({ _id: id, status: { $in: ["under_review", "changes_requested"] } }, { $set: { status: "changes_requested", reviewNote: clean } });
+  if (!res.modifiedCount) return fail("Someone else just changed this application. Reload the page.");
   await audit({ actor: a.id, action: "expert.changes_requested", object: id, after: { note: clean } });
   const v = { name: e.fullName.split(" ")[0], note: clean, portalLink: appUrl("/join") };
   await notify("expert.changes_requested.whatsapp", e.phone, v, { expertId: id });
@@ -411,7 +434,7 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
     await audit({ actor: a.id, action: "plan.updated", object: v.id, before, after: { ...body, version, termsVersion } });
     // An applicant agreed to the terms as they were: they accept again before approval.
     if (openOwner && v.customFor) {
-      const r = await ExpertModel.updateOne({ _id: v.customFor, agreementVersion: { $exists: true } }, { $unset: { agreementVersion: 1, agreementAcceptedAt: 1, planTerms: 1 } });
+      const r = await ExpertModel.updateOne({ _id: v.customFor, agreementVersion: { $exists: true } }, { $unset: { agreementVersion: 1, agreementAcceptedAt: 1, planTerms: 1, acceptedPlan: 1 } });
       if (r.modifiedCount) return ok(`${v.name} saved. The expert accepted the earlier terms, so they need to accept these: use Request changes to send the application back to them.`);
     }
     if (before.customerDiscountPercent !== body.customerDiscountPercent) {

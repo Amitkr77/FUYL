@@ -79,12 +79,14 @@ function DocRow({ type, required, files, locked }: { type: DocumentType; require
       if (input.current) input.current.value = "";
     });
   };
-  const remove = (id: string) =>
+  const remove = (id: string, name: string) => {
+    if (!window.confirm(`Remove ${name}?`)) return;
     start(async () => {
       const r = await deleteDocument(id);
       if (r.ok) toast.success("Removed");
       else toast.error(r.error);
     });
+  };
 
   return (
     <li className="flex flex-wrap items-start gap-4 p-5">
@@ -111,7 +113,7 @@ function DocRow({ type, required, files, locked }: { type: DocumentType; require
             </a>
             <span className="text-muted-foreground">{kb(f.size)}</span>
             {locked ? null : (
-              <button type="button" onClick={() => remove(f.id)} disabled={pending} className="inline-flex items-center gap-1 text-muted-foreground hover:text-rose-ink" aria-label={`Remove ${f.filename}`}>
+              <button type="button" onClick={() => remove(f.id, f.filename)} disabled={pending} className="inline-flex items-center gap-1 text-muted-foreground hover:text-rose-ink" aria-label={`Remove ${f.filename}`}>
                 <Trash2 className="size-4" aria-hidden /> Remove
               </button>
             )}

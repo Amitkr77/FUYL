@@ -7,10 +7,17 @@ import { PRODUCTS } from "@/lib/products";
  * own commercials step both post the same fields.
  */
 
+/** A number from a form field. Empty is an error, not 0 (which z.coerce would make it). */
+const num = (label: string) =>
+  z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.coerce.number({ error: `Enter ${label}` }).refine(Number.isFinite, `Enter ${label}`),
+  );
+
 const productSchema = z.object({
   feeType: z.enum(["flat", "percent"]),
-  own: z.coerce.number().min(0),
-  fuylLead: z.coerce.number().min(0),
+  own: num("the rate for your own clients").pipe(z.number().min(0, "Rates can't be negative")),
+  fuylLead: num("the rate for FUYL leads").pipe(z.number().min(0, "Rates can't be negative")),
   repeatKind: z.enum(["same", "first_only", "none_after"]),
   months: z.coerce.number().min(0).max(60),
   codeRequired: z.boolean(),
@@ -18,15 +25,15 @@ const productSchema = z.object({
 
 /** The terms that apply to every product. */
 export const sharedTermsSchema = z.object({
-  customerDiscountPercent: z.coerce.number().min(0, "The client discount can't be negative.").max(50, "The client discount can be at most 50%."),
-  holdDays: z.coerce.number().refine((n) => [7, 10, 15].includes(n), "The buffer is 7, 10 or 15 days."),
-  minPayout: z.coerce.number().min(0, "The minimum payout can't be negative.").max(100000, "The minimum payout can be at most ₹1,00,000."),
+  customerDiscountPercent: num("the client discount").pipe(z.number().min(0, "The client discount can't be negative.").max(50, "The client discount can be at most 50%.")),
+  holdDays: num("the buffer").pipe(z.number().refine((n) => [7, 10, 15].includes(n), "The buffer is 7, 10 or 15 days.")),
+  minPayout: num("the minimum payout").pipe(z.number().min(0, "The minimum payout can't be negative.").max(100000, "The minimum payout can be at most ₹1,00,000.")),
 });
 
 /** Read the product blocks (fields p_<product>_<field>). A string is an error message. */
 export function productsFrom(form: FormData): ProductTerms[] | string {
   const out: ProductTerms[] = [];
-  for (const id of form.getAll("products").map(String)) {
+  for (const id of new Set(form.getAll("products").map(String))) {
     const info = PRODUCTS.find((x) => x.id === id);
     if (!info) continue;
     const g = (k: string) => form.get(`p_${id}_${k}`);

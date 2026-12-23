@@ -114,7 +114,7 @@ function Chips({ options, value, onChange, label, disabled }: { options: string[
         <button
           type="button"
           onClick={() => {
-            const v = window.prompt(`Add ${label.toLowerCase()}`)?.trim().slice(0, 40);
+            const v = window.prompt(`Add ${label.toLowerCase()}`)?.replace(/\|/g, " ").trim().slice(0, 40);
             if (v && !all.includes(v)) onChange([...value, v]);
           }}
           className="rounded-full border border-line bg-white/70 px-4 py-2.5 text-[16px] font-medium hover:border-sage disabled:opacity-60"

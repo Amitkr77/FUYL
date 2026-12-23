@@ -167,6 +167,8 @@ export interface Expert {
   agreementAcceptedAt?: string;
   /** The plan terms the expert last accepted. */
   planTerms?: { planId: string; termsVersion: number; acceptedAt: string };
+  /** The commission plan and version the expert last accepted with the agreement. */
+  acceptedPlan?: { id: string; version: number };
   /** The expert's own wording of the agreement text (key clauses stay FUYL's), based on one published version. */
   agreementText?: { body: string; basedOn: string; editedAt: string };
   consultationsOptIn: boolean;

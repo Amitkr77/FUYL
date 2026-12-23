@@ -31,10 +31,17 @@ export function planTermsPending(expert: Pick<Expert, "planTerms">, plan: Pick<C
   return !t || t.planId !== plan.id || t.termsVersion < (plan.termsVersion ?? 1);
 }
 
+/** The expert accepted with one plan, and the plan they're on now is a different one or a newer version. */
+export function planChangedSinceAccepted(expert: Pick<Expert, "acceptedPlan">, plan: { id: string; version?: number } | null | undefined): boolean {
+  const a = expert.acceptedPlan;
+  if (!a || !plan) return false;
+  return a.id !== plan.id || a.version !== (plan.version ?? 1);
+}
+
 export interface SignupState {
-  /** The plan the expert is on, or their profession's default; its terms are accepted with the agreement. */
-  plan?: Pick<CommissionPlan, "id" | "terms" | "termsVersion"> | null;
-  expert: Pick<Expert, "planTerms" | "fullName" | "dateOfBirth" | "gender" | "professionOther" | "city" | "qualification" | "shortBio" | "languages" | "profession" | "registrationNumber" | "email" | "emailVerifiedAt" | "agreementVersion">;
+  /** The plan the expert is on, or the standard one; its terms are accepted with the agreement. */
+  plan?: (Pick<CommissionPlan, "id" | "terms" | "termsVersion"> & { version?: number }) | null;
+  expert: Pick<Expert, "planTerms" | "fullName" | "dateOfBirth" | "gender" | "professionOther" | "city" | "qualification" | "shortBio" | "languages" | "profession" | "registrationNumber" | "email" | "emailVerifiedAt" | "agreementVersion" | "acceptedPlan">;
   documents: Pick<ExpertDocument, "type">[];
   payoutMethod?: "upi" | "bank";
   agreementVersion: string;
@@ -58,7 +65,14 @@ export function missing(s: SignupState) {
 
   const have = new Set(s.documents.map((d) => d.type));
   const documents = requiredDocs(e.profession).filter((t) => !have.has(t)).map((t) => DOC_LABEL[t].toLowerCase());
-  const agreement = e.agreementVersion !== s.agreementVersion ? ["accept the current agreement"] : planTermsPending(e, s.plan) ? ["accept your plan terms"] : [];
+  const agreement =
+    e.agreementVersion !== s.agreementVersion
+      ? ["accept the current agreement"]
+      : planTermsPending(e, s.plan)
+        ? ["accept your plan terms"]
+        : planChangedSinceAccepted(e, s.plan)
+          ? ["accept again: your commission changed since you accepted"]
+          : [];
   const payout = s.payoutMethod ? [] : ["payout details"];
   return { profile, documents, agreement, payout, complete: !profile.length && !documents.length && !agreement.length && !payout.length };
 }

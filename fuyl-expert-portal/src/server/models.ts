@@ -81,6 +81,7 @@ const ExpertSchema = schema(
     planTerms: Schema.Types.Mixed,
     /** The expert's own wording of the agreement text, proposed during signup. */
     agreementText: Schema.Types.Mixed,
+    acceptedPlan: Schema.Types.Mixed,
     consultationsOptIn: { type: Boolean, default: false },
     submittedAt: Date,
     reviewNote: String,

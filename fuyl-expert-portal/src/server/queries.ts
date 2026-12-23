@@ -433,7 +433,7 @@ export async function getSignup() {
     DocumentModel.find({ expertId: expert.id }).sort({ uploadedAt: 1 }).lean(),
     ExpertModel.findById(expert.id).select("+payout").lean<{ payout?: PayoutDoc }>(),
     currentAgreement(),
-    expert.commissionPlanId ? planById(expert.commissionPlanId) : standardPlan(),
+    expert.commissionPlanId ? planById(expert.commissionPlanId).catch(() => standardPlan()) : standardPlan(),
     standardPlan(),
     AcceptanceModel.findOne({ expertId: expert.id }).sort({ acceptedAt: -1 }).lean(),
   ]);

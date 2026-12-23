@@ -1,4 +1,5 @@
 import "server-only";
+import { STANDARD_PLAN_ID } from "@/lib/products";
 import { connection } from "next/server";
 import { commissionStatus } from "@/lib/commission";
 import type {
@@ -206,7 +207,8 @@ export async function getExpertDetail(id: string) {
   const completed = r.filter((x) => x.status === "completed");
   const signup = missing({
     expert,
-    plan,
+    // Applicants not on a plan of their own are checked against the standard one.
+    plan: plan ?? plans.get(STANDARD_PLAN_ID),
     documents: plainAll<ExpertDocument>(documents),
     payoutMethod: payout?.method,
     agreementVersion: latest ?? "",

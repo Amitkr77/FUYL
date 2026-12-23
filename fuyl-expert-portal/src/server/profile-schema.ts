@@ -45,10 +45,17 @@ function age(iso: string, now = new Date()) {
   return a;
 }
 
+/** "1990-02-31" and "2000-13-45" match the format but aren't dates. */
+function realDate(iso: string) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;
+}
+
 const dateOfBirth = z
   .string()
   .trim()
   .refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), "Enter your date of birth")
+  .refine((v) => !v || realDate(v), "Enter a real date of birth")
   .refine((v) => !v || age(v) >= 18, "Experts must be at least 18 years old")
   .refine((v) => !v || age(v) <= 100, "Check your date of birth");
 
@@ -59,7 +66,7 @@ export const profileSchema = z
     fullName: z.string().trim().min(2, "Enter your full name").max(80),
     dateOfBirth,
     gender: z.enum(["", "female", "male", "other", "unspecified"]),
-    email: z.union([z.literal(""), z.email("Enter a valid email")]),
+    email: z.preprocess((v) => (typeof v === "string" ? v.trim().toLowerCase() : v), z.union([z.literal(""), z.email("Enter a valid email").max(120)])),
     city: z.string().trim().max(60),
     qualification: z.string().trim().max(80),
     registrationNumber: z.string().trim().max(40),
