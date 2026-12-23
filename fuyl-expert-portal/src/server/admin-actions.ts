@@ -18,7 +18,7 @@ import { newId } from "./crypto";
 import { codeTaken, freeCode, refreshProposedCode, refreshProposedCodes } from "./expert-codes";
 import { codeCandidates } from "@/lib/codes";
 import { connectDB } from "./db";
-import { env, productLink } from "./env";
+import { env, shareLink } from "./env";
 import { notify, retryFailed, templateById } from "./messaging";
 import {
   AdminModel,
@@ -38,6 +38,7 @@ import { approveBatch, discardBatch, generateBatch, markFailed, markPaid, markPa
 import { CONSULTING, PROFILE_FIELDS, profileSchema } from "./profile-schema";
 import { legacyFields, productsFrom, sharedTermsSchema } from "./plan-input";
 import { requestMeta } from "./rate-limit";
+import { syncShopifyOrders } from "./shopify-orders";
 import { plain } from "./serialize";
 import { DEFAULT_SETTINGS } from "./settings";
 import { markCodeManual, syncExpertCodes, syncMessage, syncPlanCodes } from "./shopify-discounts";
@@ -126,7 +127,7 @@ export async function approveExpert(id: string, input: { planId: string; code?: 
   // Create the code in Shopify before the welcome message tells them to share it.
   const sync = await syncExpertCodes(id);
 
-  const link = productLink(refSlug).replace(/^https?:\/\//, "");
+  const link = shareLink(code, refSlug).replace(/^https?:\/\//, "");
   const v = { name: e.fullName.split(" ")[0], code, link, portalLink: appUrl("/dashboard"), discount: plan.customerDiscountPercent, planName: plan.name };
   await notify("expert.welcome.whatsapp", e.phone, v, { expertId: id });
   await notify("expert.welcome.email", e.email, v, { expertId: id });
@@ -794,4 +795,16 @@ export async function markOrderDelivered(orderId: string): Promise<ActionResult>
   if (r.status !== "updated") return fail("The order couldn't be updated. Reload and try again.");
   await audit({ actor: a.id, action: "order.marked_delivered", object: orderId, before: { state: "placed" }, after: { state: "delivered" } });
   return ok("Marked delivered. Commission is approved after the plan's hold period.");
+}
+
+/* ----------------------------- Shopify orders ----------------------------- */
+
+/** Pull recent Shopify orders into the portal, crediting any the webhook missed. */
+export async function syncShopifyOrdersAction(days: number): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const r = await syncShopifyOrders({ days: [7, 30, 60].includes(days) ? days : 60, actor: a.id });
+  if (!r.ok) return fail(r.error ?? "The sync didn't finish.");
+  const parts = [`Read ${r.seen} Shopify order${r.seen === 1 ? "" : "s"}`, `${r.added} new in the portal (${r.credited} credited to an expert)`, `${r.updated} moved to delivered or returned`];
+  return ok(`${parts.join("; ")}.${r.limited ? " Shopify didn't share customer details, so orders were matched on codes and links only." : ""}`);
 }

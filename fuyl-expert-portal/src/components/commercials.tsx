@@ -37,8 +37,7 @@ export function Commercials({ plan, tds, code }: { plan: CommissionPlan; tds?: {
           <Rows
             rows={[
               ["Fee type", t.feeType === "flat" ? "Flat fee" : "% of the order value"],
-              ["Your clients (code or link)", rateText(t, t.own)],
-              ["FUYL Free Consultation leads", rateText(t, t.fuylLead)],
+              ["Per customer order", rateText(t, t.own)],
               ["Repeat orders", repeatText(t.repeat)],
               ["Discount code required to earn", codeText(t)],
             ]}
@@ -49,7 +48,7 @@ export function Commercials({ plan, tds, code }: { plan: CommissionPlan; tds?: {
         <h3 className="border-b border-line px-5 py-3.5 text-[16px] font-semibold">For all products</h3>
         <Rows
           rows={[
-            ["Client discount", `${plan.customerDiscountPercent}% off${code ? ` with ${code}` : " with your code"}`],
+            ["Customer discount", `${plan.customerDiscountPercent}% off${code ? ` with ${code}` : " with your code"}`],
             ["Payout frequency", payoutText(plan)],
             ["Buffer", `${plan.holdDays} days after delivery (for returns)`],
             ...(tds ? [["TDS", tdsShort(tds)] as [string, string]] : []),
@@ -72,7 +71,7 @@ const repeatShort = (t: ReturnType<typeof planProducts>[number]) =>
 export function CommissionTable({ plan, tds }: { plan: CommissionPlan; tds?: { percent: number; threshold: number } }) {
   const products = planProducts(plan);
   const shared: [string, string][] = [
-    ["Client discount", `${plan.customerDiscountPercent}% off with your code`],
+    ["Customer discount", `${plan.customerDiscountPercent}% off with your code`],
     ["Paid", payoutText(plan)],
     ["Buffer", `${plan.holdDays} days after delivery`],
     ["Minimum payout", inr(plan.minPayout)],
@@ -88,8 +87,7 @@ export function CommissionTable({ plan, tds }: { plan: CommissionPlan; tds?: { p
               <thead className="bg-muted/60 text-[14px] text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-medium">Product</th>
-                  <th className="px-4 py-3 font-medium">Your clients</th>
-                  <th className="px-4 py-3 font-medium">FUYL leads</th>
+                  <th className="px-4 py-3 font-medium">Per customer order</th>
                   <th className="px-4 py-3 font-medium">Repeat orders</th>
                   <th className="px-4 py-3 font-medium">Code needed</th>
                 </tr>
@@ -99,7 +97,6 @@ export function CommissionTable({ plan, tds }: { plan: CommissionPlan; tds?: { p
                   <tr key={t.product}>
                     <th scope="row" className="px-4 py-3.5 font-semibold">{productName(t.product)}</th>
                     <td className="px-4 py-3.5 text-[16px] font-semibold text-pine">{rateText(t, t.own)}</td>
-                    <td className="px-4 py-3.5">{rateText(t, t.fuylLead)}</td>
                     <td className="px-4 py-3.5">{repeatShort(t)}</td>
                     <td className="px-4 py-3.5">{t.codeRequired ? "Yes" : "No"}</td>
                   </tr>
@@ -112,10 +109,8 @@ export function CommissionTable({ plan, tds }: { plan: CommissionPlan; tds?: { p
               <section key={t.product} className="rounded-xl border border-line bg-white/80 p-4">
                 <h4 className="font-semibold">{productName(t.product)}</h4>
                 <p className="mt-1 text-[17px] font-semibold text-pine">{rateText(t, t.own)}</p>
-                <p className="text-sm text-muted-foreground">on your own clients</p>
+                <p className="text-sm text-muted-foreground">per customer order</p>
                 <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[14px]">
-                  <dt className="text-muted-foreground">FUYL leads</dt>
-                  <dd>{rateText(t, t.fuylLead)}</dd>
                   <dt className="text-muted-foreground">Repeat orders</dt>
                   <dd>{repeatShort(t)}</dd>
                   <dt className="text-muted-foreground">Code needed</dt>
@@ -135,7 +130,7 @@ export function CommissionTable({ plan, tds }: { plan: CommissionPlan; tds?: { p
         ))}
       </dl>
       <p className="text-sm text-muted-foreground">
-        &ldquo;Your clients&rdquo; are orders through your code or link; &ldquo;FUYL leads&rdquo; come from Free Consultations FUYL assigns you. Commission is on the order value after discount, excluding GST and shipping.
+        The same rate applies to every customer: people who order with your code or link, and people from Free Consultations FUYL assigns you. Commission is on the order value after discount, excluding GST and shipping.
       </p>
     </div>
   );

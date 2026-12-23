@@ -1,6 +1,6 @@
 import "server-only";
 import { connectDB } from "./db";
-import { env } from "./env";
+import { shopifyConnected, shopifyGql } from "./shopify-client";
 import { DiscountCodeModel, ExpertModel, PlanModel } from "./models";
 import { loadSettings } from "./settings";
 
@@ -13,12 +13,11 @@ import { loadSettings } from "./settings";
  *   campaign code removed → code deleted
  *   plan or plan % changes → every code on the plan updated
  *
- * Uses the Shopify Admin GraphQL API (SHOPIFY_STORE_DOMAIN, SHOPIFY_ADMIN_TOKEN
- * with write_discounts). Without them, codes are recorded as "not set up" and
+ * Uses the Shopify Admin GraphQL API (see shopify-client; needs write_discounts). Without them, codes are recorded as "not set up" and
  * must be created in Shopify by hand. Failures are kept and retried by the cron job.
  */
 
-export const shopifyConfigured = () => Boolean(env().SHOPIFY_STORE_DOMAIN && env().SHOPIFY_ADMIN_TOKEN);
+export const shopifyConfigured = shopifyConnected;
 
 /** Connected and switched on in Settings (off by default: the FUYL team creates codes by hand). */
 export const shopifyAuto = async () => shopifyConfigured() && (await loadSettings()).shopifyAutoCodes;
@@ -36,22 +35,7 @@ export interface CodeSyncRow {
 
 type UserError = { field?: string[]; message: string };
 
-async function gql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-  const e = env();
-  const domain = e.SHOPIFY_STORE_DOMAIN!.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  const res = await fetch(`https://${domain}/admin/api/${e.SHOPIFY_API_VERSION}/graphql.json`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": e.SHOPIFY_ADMIN_TOKEN! },
-    body: JSON.stringify({ query, variables }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  const body = (await res.json().catch(() => ({}))) as { data?: T; errors?: { message: string }[] | string };
-  if (!res.ok || body.errors) {
-    const msg = typeof body.errors === "string" ? body.errors : body.errors?.map((x) => x.message).join("; ");
-    throw new Error(`Shopify ${res.status}: ${msg || "request failed"}`);
-  }
-  return body.data as T;
-}
+const gql = <T,>(query: string, variables: Record<string, unknown>) => shopifyGql<T>(query, variables);
 
 const check = (errors: UserError[] | undefined) => {
   if (errors?.length) throw new Error(errors.map((x) => x.message).join("; "));

@@ -35,11 +35,11 @@ describe("planChanges", () => {
       minPayout: 1000,
     };
     expect(planChanges(base, plan)).toEqual([
-      "FUYL Complete+ own clients: 10% → 15%",
+      "FUYL Complete+ rate: 10% → 15%",
       "FUYL Complete+ repeat orders: every order → 6 months",
       "FUYL Complete+ code required: no → yes",
-      "FUYL Shaker Bottle added: ₹20 own, ₹15 FUYL leads",
-      "Client discount: 10% → 12%",
+      "FUYL Shaker Bottle added: ₹20 per unit",
+      "Customer discount: 10% → 12%",
       "Buffer: 7 → 15 days",
       "Minimum payout: ₹500 → ₹1,000",
     ]);
@@ -50,8 +50,7 @@ describe("planChanges", () => {
     const plan: CommissionPlan = { ...base, products: [{ product: "complete", feeType: "flat", own: 100, fuylLead: 80, repeat: { kind: "same" }, codeRequired: false }] };
     expect(planChanges(two, plan)).toEqual([
       "FUYL Complete+ fee type: % of order value → flat fee",
-      "FUYL Complete+ own clients: 10% → ₹100",
-      "FUYL Complete+ FUYL leads: 8% → ₹80",
+      "FUYL Complete+ rate: 10% → ₹100",
       "FUYL Shaker Bottle removed",
     ]);
   });

@@ -17,6 +17,7 @@ import {
   UserCheck,
   UsersRound,
   Wallet,
+  TicketPercent,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -30,6 +31,7 @@ const NAV = [
   { href: "/admin/support", label: "Support", icon: LifeBuoy, badge: "support" },
   { href: "/admin/content", label: "Content review", icon: FileCheck2, badge: "content" },
   { href: "/admin/orders", label: "Orders and attribution", icon: ShoppingBag },
+  { href: "/admin/coupons", label: "Coupon usage", icon: TicketPercent },
   { href: "/admin/payouts", label: "Payouts", icon: Wallet },
   { href: "/admin/plans", label: "Commission plans", icon: Receipt },
   { href: "/admin/agreements", label: "Agreements", icon: FileSignature },

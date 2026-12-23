@@ -147,7 +147,7 @@ export function PlanAndCodes({ expert, plans, sync = [], shopify = false, locked
             <AskButton
               label="+ Campaign code"
               title="Add a campaign code"
-              description="Orders using it credit this expert. It's created in Shopify at the plan's client discount."
+              description="Orders using it credit this expert. It's created in Shopify at the plan's customer discount."
               field="Code"
               placeholder="e.g. ANANYADIWALI"
               submitLabel="Add code"
@@ -168,7 +168,7 @@ export function PlanAndCodes({ expert, plans, sync = [], shopify = false, locked
           </div>
           {!shopify ? (
             <p className="text-sm text-muted-foreground">
-              Codes are created in Shopify by hand (automatic creation is off in Settings). Create each code at the plan&apos;s client discount, then tick it off here.
+              Codes are created in Shopify by hand (automatic creation is off in Settings). Create each code at the plan&apos;s customer discount, then tick it off here.
             </p>
           ) : null}
           <ul className="space-y-1.5 text-sm">

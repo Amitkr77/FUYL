@@ -12,7 +12,7 @@ export function RecommendationsTable({ items }: { items: Recommendation[] }) {
       <table className="w-full min-w-[560px]">
         <thead className="border-b border-line">
           <tr>
-            <th className={th}>Client</th>
+            <th className={th}>Customer</th>
             <th className={th}>Sent</th>
             <th className={th}>Product</th>
             <th className={th}>Status</th>

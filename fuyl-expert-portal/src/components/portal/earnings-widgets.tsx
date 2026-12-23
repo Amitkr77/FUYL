@@ -15,7 +15,7 @@ import { sendRecommendation, type ActionResult } from "@/server/actions";
 
 const selectCls = "w-full [&_select]:h-14 [&_select]:rounded-xl [&_select]:bg-white [&_select]:pl-5 [&_select]:text-[17px]";
 
-export function EarningsFilters({ month, months, source }: { month: string; months: { value: string; label: string }[]; source: string }) {
+export function EarningsFilters({ month, months }: { month: string; months: { value: string; label: string }[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -25,21 +25,13 @@ export function EarningsFilters({ month, months, source }: { month: string; mont
     router.replace(`${pathname}?${next}`, { scroll: false });
   };
   return (
-    <div className="grid w-full grid-cols-2 gap-3 *:min-w-0 sm:w-auto">
+    <div className="w-full *:min-w-0 sm:w-auto">
       <div className="space-y-1.5">
         <Label htmlFor="period" className="text-[15px] font-normal text-muted-foreground">Period</Label>
         <NativeSelect id="period" className={`${selectCls} sm:w-48 xl:w-60`} value={month} onChange={(e) => set("period", e.target.value)}>
           {months.map((m) => (
             <NativeSelectOption key={m.value} value={m.value}>{m.label}</NativeSelectOption>
           ))}
-        </NativeSelect>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="source" className="text-[15px] font-normal text-muted-foreground">Source</Label>
-        <NativeSelect id="source" className={`${selectCls} sm:w-48 xl:w-60`} value={source} onChange={(e) => set("source", e.target.value)}>
-          <NativeSelectOption value="all">All sources</NativeSelectOption>
-          <NativeSelectOption value="own">Your clients</NativeSelectOption>
-          <NativeSelectOption value="fuyl">FUYL leads</NativeSelectOption>
         </NativeSelect>
       </div>
     </div>
@@ -132,7 +124,7 @@ export function RecommendForm({ products, leads = [], initialLeadId }: { product
               setName(leads.find((l) => l.id === e.target.value)?.name ?? "");
             }}
           >
-            <NativeSelectOption value="">A new or existing client</NativeSelectOption>
+            <NativeSelectOption value="">A new or existing customer</NativeSelectOption>
             {leads.map((l) => (
               <NativeSelectOption key={l.id} value={l.id}>{l.label}</NativeSelectOption>
             ))}
@@ -141,7 +133,7 @@ export function RecommendForm({ products, leads = [], initialLeadId }: { product
         </div>
       ) : null}
       <div className="space-y-2">
-        <Label htmlFor="clientName" className="text-[16px]">Client name</Label>
+        <Label htmlFor="clientName" className="text-[16px]">Customer name</Label>
         <Input id="clientName" name="clientName" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sunita Sharma" className={inputCls} />
       </div>
       <div className="space-y-2">
@@ -167,7 +159,7 @@ export function RecommendForm({ products, leads = [], initialLeadId }: { product
       <label className="flex items-start gap-3 text-[15px] text-muted-foreground">
         <Checkbox className="mt-0.5 size-5" checked={consent} onCheckedChange={(v) => setConsent(Boolean(v))} />
         <input type="hidden" name="consent" value={consent ? "on" : ""} />
-        My client agreed to receive this message from FUYL.
+        My customer agreed to receive this message from FUYL.
       </label>
       <Button type="submit" size="xl" disabled={pending} className="h-14 w-full rounded-xl bg-ember text-[17px] text-forest hover:bg-ember/90">
         {pending ? "Sending…" : "Send on WhatsApp"}

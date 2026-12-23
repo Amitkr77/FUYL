@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 /** The referral link without "https://", for display. */
 
 export function shareText(code: string, url: string) {
-  return `I recommend FUYL Complete+ to my clients. Use my code ${code} for a discount, or order here: ${url}\n\n(I'm a paid FUYL expert partner.)`;
+  return `I recommend FUYL Complete+ to my customers. Order here and my code ${code} is applied for your discount: ${url}\n\n(I'm a paid FUYL expert partner.)`;
 }
 
 async function copy(text: string, label: string) {

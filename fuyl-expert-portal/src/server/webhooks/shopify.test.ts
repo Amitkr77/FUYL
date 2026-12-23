@@ -35,3 +35,16 @@ describe("linesOf", () => {
     ]);
   });
 });
+
+describe("fromShopify commission base", () => {
+  const order = { id: 9, created_at: "2026-12-20T10:00:00Z", line_items: [{ title: "FUYL Complete+", quantity: 1, price: "1180.00" }] };
+  it("takes the GST inside the products' prices off, but not the GST on shipping", () => {
+    // ₹1,180 incl. 18% GST (₹180) plus ₹100 shipping incl. ₹15.25 GST: total tax ₹195.25.
+    const ev = fromShopify("orders/create", { ...order, subtotal_price: "1180.00", total_tax: "195.25", taxes_included: true, shipping_lines: [{ tax_lines: [{ price: "15.25" }] }] });
+    expect(ev?.kind === "placed" && ev.netValue).toBe(1000);
+  });
+  it("uses the subtotal as it is when prices exclude GST", () => {
+    const ev = fromShopify("orders/create", { ...order, subtotal_price: "1000.00", total_tax: "195.25", taxes_included: false });
+    expect(ev?.kind === "placed" && ev.netValue).toBe(1000);
+  });
+});

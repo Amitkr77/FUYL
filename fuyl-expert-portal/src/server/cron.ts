@@ -43,7 +43,7 @@ export function remindersDue(r: Pick<ConsultationRequest, "slotStart" | "reminde
  */
 export async function runCron(now = new Date()) {
   await connectDB();
-  const out = { holdsReleased: 0, expiredCancelled: 0, reminders: 0, outcomePrompts: 0, retried: 0, codesRetried: 0 };
+  const out = { holdsReleased: 0, expiredCancelled: 0, reminders: 0, outcomePrompts: 0, retried: 0, codesRetried: 0, shopifyOrdersAdded: 0 };
 
   // 1. Hold expiry.
   const expired = plainAll<ConsultationRequest>(
@@ -110,5 +110,16 @@ export async function runCron(now = new Date()) {
   out.retried = await retryFailed();
   // Shopify discount codes that failed to sync.
   out.codesRetried = await retryFailedCodes();
+
+  // Safety net for the order webhook: replay the last 3 days of Shopify orders (known ones are skipped).
+  const { shopifyConnected } = await import("./shopify-client");
+  if (shopifyConnected()) {
+    const { syncShopifyOrders } = await import("./shopify-orders");
+    const r = await syncShopifyOrders({ days: 3 }).catch((err) => {
+      console.error("[cron] Shopify order sync failed", err);
+      return null;
+    });
+    out.shopifyOrdersAdded = r?.added ?? 0;
+  }
   return out;
 }

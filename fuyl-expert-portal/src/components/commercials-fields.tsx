@@ -24,8 +24,8 @@ export function Num({ name, label, value, suffix, step = "1" }: { name: string; 
 }
 
 const DEFAULT_TERMS: Record<ProductId, ProductTerms> = {
-  complete: { product: "complete", feeType: "percent", own: 10, fuylLead: 8, repeat: { kind: "same" }, codeRequired: false },
-  shaker: { product: "shaker", feeType: "flat", own: 20, fuylLead: 15, repeat: { kind: "first_only" }, codeRequired: true },
+  complete: { product: "complete", feeType: "percent", own: 10, fuylLead: 10, repeat: { kind: "same" }, codeRequired: false },
+  shaker: { product: "shaker", feeType: "flat", own: 20, fuylLead: 20, repeat: { kind: "first_only" }, codeRequired: true },
 };
 
 export const BLANK: Omit<CommissionPlan, "id" | "version"> = {
@@ -35,7 +35,7 @@ export const BLANK: Omit<CommissionPlan, "id" | "version"> = {
   feeType: "percent",
   flatFee: 0,
   ownPercent: 10,
-  fuylLeadPercent: 8,
+  fuylLeadPercent: 10,
   repeat: { kind: "same" },
   customerDiscountPercent: 10,
   holdDays: 7,
@@ -60,7 +60,7 @@ export function ProductBlock({ id, name, initial }: { id: ProductId; name: strin
       </legend>
       {on ? (
         <div className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-[14px]">
               <span className="mb-1 block text-muted-foreground">Fee type</span>
               <select name={f("feeType")} value={feeType} onChange={(e) => setFeeType(e.target.value as ProductTerms["feeType"])} className={field}>
@@ -68,8 +68,7 @@ export function ProductBlock({ id, name, initial }: { id: ProductId; name: strin
                 <option value="flat">Flat fee per unit</option>
               </select>
             </label>
-            <Num name={f("own")} label="Own clients" suffix={unit} value={t.own} step={feeType === "flat" ? "1" : "0.5"} />
-            <Num name={f("fuylLead")} label="FUYL leads" suffix={unit} value={t.fuylLead} step={feeType === "flat" ? "1" : "0.5"} />
+            <Num name={f("own")} label="Per customer order" suffix={unit} value={t.own} step={feeType === "flat" ? "1" : "0.5"} />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-[14px]">
@@ -98,13 +97,13 @@ export function ProductBlock({ id, name, initial }: { id: ProductId; name: strin
   );
 }
 
-/** Client discount, payout frequency, buffer and minimum payout: the terms for all products. */
+/** Customer discount, payout frequency, buffer and minimum payout: the terms for all products. */
 export function SharedTermsFields({ plan }: { plan: Pick<CommissionPlan, "customerDiscountPercent" | "holdDays" | "minPayout"> }) {
   return (
     <fieldset className="space-y-3">
       <legend className="mb-2 text-[15px] font-semibold">For all products</legend>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Num name="customerDiscountPercent" label="Client discount" suffix="%" value={plan.customerDiscountPercent} step="0.5" />
+        <Num name="customerDiscountPercent" label="Customer discount" suffix="%" value={plan.customerDiscountPercent} step="0.5" />
         <label className="text-[14px]">
           <span className="mb-1 block text-muted-foreground">Payout frequency</span>
           <select name="payoutFrequency" defaultValue="monthly" className={field}>

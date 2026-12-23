@@ -41,9 +41,11 @@ const schema = z.object({
   /** Store order webhooks. */
   STORE_WEBHOOK_SECRET: z.string().optional(),
   SHOPIFY_WEBHOOK_SECRET: z.string().optional(),
-  /** Discount-code sync: the store's admin domain (your-store.myshopify.com) and an Admin API token with write_discounts. */
+  /** Shopify Admin API: the store's admin domain (your-store.myshopify.com) and either a fixed Admin API token, or a Dev Dashboard app's client ID and secret. read_orders for order sync; write_discounts for creating codes. */
   SHOPIFY_STORE_DOMAIN: z.string().optional(),
   SHOPIFY_ADMIN_TOKEN: z.string().optional(),
+  SHOPIFY_CLIENT_ID: z.string().optional(),
+  SHOPIFY_CLIENT_SECRET: z.string().optional(),
   SHOPIFY_API_VERSION: z.string().default("2026-10"),
   /** Google sign-in for Calendar and Meet: an OAuth client (Web application) from Google Cloud. */
   /** cloudinary://API_KEY:API_SECRET@CLOUD_NAME. Set: uploads are stored in Cloudinary; empty: in MongoDB GridFS. */
@@ -83,6 +85,12 @@ export const productUrl = () => `${env().STORE_URL.replace(/\/$/, "")}${env().PR
 
 /** An expert's referral link: the product page with their ref kept for order attribution. */
 export const productLink = (refSlug: string) => `${productUrl()}?ref=${encodeURIComponent(refSlug)}`;
+
+/** The store link that applies an expert's code, e.g. https://fuyl.in/discount/FEOTSWEEKAR10. */
+export const discountLink = (code: string) => `${env().STORE_URL.replace(/\/$/, "")}/discount/${encodeURIComponent(code)}`;
+
+/** The link an expert shares: their discount link once they have a code, otherwise the product page with their ref. */
+export const shareLink = (code: string | undefined, refSlug: string) => (code ? discountLink(code) : productLink(refSlug));
 
 /** The assessment link, tagged so the assessment app can tell where people came from. */
 export const assessmentLink = (medium: string) => {

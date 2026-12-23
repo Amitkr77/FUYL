@@ -6,7 +6,7 @@ import { CopyButton, ShareLinkButton, WhatsAppShareButton } from "@/components/s
 import { shortLink } from "@/lib/format";
 import { buttonVariants } from "@/components/ui/button";
 import type { CommissionStatus, ConsultationRequest } from "@/lib/domain/types";
-import { CONSULT_LABEL, dayMonth, GOAL_LABEL, greeting, inr, longDate, monthYear, SOURCE_LABEL, time12 } from "@/lib/format";
+import { CONSULT_LABEL, dayMonth, GOAL_LABEL, greeting, inr, longDate, monthYear, time12 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getDashboard } from "@/server/queries";
 
@@ -89,7 +89,7 @@ function payoutFigure(w: Data["wallet"]) {
 }
 
 function NoOrders() {
-  return <p className="rounded-xl bg-muted p-5 text-muted-foreground">No orders yet. Share your code or link with clients; their orders show up here.</p>;
+  return <p className="rounded-xl bg-muted p-5 text-muted-foreground">No orders yet. Share your code or link with customers; their orders show up here.</p>;
 }
 
 function orderWhen(iso: string, now: Date) {
@@ -189,12 +189,11 @@ function Desktop({ d }: { d: Data }) {
             <NoOrders />
           ) : (
           <div className="-mx-4 overflow-x-auto">
-            <table className="w-full min-w-[640px] whitespace-nowrap [&_td]:px-3 [&_th]:px-3">
+            <table className="w-full min-w-[540px] whitespace-nowrap [&_td]:px-3 [&_th]:px-3">
               <thead className="border-b border-line">
                 <tr>
                   <th className={th}>Date</th>
                   <th className={th}>Customer</th>
-                  <th className={th}>Source</th>
                   <th className={th}>Value</th>
                   <th className={th}>You earn</th>
                   <th className={th}>Status</th>
@@ -207,7 +206,6 @@ function Desktop({ d }: { d: Data }) {
                     <td className={td}>
                       {o.customerFirstName}, {o.customerCity}
                     </td>
-                    <td className={cn(td, "whitespace-nowrap")}>{SOURCE_LABEL[o.source]}</td>
                     <td className={cn(td, "tabular")}>{inr(o.netValue)}</td>
                     <td className={cn(td, "font-semibold tabular")}>{inr(o.commission)}</td>
                     <td className={td}>
@@ -225,7 +223,7 @@ function Desktop({ d }: { d: Data }) {
           <PanelHeader title="Your code and link" />
           <div className="flex items-center justify-between gap-4 rounded-2xl border-2 border-dashed border-ember bg-ember-wash px-6 py-4">
             <div>
-              <p className="text-[15px] text-muted-foreground">Discount code · {plan.customerDiscountPercent}% off for clients</p>
+              <p className="text-[15px] text-muted-foreground">Discount code · {plan.customerDiscountPercent}% off for customers</p>
               <p className="mt-1 text-[30px] font-semibold tracking-[0.12em]">{expert.code}</p>
             </div>
             <CopyButton text={expert.code} label="Code" className="h-14 rounded-xl border border-forest/25 px-5 text-[16px]" />
@@ -318,7 +316,7 @@ function Mobile({ d }: { d: Data }) {
         </section>
 
         <section className="rounded-3xl border-2 border-dashed border-ember bg-ember-wash p-6">
-          <p className="text-muted-foreground">Your code · {plan.customerDiscountPercent}% off for clients</p>
+          <p className="text-muted-foreground">Your code · {plan.customerDiscountPercent}% off for customers</p>
           <p className="mt-1 text-[36px] font-semibold tracking-[0.12em]">{expert.code}</p>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <WhatsAppShareButton code={expert.code} url={d.refUrl} className="h-12 rounded-xl px-2 text-[15px]">WhatsApp</WhatsAppShareButton>
@@ -348,7 +346,7 @@ function Mobile({ d }: { d: Data }) {
                     {o.customerFirstName}, {o.customerCity}
                   </span>
                   <span className="block text-muted-foreground">
-                    {SOURCE_LABEL[o.source]} · {orderWhen(o.placedAt, now).split(", ").pop()}
+                    {orderWhen(o.placedAt, now).split(", ").pop()}
                   </span>
                 </span>
                 <span className="text-right">

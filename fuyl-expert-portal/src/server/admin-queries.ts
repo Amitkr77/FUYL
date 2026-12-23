@@ -1,5 +1,6 @@
 import "server-only";
 import { STANDARD_PLAN_ID } from "@/lib/products";
+import { couponUsage } from "./shopify-orders";
 import { connection } from "next/server";
 import { commissionStatus } from "@/lib/commission";
 import type {
@@ -598,4 +599,16 @@ export async function getAdminStatement(payoutId: string) {
   await start();
   const { getStatement } = await import("./payouts");
   return getStatement(payoutId);
+}
+
+/* ------------------------------ Coupon usage ------------------------------ */
+
+/** Each expert code and the Shopify orders that used it (live from Shopify). */
+export async function getCouponUsage() {
+  const { admin } = await start();
+  const [usage, lastSync] = await Promise.all([
+    couponUsage(),
+    AuditModel.findOne({ action: "shopify.orders_synced" }).sort({ at: -1 }).lean<{ at: Date; actor: string; after?: Record<string, unknown> }>(),
+  ]);
+  return { admin, ...usage, lastSync: lastSync ? { at: lastSync.at.toISOString(), actor: lastSync.actor, result: lastSync.after } : null };
 }

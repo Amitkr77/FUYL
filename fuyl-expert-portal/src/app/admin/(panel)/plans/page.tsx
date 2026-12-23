@@ -24,7 +24,6 @@ async function Plans() {
   const superAdmin = admin.role === "super_admin";
   const names = new Map(plans.map((p) => [p.id, p.name]));
   const standard = plans.find((p) => p.id === STANDARD_PLAN_ID);
-  const earlier = plans.filter((p) => p.id !== STANDARD_PLAN_ID && !p.customFor);
   return (
     <>
       <PageHeader
@@ -74,7 +73,7 @@ async function Plans() {
                       <Link href={`/admin/experts/${p.customFor}`} className="font-medium text-pine hover:underline">
                         {p.ownerName ?? p.name}
                       </Link>
-                      <span className="block text-muted-foreground">{planSummary(p)}; {p.customerDiscountPercent}% client discount</span>
+                      <span className="block text-muted-foreground">{planSummary(p)}; {p.customerDiscountPercent}% customer discount</span>
                     </span>
                     <span className="flex items-center gap-2">
                       <Pill tone={p.proposedAt ? "pending" : "neutral"}>{p.proposedAt ? "Proposed by the expert" : p.basePlanId === STANDARD_PLAN_ID ? "From the standard" : "Adjusted by FUYL"}</Pill>
@@ -84,29 +83,6 @@ async function Plans() {
                 ))}
             </ul>
           </Panel>
-        </>
-      ) : null}
-      {earlier.length ? (
-        <>
-          <h2 className="mb-3 text-[19px] font-semibold">Earlier plans</h2>
-          <p className="mb-4 max-w-3xl text-[15px] text-muted-foreground">From before the standard commercials. Experts already on them keep them; new experts never start on them.</p>
-          <div className="mb-10 grid gap-5 xl:grid-cols-2">
-            {earlier.map((p) => (
-              <div key={p.id} className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[17px] font-semibold">{p.name}</span>
-                    <Pill tone="neutral">v{p.version ?? 1}</Pill>
-                    <span className="text-[14px] text-muted-foreground">
-                      {p.experts} expert{p.experts === 1 ? "" : "s"}
-                    </span>
-                  </div>
-                  {superAdmin && p.experts ? <PlanForm plan={p} /> : null}
-                </div>
-                <Commercials plan={p} tds={tds} />
-              </div>
-            ))}
-          </div>
         </>
       ) : null}
       <Panel>
@@ -130,7 +106,7 @@ async function Plans() {
                   <td className={td}>{names.get(h.planId) ?? h.plan.name}</td>
                   <td className={td}>v{h.version}</td>
                   <td className={td}>
-                    {planSummary(h.plan)}; {h.plan.customerDiscountPercent}% client discount
+                    {planSummary(h.plan)}; {h.plan.customerDiscountPercent}% customer discount
                   </td>
                   <td className={td}>{dayMonthLong(h.changedAt)}</td>
                 </tr>

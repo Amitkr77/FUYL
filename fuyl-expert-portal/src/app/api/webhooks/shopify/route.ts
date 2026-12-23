@@ -5,10 +5,12 @@ import { fromShopify } from "@/server/webhooks/shopify";
 
 /** Shopify order webhooks, signed with X-Shopify-Hmac-Sha256 (base64 HMAC of the raw body). */
 export async function POST(req: Request) {
-  const secret = env().SHOPIFY_WEBHOOK_SECRET;
-  if (!secret) return Response.json({ error: "Shopify webhooks are not configured" }, { status: 503 });
+  // Webhooks added in the store admin are signed with that page's key; webhooks an app subscribes to, with the app's client secret.
+  const secrets = [env().SHOPIFY_WEBHOOK_SECRET, env().SHOPIFY_CLIENT_SECRET].filter(Boolean) as string[];
+  if (!secrets.length) return Response.json({ error: "Shopify webhooks are not configured" }, { status: 503 });
   const raw = await req.text();
-  if (!hmacMatches(raw, secret, req.headers.get("x-shopify-hmac-sha256"), "base64")) return Response.json({ error: "Bad signature" }, { status: 401 });
+  const sig = req.headers.get("x-shopify-hmac-sha256");
+  if (!secrets.some((s) => hmacMatches(raw, s, sig, "base64"))) return Response.json({ error: "Bad signature" }, { status: 401 });
 
   const topic = req.headers.get("x-shopify-topic") ?? "";
   const id = req.headers.get("x-shopify-webhook-id") ?? req.headers.get("x-shopify-event-id") ?? "";

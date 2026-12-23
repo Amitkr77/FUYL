@@ -90,27 +90,27 @@ export function createSampleDb(now: Date): Db {
     {
       version: 1, id: STANDARD_PLAN_ID, name: "FUYL Standard", categories: [], payoutFrequency: "monthly",
       products: [
-        { product: "complete", feeType: "percent", own: 10, fuylLead: 8, repeat: { kind: "same" }, codeRequired: false },
-        { product: "shaker", feeType: "flat", own: 20, fuylLead: 15, repeat: { kind: "first_only" }, codeRequired: true },
+        { product: "complete", feeType: "percent", own: 10, fuylLead: 10, repeat: { kind: "same" }, codeRequired: false },
+        { product: "shaker", feeType: "flat", own: 20, fuylLead: 20, repeat: { kind: "first_only" }, codeRequired: true },
       ],
-      feeType: "percent", flatFee: 0, ownPercent: 10, fuylLeadPercent: 8, repeat: { kind: "same" }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
+      feeType: "percent", flatFee: 0, ownPercent: 10, fuylLeadPercent: 10, repeat: { kind: "same" }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
     },
     // Earlier per-profession plans: the sample experts below are still on them.
     {
       version: 1, id: "plan-nutri", name: "Nutritionist Standard", categories: [], payoutFrequency: "monthly",
       products: [
-        { product: "complete", feeType: "percent", own: 10, fuylLead: 8, repeat: { kind: "same" }, codeRequired: false },
-        { product: "shaker", feeType: "flat", own: 20, fuylLead: 15, repeat: { kind: "first_only" }, codeRequired: true },
+        { product: "complete", feeType: "percent", own: 10, fuylLead: 10, repeat: { kind: "same" }, codeRequired: false },
+        { product: "shaker", feeType: "flat", own: 20, fuylLead: 20, repeat: { kind: "first_only" }, codeRequired: true },
       ],
-      feeType: "percent", flatFee: 0, ownPercent: 10, fuylLeadPercent: 8, repeat: { kind: "same" }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
+      feeType: "percent", flatFee: 0, ownPercent: 10, fuylLeadPercent: 10, repeat: { kind: "same" }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
     },
     {
       version: 1, id: "plan-trainer", name: "Trainer Standard", categories: [], payoutFrequency: "monthly",
       products: [
-        { product: "complete", feeType: "percent", own: 8, fuylLead: 6, repeat: { kind: "none_after", months: 6 }, codeRequired: false },
-        { product: "shaker", feeType: "flat", own: 20, fuylLead: 15, repeat: { kind: "first_only" }, codeRequired: true },
+        { product: "complete", feeType: "percent", own: 8, fuylLead: 8, repeat: { kind: "none_after", months: 6 }, codeRequired: false },
+        { product: "shaker", feeType: "flat", own: 20, fuylLead: 20, repeat: { kind: "first_only" }, codeRequired: true },
       ],
-      feeType: "percent", flatFee: 0, ownPercent: 8, fuylLeadPercent: 6, repeat: { kind: "none_after", months: 6 }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
+      feeType: "percent", flatFee: 0, ownPercent: 8, fuylLeadPercent: 8, repeat: { kind: "none_after", months: 6 }, customerDiscountPercent: 10, holdDays: 7, minPayout: 500,
     },
     {
       version: 1, id: "plan-doctor", name: "Doctor · separate terms", categories: [], feeType: "flat", flatFee: 0, ownPercent: 0, fuylLeadPercent: 0,

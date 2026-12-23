@@ -23,8 +23,8 @@ describe("commissionFor", () => {
     expect(commissionFor(plan, { source: "link", isRepeat: false, netValue: 1349 })).toBe(135);
   });
 
-  it("pays the lower rate on FUYL leads", () => {
-    expect(commissionFor(plan, { source: "fuyl_lead", isRepeat: false, netValue: 1349 })).toBe(108);
+  it("pays FUYL leads the same customer rate, even on an older plan that had a separate lead rate", () => {
+    expect(commissionFor(plan, { source: "fuyl_lead", isRepeat: false, netValue: 1349 })).toBe(135);
   });
 
   it("pays only the flat fee on flat plans", () => {
@@ -76,8 +76,8 @@ describe("product-wise commission", () => {
     expect(r.total).toBe(140);
   });
 
-  it("uses the FUYL-lead rate on consultation leads, and doesn't need the code there", () => {
-    expect(orderCommission(p, { source: "fuyl_lead", isRepeat: false, netValue: 1800, lines }).total).toBe(80 + 30);
+  it("pays consultation leads the same rate, and doesn't need the code there", () => {
+    expect(orderCommission(p, { source: "fuyl_lead", isRepeat: false, netValue: 1800, lines }).total).toBe(100 + 40);
   });
 
   it("pays nothing on a code-required product when the code wasn't used", () => {
@@ -94,7 +94,7 @@ describe("product-wise commission", () => {
   });
 
   it("reads older plans as one FUYL Complete+ block", () => {
-    expect(planProducts(plan)).toEqual([{ product: "complete", feeType: "percent", own: 10, fuylLead: 8, repeat: { kind: "same" }, codeRequired: false }]);
+    expect(planProducts(plan)).toEqual([{ product: "complete", feeType: "percent", own: 10, fuylLead: 10, repeat: { kind: "same" }, codeRequired: false }]);
     expect(orderCommission(plan, { source: "code", isRepeat: false, netValue: 1000, product: "FUYL Shaker Bottle" }).total).toBe(0);
   });
 });

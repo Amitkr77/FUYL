@@ -60,7 +60,7 @@ export async function seed(opts: { reset?: boolean; sample?: boolean } = {}) {
   if (!sample) return;
 
   // Sample admins (development only: real admins are added with `npm run admin:create`).
-  if (!(await AdminModel.estimatedDocumentCount())) {
+  if (!(await AdminModel.countDocuments())) {
     await AdminModel.insertMany([
       { _id: "adm-ops", name: "Riya (FUYL ops)", phone: "+919876500009", email: "ops@example.com", role: "super_admin", active: true },
       { _id: "adm-team", name: "Arun (FUYL team)", phone: "+919876500008", email: "team@example.com", role: "admin", active: true },
@@ -68,7 +68,7 @@ export async function seed(opts: { reset?: boolean; sample?: boolean } = {}) {
     console.log("seed: admins: super admin 98765 00009, admin 98765 00008");
   }
 
-  if (await ExpertModel.estimatedDocumentCount()) {
+  if (await ExpertModel.countDocuments()) {
     console.log("seed: experts exist, sample data skipped (use --reset to start over)");
     return;
   }

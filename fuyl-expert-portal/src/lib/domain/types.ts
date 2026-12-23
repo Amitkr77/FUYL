@@ -74,12 +74,12 @@ export interface ProductTerms {
   product: ProductId;
   /** Flat fee (₹ per unit sold) or % of the line's value. */
   feeType: "flat" | "percent";
-  /** On the expert's own clients (code or link): ₹ per unit or %. */
+  /** On every customer order (code, link or FUYL Free Consultation lead): ₹ per unit or %. */
   own: number;
-  /** On FUYL Free Consultation leads: ₹ per unit or %. */
+  /** Older plans had a separate FUYL-lead rate. Now always equal to `own` and not used for commission. */
   fuylLead: number;
   repeat: RepeatRule;
-  /** Own-client orders earn only when the customer applied the expert's discount code. */
+  /** Orders earn only when the customer applied the expert's discount code (FUYL consultation leads are matched by phone or email instead). */
   codeRequired: boolean;
 }
 

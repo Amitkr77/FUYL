@@ -19,6 +19,8 @@ interface ShopifyOrder {
   total_tax?: string;
   current_total_tax?: string;
   taxes_included?: boolean;
+  /** GST on shipping is part of total_tax but shipping isn't part of the commission base. */
+  shipping_lines?: { tax_lines?: { price?: string }[] }[];
   note_attributes?: { name: string; value: string }[];
   landing_site?: string | null;
 }
@@ -78,7 +80,9 @@ export function fromShopify(topic: string, body: Record<string, unknown>): Store
     if (topic === "orders/paid") return null; // orders/create already recorded it (COD included)
     const o = body as unknown as ShopifyOrder;
     const subtotal = num(o.current_subtotal_price ?? o.subtotal_price);
-    const tax = num(o.current_total_tax ?? o.total_tax);
+    // Only the GST inside the products' prices comes off: total_tax also has the GST on shipping, which isn't in the subtotal.
+    const shippingTax = (o.shipping_lines ?? []).reduce((s, l) => s + (l.tax_lines ?? []).reduce((t, x) => t + num(x.price), 0), 0);
+    const tax = Math.max(0, num(o.current_total_tax ?? o.total_tax) - shippingTax);
     const net = o.taxes_included ? subtotal - tax : subtotal;
     const items = o.line_items ?? [];
     const addr = o.shipping_address;

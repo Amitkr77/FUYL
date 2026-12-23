@@ -18,7 +18,7 @@ const TYPES: [ContentItem["type"], string][] = [
   ["carousel", "Carousel (PDF)"],
   ["article", "Article"],
   ["tip", "Quick tip"],
-  ["testimonial", "Client testimonial"],
+  ["testimonial", "Customer testimonial"],
 ];
 
 /** Upload new content, or (with `item`) re-submit content FUYL sent back for changes. */

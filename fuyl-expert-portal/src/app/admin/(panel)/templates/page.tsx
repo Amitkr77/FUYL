@@ -10,7 +10,7 @@ const GROUPS: [string, string][] = [
   ["otp", "Codes"],
   ["visitor", "Visitors"],
   ["expert", "Experts"],
-  ["client", "Experts' clients"],
+  ["client", "Experts' customers"],
   ["admin", "FUYL team alerts"],
 ];
 

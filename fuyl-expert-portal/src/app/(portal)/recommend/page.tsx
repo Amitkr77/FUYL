@@ -7,7 +7,7 @@ import { dayMonth, GOAL_LABEL } from "@/lib/format";
 import { getRecommendContext } from "@/server/queries";
 import { PRODUCT_OPTIONS } from "@/lib/products";
 
-export const metadata: Metadata = { title: "Recommend to a client" };
+export const metadata: Metadata = { title: "Recommend to a customer" };
 
 export default function RecommendPage({ searchParams }: PageProps<"/recommend">) {
   return (
@@ -28,7 +28,7 @@ async function Recommend({ searchParams }: { searchParams: PageProps<"/recommend
 
   return (
     <>
-      <PageHeader eyebrow="FUYL sends your client a WhatsApp with your name, the product link and your code applied." title="Recommend to a client" />
+      <PageHeader eyebrow="FUYL sends your customer a WhatsApp with your name, the product link and your code applied." title="Recommend to a customer" />
       <div className="grid gap-6 xl:grid-cols-[1fr_1.2fr]">
         <Panel>
           <PanelHeader title="Send a recommendation" className="mb-4" />
@@ -38,7 +38,7 @@ async function Recommend({ searchParams }: { searchParams: PageProps<"/recommend
             initialLeadId={typeof sp.lead === "string" ? sp.lead : undefined}
           />
           <p className="mt-5 text-sm text-muted-foreground">
-            We use your client&apos;s number only to send this message and to match their order to you. The message says you are a paid
+            We use your customer&apos;s number only to send this message and to match their order to you. The message says you are a paid
             FUYL partner.
           </p>
         </Panel>

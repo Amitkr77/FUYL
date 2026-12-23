@@ -6,7 +6,7 @@ import { audit } from "./audit";
 import { calendarReady, cancelEvent, createEvent } from "./calendar";
 import { randomToken, sha256 } from "./crypto";
 import { connectDB } from "./db";
-import { assessmentLink, env, productLink } from "./env";
+import { assessmentLink, env, shareLink } from "./env";
 import { notify } from "./messaging";
 import { AdminModel, ExpertModel, PlanModel, RequestModel, TokenModel } from "./models";
 import { plain, plainAll } from "./serialize";
@@ -314,7 +314,7 @@ export async function onCompleted(id: string) {
       feedbackLink: appUrl(`/feedback/${r.id}`),
       code: e.code,
       discount: plan?.customerDiscountPercent ?? 10,
-      link: productLink(e.refSlug),
+      link: shareLink(e.code, e.refSlug),
     },
     { requestId: id, expertId: e.id },
   );

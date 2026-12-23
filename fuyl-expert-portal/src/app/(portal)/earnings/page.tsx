@@ -8,7 +8,7 @@ import { EarningsFilters, RecommendForm, ShareCard } from "@/components/portal/e
 import { buttonVariants } from "@/components/ui/button";
 import { dayMonth, dayMonthLong, inr, monthYear } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { getEarnings, type EarningsSource } from "@/server/queries";
+import { getEarnings } from "@/server/queries";
 import { PRODUCT_OPTIONS } from "@/lib/products";
 
 export const metadata: Metadata = { title: "Earnings and codes" };
@@ -25,8 +25,7 @@ const dash = (n: number) => (n ? inr(n) : "—");
 
 async function Earnings({ searchParams }: { searchParams: PageProps<"/earnings">["searchParams"] }) {
   const sp = await searchParams;
-  const source = (["all", "own", "fuyl"].includes(String(sp.source)) ? sp.source : "all") as EarningsSource;
-  const d = await getEarnings(typeof sp.period === "string" ? sp.period : undefined, source);
+  const d = await getEarnings(typeof sp.period === "string" ? sp.period : undefined, "all");
   const { expert, plan } = d;
   const monthLabel = (m: string) => monthYear(`${m}-15T12:00:00+05:30`);
 
@@ -35,7 +34,7 @@ async function Earnings({ searchParams }: { searchParams: PageProps<"/earnings">
       <PageHeader
         eyebrow={`${plan.name}: ${planSummary(plan)}`}
         title="Earnings and codes"
-        actions={<EarningsFilters month={d.month} source={source} months={d.months.map((m) => ({ value: m, label: monthLabel(m) }))} />}
+        actions={<EarningsFilters month={d.month} months={d.months.map((m) => ({ value: m, label: monthLabel(m) }))} />}
       />
 
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
@@ -80,7 +79,7 @@ async function Earnings({ searchParams }: { searchParams: PageProps<"/earnings">
             title="Day by day"
             aside={
               <a
-                href={`/api/earnings.csv?period=${d.month}&source=${source}`}
+                href={`/api/earnings.csv?period=${d.month}`}
                 className={cn(buttonVariants({ variant: "outline", size: "xl" }), "h-12 rounded-xl border border-forest/25 text-foreground")}
               >
                 Download CSV
@@ -138,7 +137,7 @@ async function Earnings({ searchParams }: { searchParams: PageProps<"/earnings">
             <ShareCard code={expert.code} slug={expert.refSlug} url={d.refUrl} />
           </Panel>
           <Panel>
-            <PanelHeader title="Recommend to a client" className="mb-4" />
+            <PanelHeader title="Recommend to a customer" className="mb-4" />
             <RecommendForm products={PRODUCT_OPTIONS} />
           </Panel>
         </div>

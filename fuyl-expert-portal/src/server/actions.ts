@@ -161,10 +161,10 @@ export async function saveNotes(requestId: string, notes: string): Promise<Actio
 /* ------------------------------ Recommend -------------------------------- */
 
 const recommendSchema = z.object({
-  clientName: z.string().trim().min(2, "Enter the client's name").max(80),
+  clientName: z.string().trim().min(2, "Enter the customer's name").max(80),
   product: z.string().min(1).max(80),
   note: z.string().trim().max(300).optional(),
-  consent: z.literal("on", { error: "Tick that your client agreed to hear from FUYL" }),
+  consent: z.literal("on", { error: "Tick that your customer agreed to hear from FUYL" }),
   leadId: z.string().max(40).optional(),
 });
 

@@ -7,14 +7,14 @@ import { productName } from "./products";
 export const rateText = (t: Pick<ProductTerms, "feeType">, value: number) => (t.feeType === "flat" ? `${inr(value)} per unit sold` : `${value}% of the order value`);
 
 export function repeatText(r: RepeatRule): string {
-  if (r.kind === "first_only") return "One time: the client's first order only";
-  if (r.kind === "none_after") return `Repeat orders for ${r.months} month${r.months === 1 ? "" : "s"} after the client's first order`;
+  if (r.kind === "first_only") return "One time: the customer's first order only";
+  if (r.kind === "none_after") return `Repeat orders for ${r.months} month${r.months === 1 ? "" : "s"} after the customer's first order`;
   if (r.kind === "reduced") return `${r.percent}% on repeat orders`;
   return "Every order, with no time limit";
 }
 
 export const codeText = (t: Pick<ProductTerms, "codeRequired">) =>
-  t.codeRequired ? "Yes: your clients' orders earn only when they use your code" : "No: your code or your link both count";
+  t.codeRequired ? "Yes: orders earn only when the customer uses your code (Free Consultation customers are matched without it)" : "No: your code or your link both count";
 
 export const payoutText = (plan: Pick<CommissionPlan, "payoutFrequency">) => (plan.payoutFrequency === "monthly" || !plan.payoutFrequency ? "Monthly" : plan.payoutFrequency);
 
@@ -23,10 +23,10 @@ export const tdsShort = (tds: { percent: number; threshold: number }) => (tds.pe
 
 const short = (t: Pick<ProductTerms, "feeType">, v: number) => (t.feeType === "flat" ? inr(v) : `${v}%`);
 
-/** One line per plan: "Complete+ 10% own, 8% FUYL leads; Shaker Bottle ₹20 own, ₹15 FUYL leads". */
+/** One line per plan: "Complete+ 10% per order; Shaker Bottle ₹20 per unit". */
 export function planSummary(plan: Pick<CommissionPlan, "products" | "feeType" | "flatFee" | "ownPercent" | "fuylLeadPercent" | "repeat">): string {
   return planProducts(plan)
-    .map((t) => `${productName(t.product).replace(/^FUYL /, "")} ${short(t, t.own)} own, ${short(t, t.fuylLead)} FUYL leads`)
+    .map((t) => `${productName(t.product).replace(/^FUYL /, "")} ${short(t, t.own)} ${t.feeType === "flat" ? "per unit" : "per order"}`)
     .join("; ");
 }
 
@@ -38,7 +38,7 @@ const repeatShort = (r: RepeatRule) =>
 
 /**
  * What differs between a plan and the one it was copied from, one line each:
- * "FUYL Complete+ own clients: 10% → 15%". Empty when they match.
+ * "FUYL Complete+ rate: 10% → 15%". Empty when they match.
  */
 export function planChanges(base: Comparable, plan: Comparable): string[] {
   const out: string[] = [];
@@ -48,17 +48,16 @@ export function planChanges(base: Comparable, plan: Comparable): string[] {
     const name = productName(t.product);
     const b = was.find((x) => x.product === t.product);
     if (!b) {
-      out.push(`${name} added: ${short(t, t.own)} own, ${short(t, t.fuylLead)} FUYL leads`);
+      out.push(`${name} added: ${short(t, t.own)} ${t.feeType === "flat" ? "per unit" : "per order"}`);
       continue;
     }
     if (b.feeType !== t.feeType) out.push(`${name} fee type: ${feeTypeText(b)} → ${feeTypeText(t)}`);
-    if (b.own !== t.own || b.feeType !== t.feeType) out.push(`${name} own clients: ${short(b, b.own)} → ${short(t, t.own)}`);
-    if (b.fuylLead !== t.fuylLead || b.feeType !== t.feeType) out.push(`${name} FUYL leads: ${short(b, b.fuylLead)} → ${short(t, t.fuylLead)}`);
+    if (b.own !== t.own || b.feeType !== t.feeType) out.push(`${name} rate: ${short(b, b.own)} → ${short(t, t.own)}`);
     if (repeatShort(b.repeat) !== repeatShort(t.repeat)) out.push(`${name} repeat orders: ${repeatShort(b.repeat)} → ${repeatShort(t.repeat)}`);
     if (b.codeRequired !== t.codeRequired) out.push(`${name} code required: ${b.codeRequired ? "yes" : "no"} → ${t.codeRequired ? "yes" : "no"}`);
   }
   for (const b of was) if (!now.some((t) => t.product === b.product)) out.push(`${productName(b.product)} removed`);
-  if (base.customerDiscountPercent !== plan.customerDiscountPercent) out.push(`Client discount: ${base.customerDiscountPercent}% → ${plan.customerDiscountPercent}%`);
+  if (base.customerDiscountPercent !== plan.customerDiscountPercent) out.push(`Customer discount: ${base.customerDiscountPercent}% → ${plan.customerDiscountPercent}%`);
   if (base.holdDays !== plan.holdDays) out.push(`Buffer: ${base.holdDays} → ${plan.holdDays} days`);
   if (base.minPayout !== plan.minPayout) out.push(`Minimum payout: ${inr(base.minPayout)} → ${inr(plan.minPayout)}`);
   return out;

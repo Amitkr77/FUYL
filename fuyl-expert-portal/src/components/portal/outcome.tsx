@@ -24,7 +24,7 @@ export function OutcomeButton({ id, name, notes, mode }: { id: string; name: str
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{mode === "log" ? `How did the call with ${name} go?` : `Notes on ${name}`}</DialogTitle>
-            <DialogDescription>Notes are private to you. FUYL never sees client health details without consent.</DialogDescription>
+            <DialogDescription>Notes are private to you. FUYL never sees customer health details without consent.</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             <Label htmlFor={`notes-${id}`}>Private notes</Label>

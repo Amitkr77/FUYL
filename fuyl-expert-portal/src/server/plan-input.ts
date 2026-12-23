@@ -16,8 +16,7 @@ const num = (label: string) =>
 
 const productSchema = z.object({
   feeType: z.enum(["flat", "percent"]),
-  own: num("the rate for your own clients").pipe(z.number().min(0, "Rates can't be negative")),
-  fuylLead: num("the rate for FUYL leads").pipe(z.number().min(0, "Rates can't be negative")),
+  own: num("the rate per customer order").pipe(z.number().min(0, "Rates can't be negative")),
   repeatKind: z.enum(["same", "first_only", "none_after"]),
   months: z.coerce.number().min(0).max(60),
   codeRequired: z.boolean(),
@@ -25,7 +24,7 @@ const productSchema = z.object({
 
 /** The terms that apply to every product. */
 export const sharedTermsSchema = z.object({
-  customerDiscountPercent: num("the client discount").pipe(z.number().min(0, "The client discount can't be negative.").max(50, "The client discount can be at most 50%.")),
+  customerDiscountPercent: num("the customer discount").pipe(z.number().min(0, "The customer discount can't be negative.").max(50, "The customer discount can be at most 50%.")),
   holdDays: num("the buffer").pipe(z.number().refine((n) => [7, 10, 15].includes(n), "The buffer is 7, 10 or 15 days.")),
   minPayout: num("the minimum payout").pipe(z.number().min(0, "The minimum payout can't be negative.").max(100000, "The minimum payout can be at most ₹1,00,000.")),
 });
@@ -37,14 +36,14 @@ export function productsFrom(form: FormData): ProductTerms[] | string {
     const info = PRODUCTS.find((x) => x.id === id);
     if (!info) continue;
     const g = (k: string) => form.get(`p_${id}_${k}`);
-    const p = productSchema.safeParse({ feeType: g("feeType"), own: g("own"), fuylLead: g("fuylLead"), repeatKind: g("repeatKind"), months: g("months") ?? 0, codeRequired: g("codeRequired") === "on" });
+    const p = productSchema.safeParse({ feeType: g("feeType"), own: g("own"), repeatKind: g("repeatKind"), months: g("months") ?? 0, codeRequired: g("codeRequired") === "on" });
     if (!p.success) return `${info.name}: ${p.error.issues[0]?.message ?? "check the values"}`;
     const v = p.data;
     const max = v.feeType === "flat" ? 10_000 : 50;
-    if (v.own > max || v.fuylLead > max) return `${info.name}: ${v.feeType === "flat" ? "a flat fee can be at most ₹10,000 a unit" : "a rate can be at most 50%"}.`;
+    if (v.own > max) return `${info.name}: ${v.feeType === "flat" ? "a flat fee can be at most ₹10,000 a unit" : "a rate can be at most 50%"}.`;
     if (v.repeatKind === "none_after" && v.months < 1) return `${info.name}: say for how many months repeat orders earn.`;
     const repeat: RepeatRule = v.repeatKind === "none_after" ? { kind: "none_after", months: Math.round(v.months) } : { kind: v.repeatKind };
-    out.push({ product: info.id, feeType: v.feeType, own: v.own, fuylLead: v.fuylLead, repeat, codeRequired: v.codeRequired });
+    out.push({ product: info.id, feeType: v.feeType, own: v.own, fuylLead: v.own, repeat, codeRequired: v.codeRequired });
   }
   return out;
 }
@@ -56,7 +55,7 @@ export function legacyFields(products: ProductTerms[]) {
     feeType: complete?.feeType ?? ("percent" as const),
     flatFee: complete?.feeType === "flat" ? complete.own : 0,
     ownPercent: complete?.feeType === "percent" ? complete.own : 0,
-    fuylLeadPercent: complete?.feeType === "percent" ? complete.fuylLead : 0,
+    fuylLeadPercent: complete?.feeType === "percent" ? complete.own : 0,
     repeat: complete?.repeat ?? ({ kind: "same" } as RepeatRule),
   };
 }

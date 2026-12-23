@@ -19,6 +19,8 @@ const RULE: Record<string, string> = {
   self_order_blocked: "Self-order (blocked)",
   none: "No match",
 };
+/** Where the customer came from. Experts are paid the same rate either way; only admins see this. */
+const CAME_FROM: Record<string, string> = { code: "Expert's customer", link: "Expert's customer", fuyl_lead: "FUYL lead" };
 const STATUS_TONE: Record<string, Tone> = { pending: "pending", approved: "approved", paid: "solid", reversed: "danger", unattributed: "neutral" };
 
 export default function OrdersPage(props: PageProps<"/admin/orders">) {
@@ -94,7 +96,7 @@ async function Orders({ searchParams }: { searchParams: PageProps<"/admin/orders
           <p className="py-6 text-center text-muted-foreground">No orders match.</p>
         ) : (
           <div className="overflow-x-auto">
-<table className="w-full min-w-[960px]">
+<table className="w-full min-w-[1080px]">
             <thead>
               <tr className="border-b border-line">
                 <th className={th}>Order</th>
@@ -103,6 +105,7 @@ async function Orders({ searchParams }: { searchParams: PageProps<"/admin/orders
                 <th className={th}>Product</th>
                 <th className={`${th} text-right`}>Net</th>
                 <th className={th}>Expert</th>
+                <th className={th}>Customer from</th>
                 <th className={th}>Rule</th>
                 <th className={`${th} text-right`}>Commission</th>
                 <th className={th}>Status</th>
@@ -135,6 +138,7 @@ async function Orders({ searchParams }: { searchParams: PageProps<"/admin/orders
                       <span className="text-muted-foreground">—</span>
                     )}
                   </td>
+                  <td className={td}>{o.source ? CAME_FROM[o.source] : <span className="text-muted-foreground">—</span>}</td>
                   <td className={td}>
                     {RULE[o.rule ?? "none"] ?? o.rule}
                     {o.code ? <span className="block font-mono text-[13px] text-muted-foreground">{o.code}</span> : null}

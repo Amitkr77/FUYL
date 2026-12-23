@@ -4,8 +4,8 @@
  *
  * Each product has its own block in the plan: a flat fee per unit sold, or a
  * % of the line's value (after discount, excluding GST and shipping), with
- * separate rates for the expert's own clients and FUYL leads, a repeat rule
- * and whether the discount code must be used. Returns, refunds and RTO
+ * one rate for every customer (the expert's own or a FUYL Free Consultation
+ * lead), a repeat rule and whether the discount code must be used. Returns, refunds and RTO
  * reverse the commission.
  */
 import type { CommissionPlan, CommissionStatus, Order, OrderLine, ProductTerms } from "./domain/types";
@@ -25,7 +25,7 @@ export function planProducts(plan: Pick<CommissionPlan, "products" | "feeType" |
       product: "complete",
       feeType: flat ? "flat" : "percent",
       own: flat ? plan.flatFee : plan.ownPercent,
-      fuylLead: flat ? plan.flatFee : plan.fuylLeadPercent,
+      fuylLead: flat ? plan.flatFee : plan.ownPercent,
       repeat: plan.repeat,
       codeRequired: false,
     },
@@ -49,7 +49,8 @@ export interface CommissionInput {
 export function lineCommission(t: ProductTerms, line: { units: number; netValue: number }, order: CommissionInput, firstOrderAt?: Date): number {
   const codeUsed = order.codeUsed ?? order.source === "code";
   if (order.source !== "fuyl_lead" && t.codeRequired && !codeUsed) return 0;
-  let rate = order.source === "fuyl_lead" ? t.fuylLead : t.own;
+  // One rate for every customer. Where the customer came from is kept on the order for admins, not priced differently.
+  let rate = t.own;
   if (order.isRepeat) {
     if (t.repeat.kind === "first_only") return 0;
     if (t.repeat.kind === "none_after" && firstOrderAt && order.placedAt) {

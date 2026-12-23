@@ -1,10 +1,12 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-export function Logo({ tagline = "Expert portal", inline = false, className }: { tagline?: string; inline?: boolean; className?: string }) {
+/** The FUYL wordmark (with "Longer · Stronger · You"), and which part of FUYL this is. `light` is for dark backgrounds. */
+export function Logo({ tagline = "Expert portal", inline = false, light = false, className }: { tagline?: string; inline?: boolean; light?: boolean; className?: string }) {
   return (
-    <div className={cn(inline ? "flex items-baseline gap-4" : "flex flex-col gap-1", className)}>
-      <span className="text-[26px] leading-none font-bold tracking-[0.16em]">FUYL</span>
-      {tagline ? <span className="text-[13px] font-medium opacity-60">{tagline}</span> : null}
+    <div className={cn(inline ? "flex items-center gap-3" : "flex flex-col gap-2", className)}>
+      <Image src={light ? "/logo-white.png" : "/logo.png"} alt="FUYL" width={600} height={285} priority className={cn("w-auto self-start object-contain", inline ? "h-10" : "h-14")} />
+      {tagline ? <span className={cn("text-[13px] font-medium opacity-60", inline && "border-l border-current/30 pl-3")}>{tagline}</span> : null}
     </div>
   );
 }

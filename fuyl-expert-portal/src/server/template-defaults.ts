@@ -145,7 +145,7 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
   "expert.welcome.email": em({
     description: "Expert: approved, with code and link",
     subject: "Welcome to FUYL Experts, {{name}}",
-    body: "Hi {{name}},\n\nYou're approved. Your clients get {{discount}}% off FUYL Complete+ with your code {{code}}, or through your link {{link}}.\n\nYour commission plan: {{planName}}.\n\nSign in to your portal: {{portalLink}}\n\nTeam FUYL",
+    body: "Hi {{name}},\n\nYou're approved. Your customers get {{discount}}% off FUYL Complete+ with your code {{code}}, or through your link {{link}}.\n\nYour commission plan: {{planName}}.\n\nSign in to your portal: {{portalLink}}\n\nTeam FUYL",
   }),
   "expert.changes_requested.whatsapp": wa({
     description: "Expert: FUYL asks for changes to the application",
@@ -190,9 +190,9 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
     body: "Hi {{name}},\n\nYour content \"{{title}}\" is now {{status}}.\n\n{{comment}}\n\nSee it in your portal: {{portalLink}}\n\nTeam FUYL",
   }),
 
-  /* ------------------------------- Client --------------------------------- */
+  /* ------------------------------- Customer -------------------------------- */
   "client.recommendation.whatsapp": wa({
-    description: "Client: an expert recommends FUYL (code applied)",
+    description: "Customer: an expert recommends FUYL (code applied)",
     providerName: "fuyl_recommendation",
     body: "Hi {{clientName}}, {{expertName}} recommends {{product}} for you.\n\nTheir note: {{note}}\n\nOrder with {{discount}}% off. Code {{code}} is already applied: {{link}}\n\nYour expert is a paid FUYL partner.",
     params: ["clientName", "expertName", "product", "note", "discount", "code", "link"],

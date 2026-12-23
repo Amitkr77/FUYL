@@ -37,7 +37,7 @@ function Step({ state, title, children }: { state: "done" | "now" | "next"; titl
 }
 
 const AFTER = [
-  ["Your code and link", "Share them with clients; they get a discount and you earn on every order."],
+  ["Your code and link", "Share them with customers; they get a discount and you earn on every order."],
   ["Free Consultation leads", "FUYL sends you people who booked a free call, matched to your profession and languages."],
   ["Earnings", "See each order and its commission; payouts land monthly."],
   ["Content", "Send recipes, posts and videos for FUYL to feature."],
@@ -80,7 +80,7 @@ async function Welcome() {
           {e.proposedCode ? (
             <>
               <p className="mt-4 rounded-2xl bg-forest px-5 py-4 text-center font-mono text-[26px] font-semibold tracking-wider text-white">{e.proposedCode}</p>
-              <p className="mt-3 text-[15px] text-muted-foreground">It goes live in the FUYL store once you&apos;re approved. Clients who use it get their discount, and the order is credited to you.</p>
+              <p className="mt-3 text-[15px] text-muted-foreground">It goes live in the FUYL store once you&apos;re approved. Customers who use it get their discount, and the order is credited to you.</p>
             </>
           ) : (
             <p className="mt-3 text-[15px] text-muted-foreground">FUYL creates your code when you&apos;re approved.</p>
@@ -89,7 +89,7 @@ async function Welcome() {
 
         <section className="glass rounded-[20px] p-6 sm:p-7">
           <h2 className="text-[21px] font-semibold">Get to know what you&apos;ll recommend</h2>
-          <p className="mt-2 text-[16px] text-muted-foreground">Try it the way your clients will.</p>
+          <p className="mt-2 text-[16px] text-muted-foreground">Try it the way your customers will.</p>
           <div className="mt-5 space-y-3">
             <a href={productUrl()} target="_blank" rel="noopener" className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white/70 px-5 py-4 text-[16px] font-medium hover:border-pine">
               <span>

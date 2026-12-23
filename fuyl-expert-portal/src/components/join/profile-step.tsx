@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Dumbbell, HeartPulse, MessageSquareText, PersonStanding, Soup, Sparkles, Stethoscope, type LucideIcon } from "lucide-react";
+import { Dumbbell, HeartPulse, MessageSquareText, PersonStanding, Soup, Sparkles, Stethoscope, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSafeTransition } from "@/components/use-action";
@@ -126,38 +126,20 @@ function Chips({ options, value, onChange, label, disabled }: { options: string[
   );
 }
 
-const PARTNER_GETS = [
-  "Your own discount code for your clients",
-  "A referral link to the FUYL Complete+ page",
-  "An earnings dashboard with every order and payout",
-  "Content uploads, reviewed and shared by FUYL",
-];
-
 const KEEP_READY = ["PAN card and Aadhaar card", "Your qualification or certificate, if you have one", "Bank account or UPI ID for payouts"];
 
 const AFTER_APPLYING = [
-  "Check the commercials and partner agreement, and propose changes if you'd like",
+  "Check the terms and conditions, and propose changes if you'd like",
   "FUYL reviews your application within 2 working days",
   "You're approved, or FUYL asks for changes with a note",
   "Your code and link go live and you start earning",
 ];
 
-/** Beside the signup: what every partner gets and what to keep ready. The same for every profession. */
+/** Beside the signup: what to keep ready and what happens next. The same for every profession. */
 export function JoinGuide({ current }: { current?: Profession }) {
   return (
     <aside className="h-fit glass space-y-6 rounded-[20px] p-6 sm:p-7">
       <section>
-        <h2 className="mb-3 text-[20px] font-semibold">Every FUYL partner gets</h2>
-        <ul className="space-y-2.5 text-[16px]">
-          {PARTNER_GETS.map((x) => (
-            <li key={x} className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-pine" aria-hidden />
-              {x}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="border-t border-line pt-5">
         <h2 className="mb-3 text-[17px] font-semibold">Keep these ready</h2>
         <ul className="list-disc space-y-1.5 pl-5 text-[15px] text-muted-foreground">
           {KEEP_READY.map((x) => (

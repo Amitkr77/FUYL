@@ -5,7 +5,7 @@ vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("./db", () => ({ connectDB: async () => {} }));
 vi.mock("./session", () => ({}));
 vi.mock("./email-verify", () => ({}));
-vi.mock("./env", () => ({ env: () => ({ STORE_URL: "https://store.example/" }), productLink: (slug: string) => `https://store.example/products/fuyl-complete?ref=${slug}` }));
+vi.mock("./env", () => ({ env: () => ({ STORE_URL: "https://store.example/" }), shareLink: (code: string | undefined, slug: string) => (code ? `https://store.example/discount/${code}` : `https://store.example/products/fuyl-complete?ref=${slug}`) }));
 
 // What the mocked collections return, set per test.
 const db = vi.hoisted(() => ({
@@ -22,7 +22,7 @@ vi.mock("./models", () => ({
 }));
 vi.mock("./settings", () => ({ getSettings: async () => ({ tdsPercent: 2, tdsThreshold: 20000, payoutDay: 7, holdDays: 7 }) }));
 
-const { leadPool, refLink, wallet } = await import("./queries");
+const { leadPool, wallet } = await import("./queries");
 
 const hours = { weekly: { mon: [{ start: "10:00", end: "12:00" }] }, overrides: [] };
 const base = { status: "active", profession: "nutritionist", consultationsOptIn: true, availability: { acceptingConsultations: true, ...hours } } as never;
@@ -46,12 +46,6 @@ describe("leadPool", () => {
   it("counts extra hours on a single date as open hours", () => {
     const availability = { acceptingConsultations: true, weekly: {}, overrides: [{ kind: "extra", windows: [{ start: "10:00", end: "11:00" }] }] };
     expect(pool({ availability }).inPool).toBe(true);
-  });
-});
-
-describe("refLink", () => {
-  it("is the expert's product-page link", () => {
-    expect(refLink("ananya")).toBe("https://store.example/products/fuyl-complete?ref=ananya");
   });
 });
 

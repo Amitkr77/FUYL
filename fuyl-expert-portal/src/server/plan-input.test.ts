@@ -10,10 +10,10 @@ const complete = { p_complete_feeType: "percent", p_complete_own: "12", p_comple
 
 describe("productsFrom", () => {
   it("reads a product block", () => {
-    expect(productsFrom(form({ products: "complete", ...complete }))).toEqual([{ product: "complete", feeType: "percent", own: 12, fuylLead: 8, repeat: { kind: "same" }, codeRequired: false }]);
+    expect(productsFrom(form({ products: "complete", ...complete }))).toEqual([{ product: "complete", feeType: "percent", own: 12, fuylLead: 12, repeat: { kind: "same" }, codeRequired: false }]);
   });
   it("refuses an empty rate instead of saving 0", () => {
-    expect(productsFrom(form({ products: "complete", ...complete, p_complete_own: "" }))).toMatch(/Enter the rate for your own clients/);
+    expect(productsFrom(form({ products: "complete", ...complete, p_complete_own: "" }))).toMatch(/Enter the rate per customer order/);
   });
   it("refuses negative and too-high rates", () => {
     expect(productsFrom(form({ products: "complete", ...complete, p_complete_own: "-1" }))).toMatch(/negative/);
