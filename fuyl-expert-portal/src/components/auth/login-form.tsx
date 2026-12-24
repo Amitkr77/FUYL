@@ -46,7 +46,7 @@ export function LoginForm({ next, admin = false }: { next?: string; admin?: bool
         <div className="space-y-2">
           <Label htmlFor="phone" className="text-[16px]">Mobile number</Label>
           <Input id="phone" type="tel" inputMode="tel" autoComplete="tel" autoFocus required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98765 43210" className={inputCls} />
-          <p className="text-sm text-muted-foreground">We&apos;ll send a 6-digit code on WhatsApp. New here? The same step creates your expert account.</p>
+          <p className="text-sm text-muted-foreground">We&apos;ll send a 6-digit code on WhatsApp.{admin ? null : " New here? The same step creates your expert account."}</p>
         </div>
         <Button type="submit" size="xl" disabled={sending} className="h-14 w-full rounded-xl text-[17px]">
           {sending ? "Sending…" : "Send code"}

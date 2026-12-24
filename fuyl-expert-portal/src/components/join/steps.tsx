@@ -19,7 +19,7 @@ const inputCls = "h-14 rounded-xl bg-white/70 px-4 text-[17px]";
 
 export function StepCard({ title, intro, children }: { title: string; intro?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="glass rounded-[20px] p-6 sm:p-7">
+    <section className="glass rounded-[20px] p-4 sm:p-7">
       <h2 className="text-[21px] font-semibold">{title}</h2>
       {intro ? <p className="mt-2 max-w-3xl text-[16px] text-muted-foreground">{intro}</p> : null}
       <div className="mt-6">{children}</div>

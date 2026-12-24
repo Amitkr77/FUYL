@@ -5,7 +5,8 @@ import { z } from "zod";
 import { orderCommission } from "@/lib/commission";
 import type { AdminUser, CommissionPlan, ContentStatus, DocumentType, Expert, ExpertStatus, OrderLine, Settings } from "@/lib/domain/types";
 import { STANDARD_PLAN_ID } from "@/lib/products";
-import { missing, planTermsPending } from "@/lib/signup";
+import { missing } from "@/lib/signup";
+import { planChanges } from "@/lib/plan-text";
 import { CLAIMS_CHECKLIST } from "@/lib/content";
 import { toE164 } from "@/lib/phone";
 import { variablesOf } from "@/lib/templates";
@@ -177,28 +178,6 @@ export async function setExpertStatus(id: string, status: Extract<ExpertStatus, 
   const calls = status === "active" ? 0 : await RequestModel.countDocuments({ expertId: id, status: { $in: ["requested", "reassigned", "rescheduled", "confirmed"] }, slotStart: { $gte: new Date() } });
   const callsNote = calls ? ` They still have ${calls} upcoming consultation${calls === 1 ? "" : "s"}; reassign ${calls === 1 ? "it" : "them"} in the queue.` : "";
   return ok(`${e.fullName} is now ${label}.${sync ? syncMessage(sync) : ""}${callsNote}`);
-}
-
-export async function assignPlan(expertId: string, planId: string): Promise<ActionResult> {
-  const e = await expertById(expertId);
-  if (!e) return fail("Expert not found.");
-  // Commercials are locked once an expert is approved: only a super admin can move them.
-  const approved = Boolean(e.code);
-  const a = await guard(approved ? "super_admin" : "admin");
-  if (!isAdmin(a)) return approved ? fail(`${e.fullName} is approved, so their commercials are locked. Only a super admin can change them.`) : a;
-  const plan = await PlanModel.findById(planId).lean<{ _id: string; name: string; terms?: string; termsVersion?: number; customFor?: string }>();
-  if (!plan) return fail("Plan not found.");
-  if (plan.customFor && plan.customFor !== expertId) return fail(`${plan.name} was made for another expert.`);
-  if (e.commissionPlanId === planId) return fail(`${e.fullName} is already on ${plan.name}.`);
-  await ExpertModel.updateOne({ _id: expertId }, { $set: { commissionPlanId: planId } });
-  if (!approved) await refreshProposedCode(expertId);
-  await audit({ actor: a.id, action: "expert.plan_assigned", object: expertId, before: { plan: e.commissionPlanId }, after: { plan: planId } });
-  const sync = e.code ? await syncExpertCodes(expertId) : null;
-  const held = planTermsPending(e, { id: plan._id, terms: plan.terms, termsVersion: plan.termsVersion });
-  if (held) await notifyPlanTerms([expertId], plan.name, plan.termsVersion ?? 1);
-  return ok(
-    `${plan.name} applies to ${e.fullName}'s new orders. Earlier orders keep their commission.${held ? " Their payouts wait until they accept this plan's terms; they've been asked to." : ""}${sync ? syncMessage(sync) : ""}`,
-  );
 }
 
 export async function addExtraCode(expertId: string, raw: string): Promise<ActionResult> {
@@ -460,31 +439,63 @@ export async function savePlan(form: FormData): Promise<ActionResult> {
 }
 
 /**
- * Give one expert their own copy of their plan, so their commercials can be
- * adjusted without changing anyone else's. Any admin while the application is
- * open; a super admin once they're approved.
+ * FUYL changes one expert's commercials from their profile. The values are
+ * kept on that expert only (never shown as a plan). While the application is
+ * open, the expert hasn't agreed to these numbers: their acceptance is
+ * cleared and the application goes back to them, listing what changed, to
+ * accept. Once approved, a super admin's change applies to new orders.
  */
-export async function adjustForExpert(expertId: string): Promise<ActionResult> {
+export async function editExpertCommercials(expertId: string, form: FormData): Promise<ActionResult> {
+  await connectDB();
   const e = await ExpertModel.findById(expertId).lean<Expert & { _id: string }>();
   if (!e) return fail("Expert not found.");
   const open = ["draft", "under_review", "changes_requested"].includes(e.status);
   const a = await guard(open ? "admin" : "super_admin");
   if (!isAdmin(a)) return open ? a : fail("This expert is approved, so their commercials are locked. Only a super admin can change them.");
-  const current = await PlanModel.findById(e.commissionPlanId ?? STANDARD_PLAN_ID).lean();
-  if (!current) return fail("There are no standard commercials yet. Set them up in Commission plans first.");
-  const base = plain<CommissionPlan>(current);
-  if (base.customFor === expertId) return ok("This expert already has their own plan. Use Edit commercials.");
-  const id = newId("plan");
-  const { id: _old, ...rest } = base;
-  void _old;
-  await PlanModel.create({ ...rest, _id: id, name: `${base.name} (${e.fullName})`.slice(0, 80), categories: [], customFor: expertId, basePlanId: base.id, version: 1, termsVersion: base.termsVersion ?? 0 });
-  const set: Record<string, unknown> = { commissionPlanId: id };
-  // Terms they already accepted on the plan this copies carry over.
-  if (e.planTerms?.planId === base.id) set.planTerms = { ...e.planTerms, planId: id };
-  await ExpertModel.updateOne({ _id: expertId }, { $set: set });
+  const shared = sharedTermsSchema.safeParse(Object.fromEntries(form));
+  if (!shared.success) return fail(shared.error.issues[0]?.message ?? "Check the values.");
+  const products = productsFrom(form);
+  if (typeof products === "string") return fail(products);
+  if (!products.length) return fail("Include at least one product.");
+  const note = String(form.get("note") ?? "").trim().slice(0, 1000);
+
+  const currentDoc = await PlanModel.findById(e.commissionPlanId ?? STANDARD_PLAN_ID).lean();
+  if (!currentDoc) return fail("There are no standard commercials yet. Set them up in Commission plans first.");
+  const current = plain<CommissionPlan>(currentDoc);
+  const body = { products, payoutFrequency: "monthly" as const, ...legacyFields(products), ...shared.data };
+  const changes = planChanges(current, { ...current, ...body });
+  if (!changes.length) return ok("Nothing changed.");
+
+  const own = current.customFor === expertId;
+  let planId = current.id;
+  if (own) {
+    await PlanVersionModel.create({ _id: newId("plv"), planId, version: current.version ?? 1, plan: currentDoc, changedBy: a.id, changedAt: new Date() });
+    await PlanModel.updateOne({ _id: planId }, { $set: { ...body, version: (current.version ?? 1) + 1, adjustedAt: new Date() }, $unset: { proposedAt: 1 } });
+  } else {
+    planId = newId("plan");
+    const { id: _old, proposedAt: _p, adjustedAt: _a, ...rest } = current;
+    void _old;
+    void _p;
+    void _a;
+    await PlanModel.create({ ...rest, ...body, _id: planId, name: `${current.name} (${e.fullName || "expert"})`.slice(0, 80), categories: [], customFor: expertId, basePlanId: current.id, version: 1, adjustedAt: new Date() });
+    await ExpertModel.updateOne({ _id: expertId }, { $set: { commissionPlanId: planId } });
+  }
+  await audit({ actor: a.id, action: "expert.commercials_edited", object: expertId, before: { planId: current.id, plan: currentDoc }, after: { planId, ...body, note } });
+
+  if (!open) {
+    if (current.customerDiscountPercent !== body.customerDiscountPercent) await syncExpertCodes(expertId);
+    return ok(`Saved. ${e.fullName}'s new commercials apply to new orders; earlier orders keep their commission.`);
+  }
+  await ExpertModel.updateOne({ _id: expertId }, { $unset: { agreementVersion: 1, agreementAcceptedAt: 1, planTerms: 1, acceptedPlan: 1 } });
   await refreshProposedCode(expertId);
-  await audit({ actor: a.id, action: "plan.adjusted_for_expert", object: expertId, before: { planId: base.id }, after: { planId: id } });
-  return ok(`${e.fullName} now has their own copy of ${base.name}. Use Edit commercials to change it.`);
+  if (e.status === "draft") return ok("Saved. They haven't sent their application yet, so they'll see these commercials when they accept.");
+  const reviewNote = `FUYL updated your commission: ${changes.join("; ")}.${note ? ` ${note}` : ""} Please check it and accept the agreement again.`.slice(0, 1000);
+  await ExpertModel.updateOne({ _id: expertId }, { $set: { status: "changes_requested", reviewNote } });
+  await audit({ actor: a.id, action: "expert.changes_requested", object: expertId, after: { note: reviewNote } });
+  const v = { name: e.fullName.split(" ")[0], note: reviewNote, portalLink: appUrl("/join") };
+  await notify("expert.changes_requested.whatsapp", e.phone, v, { expertId });
+  await notify("expert.changes_requested.email", e.email, v, { expertId });
+  return ok("Saved and sent back to the expert to check and accept.");
 }
 
 /** Ask experts to accept a plan's terms (new plan, or the terms changed). Their payouts wait until they do. */

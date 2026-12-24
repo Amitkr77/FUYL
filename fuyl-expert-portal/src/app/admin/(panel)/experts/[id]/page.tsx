@@ -5,11 +5,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminProfileEditor, PlanAndCodes, ReviewActions, StatusActions, VerifyToggle } from "@/components/admin/expert-actions";
 import { STATUS_TONE, statusLabel } from "@/components/admin/experts-table";
-import { ActButton, KV } from "@/components/admin/ui";
-import { PlanForm } from "@/components/admin/plan-form";
+import { KV } from "@/components/admin/ui";
+import { ExpertCommercialsForm } from "@/components/admin/expert-commercials-form";
 import { TextDiffView } from "@/components/admin/text-diff-view";
 import { Commercials } from "@/components/commercials";
-import { adjustForExpert } from "@/server/admin-actions";
 import { PayoutSummaryView } from "@/components/join/steps";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, Stat, td, th } from "@/components/kit";
 import { AcceptingToggle, AvailabilityTarget, BookingRules, Overrides, WeeklySchedule } from "@/components/portal/availability";
@@ -134,9 +133,9 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
               <ul className="divide-y divide-line">
                 {d.documents.map((doc) => (
                   <li key={doc.id} className="flex flex-wrap items-center gap-3 py-3">
-                    <span className="min-w-0 flex-1">
-                      <span className="font-semibold">{DOC_LABEL[doc.type]}</span>
-                      <a href={`/api/admin/documents/${doc.id}`} className="ml-2 text-pine hover:underline">
+                    <span className="min-w-[12rem] flex-1">
+                      <span className="block font-semibold">{DOC_LABEL[doc.type]}</span>
+                      <a href={`/api/admin/documents/${doc.id}`} className="break-all text-pine hover:underline">
                         {doc.filename}
                       </a>
                     </span>
@@ -169,7 +168,7 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
 
         <div className="space-y-6">
           <Panel>
-            <PanelHeader title="Commercials" aside={commercials ? `${commercials.name} · v${commercials.version ?? 1}` : undefined} />
+            <PanelHeader title="Commercials" aside={commercials ? (own ? (commercials.proposedAt ? "Proposed by the expert" : "Changed for this expert") : "FUYL standard") : undefined} />
             <p className="mb-4 text-[15px]">
               {e.code ? (
                 <>
@@ -202,6 +201,19 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                 <p className="mt-2 text-sm">Approving puts them on these terms. To ask for different terms, use Request changes with a note.</p>
               </div>
             ) : null}
+            {own && commercials?.adjustedAt && !commercials.proposedAt && !approved ? (
+              <div className="mb-4 rounded-xl border border-line bg-dusk p-4 text-[15px] text-dusk-ink">
+                <p className="font-semibold">Changed by FUYL on {dayMonthLong(commercials.adjustedAt)}</p>
+                {changes.length ? (
+                  <ul className="mt-2 list-disc space-y-1 pl-5">
+                    {changes.map((c) => (
+                      <li key={c}>{c}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="mt-2 text-sm">{e.agreementVersion ? "They've accepted these terms." : "Waiting for the expert to check and accept these terms."}</p>
+              </div>
+            ) : null}
             {agreedOther ? (
               <p className="mb-4 rounded-xl bg-ember-wash p-3 text-[15px] text-ember-ink">
                 These commercials changed after the expert accepted the agreement (they agreed to version {lastAcceptance?.planVersion ?? 1}). Use Request changes so they can accept the current terms.
@@ -211,15 +223,8 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {!canChangeCommercials ? (
                 <p className="text-sm text-muted-foreground">Locked since they were approved and agreed. Only a super admin can change them.</p>
-              ) : commercials?.customFor === e.id ? (
-                <PlanForm plan={commercials} label="Edit commercials" />
               ) : commercials ? (
-                <ActButton
-                  action={adjustForExpert.bind(null, e.id)}
-                  confirm={`Give ${e.fullName || "this expert"} their own copy of ${commercials.name}, so you can change their commercials without affecting anyone else?`}
-                >
-                  Adjust for this expert
-                </ActButton>
+                <ExpertCommercialsForm expertId={e.id} name={e.fullName} plan={commercials} open={!approved} submitted={["under_review", "changes_requested"].includes(e.status)} />
               ) : null}
               {approved && canChangeCommercials ? <span className="text-sm text-ember-ink">They&apos;re approved: changes apply to new orders and are logged.</span> : null}
             </div>
@@ -233,7 +238,7 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                 <Stat label="Converted" value={stats.completed ? `${Math.round((stats.converted / stats.completed) * 100)}%` : "—"} sub={`${stats.converted} of ${stats.completed} completed`} />
               </div>
               <Panel>
-                <PanelHeader title="Plan and codes" aside={d.plan ? `${d.plan.name} · v${d.plan.version ?? 1}` : undefined} />
+                <PanelHeader title="Codes" />
                 {d.plan?.terms?.trim() ? (
                   <p className={d.termsPending ? "mb-4 rounded-xl bg-ember-wash p-3 text-[15px] text-ember-ink" : "mb-4 text-[15px] text-muted-foreground"}>
                     {d.termsPending
@@ -241,7 +246,7 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                       : `Accepted the ${d.plan.name} plan terms (version ${e.planTerms?.termsVersion ?? 1})${e.planTerms?.acceptedAt ? ` on ${dayMonthLong(e.planTerms.acceptedAt)}` : ""}.`}
                   </p>
                 ) : null}
-                <PlanAndCodes expert={e} plans={plans} sync={d.codeSync} shopify={d.shopify} locked={!canChangeCommercials} />
+                <PlanAndCodes expert={e} sync={d.codeSync} shopify={d.shopify} />
                 <p className="mt-4 text-sm text-muted-foreground">
                   Link: {shareLink(e.code, e.refSlug ?? "").replace(/^https?:\/\//, "")} · {stats.content} approved content items ·{" "}
                   <Link href={`/admin/orders?expert=${e.id}`} className="text-pine hover:underline">

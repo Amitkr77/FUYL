@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PlanForm } from "@/components/admin/plan-form";
 import { Commercials } from "@/components/commercials";
-import Link from "next/link";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, td, th } from "@/components/kit";
 import { dayMonthLong } from "@/lib/format";
 import { STANDARD_PLAN_ID } from "@/lib/products";
@@ -24,6 +23,8 @@ async function Plans() {
   const superAdmin = admin.role === "super_admin";
   const names = new Map(plans.map((p) => [p.id, p.name]));
   const standard = plans.find((p) => p.id === STANDARD_PLAN_ID);
+  // Changes to one expert's terms are on their profile and in the audit log, not here.
+  const standardHistory = history.filter((h) => h.planId === STANDARD_PLAN_ID);
   return (
     <>
       <PageHeader
@@ -33,7 +34,7 @@ async function Plans() {
       {!superAdmin ? <p className="mb-4 rounded-xl bg-dusk p-4 text-[15px] text-dusk-ink">Only a super admin can change plans.</p> : null}
       <h2 className="mb-3 text-[19px] font-semibold">Standard commercials</h2>
       <p className="mb-4 max-w-3xl text-[15px] text-muted-foreground">
-        Every new expert, in any profession, starts from these. They can change any value to propose their own, and you approve it or send the application back. Changing the standard doesn&apos;t change anyone already approved.
+        Every new expert starts from these. They can propose different values, and you approve, send the application back, or change their commercials on their profile. Changing the standard doesn&apos;t change anyone already approved.
       </p>
       {standard ? (
         <div className="mb-10 max-w-3xl space-y-3">
@@ -59,36 +60,10 @@ async function Plans() {
           ) : null}
         </div>
       )}
-      {plans.some((p) => p.customFor) ? (
-        <>
-          <h2 className="mb-1 text-[19px] font-semibold">Plans for one expert</h2>
-          <p className="mb-3 max-w-3xl text-[15px] text-muted-foreground">Each approved expert keeps the commercials they were approved on, so editing the standard never changes theirs.</p>
-          <Panel className="mb-8">
-            <ul className="divide-y divide-line">
-              {plans
-                .filter((p) => p.customFor)
-                .map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[15px]">
-                    <span className="min-w-0">
-                      <Link href={`/admin/experts/${p.customFor}`} className="font-medium text-pine hover:underline">
-                        {p.ownerName ?? p.name}
-                      </Link>
-                      <span className="block text-muted-foreground">{planSummary(p)}; {p.customerDiscountPercent}% customer discount</span>
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <Pill tone={p.proposedAt ? "pending" : "neutral"}>{p.proposedAt ? "Proposed by the expert" : p.basePlanId === STANDARD_PLAN_ID ? "From the standard" : "Adjusted by FUYL"}</Pill>
-                      <Pill tone="neutral">v{p.version ?? 1}</Pill>
-                    </span>
-                  </li>
-                ))}
-            </ul>
-          </Panel>
-        </>
-      ) : null}
       <Panel>
         <PanelHeader title="Change history" aside="Earlier versions, newest first" />
-        {history.length === 0 ? (
-          <p className="py-4 text-muted-foreground">No plan has been edited yet.</p>
+        {standardHistory.length === 0 ? (
+          <p className="py-4 text-muted-foreground">The standard hasn&apos;t been edited yet.</p>
         ) : (
           <div className="overflow-x-auto">
 <table className="w-full min-w-[640px]">
@@ -101,7 +76,7 @@ async function Plans() {
               </tr>
             </thead>
             <tbody>
-              {history.map((h) => (
+              {standardHistory.map((h) => (
                 <tr key={h.id} className="border-b border-line last:border-0">
                   <td className={td}>{names.get(h.planId) ?? h.plan.name}</td>
                   <td className={td}>v{h.version}</td>

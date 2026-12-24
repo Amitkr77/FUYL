@@ -20,8 +20,8 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         {error.digest ? <p className="mt-2 text-xs text-muted-foreground">Reference: {error.digest}</p> : null}
         <div className="mt-5 flex justify-center gap-2">
           <Button onClick={() => reset()}>Try again</Button>
-          <Link href="/" className={buttonVariants({ variant: "outline" })}>
-            Go to home page
+          <Link href="/join" className={buttonVariants({ variant: "outline" })}>
+            Back to your application
           </Link>
         </div>
       </Panel>

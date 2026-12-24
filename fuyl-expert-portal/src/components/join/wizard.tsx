@@ -133,6 +133,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
           phoneMasked={maskPhone(expert.phone)}
           locked={locked}
           onAccepted={() => router.refresh()}
+          onContinue={() => go(3)}
         />
       ) : null}
 
@@ -192,9 +193,15 @@ export function JoinWizard({ data }: { data: SignupData }) {
           <Button variant="outline" size="xl" onClick={() => go(step - 1)} className="rounded-xl">
             Back
           </Button>
-          <Button size="xl" onClick={() => go(step + 1)} className="rounded-xl">
-            Next
-          </Button>
+          {step === 2 && m.agreement.length && !locked ? (
+            <Button variant="ghost" size="xl" onClick={() => go(step + 1)} className="rounded-xl text-muted-foreground">
+              Skip for now
+            </Button>
+          ) : (
+            <Button size="xl" onClick={() => go(step + 1)} className="rounded-xl">
+              Next
+            </Button>
+          )}
         </div>
       ) : null}
     </>

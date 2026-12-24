@@ -44,6 +44,17 @@ export function proxy(req: NextRequest) {
   const blocked = sitePassword(req);
   if (blocked) return blocked;
   const { pathname } = req.nextUrl;
+  // The bare address is for customers arriving from fuyl.in: straight to the booking form (UTM tags kept).
+  // Signed-in experts go to their dashboard, which sends anyone not yet approved on to their application.
+  // Temporary, so browsers don't remember it if this changes.
+  if (pathname === "/") {
+    const url = req.nextUrl.clone();
+    if (req.cookies.get(SESSION_COOKIE)?.value) {
+      url.pathname = "/dashboard";
+      url.search = "";
+    } else url.pathname = "/book";
+    return NextResponse.redirect(url, 307);
+  }
   const isAdmin = under(pathname, "/admin") || pathname.startsWith("/api/admin/");
   if (!isAdmin && !SIGNED_IN.some((p) => under(pathname, p))) return NextResponse.next();
   return signedIn(req, isAdmin);

@@ -299,7 +299,7 @@ export async function saveMyCommercials(form: FormData): Promise<ActionResult> {
   await refreshProposedCode(e.id);
   const { ip } = await requestMeta();
   await audit({ actor: e.id, action: "plan.proposed_by_expert", object: e.id, before: own ?? (base ? { planId: base.id } : undefined), after: body, ip });
-  return done(wasAccepted ? "Commercials saved. Please accept the agreement again with these terms." : "Commercials saved. FUYL reviews them with your application.");
+  return done(wasAccepted ? "Request sent. Please accept the agreement again with these terms." : "Request sent. FUYL reviews it with your application.");
 }
 
 /** Drop the expert's proposed commercials and go back to the standard terms. */

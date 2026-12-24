@@ -104,6 +104,8 @@ export interface CommissionPlan {
   basePlanId?: string;
   /** On a plan for one expert: when the expert last changed it themselves (their proposal for FUYL to review). */
   proposedAt?: string;
+  /** On a plan for one expert: when FUYL last changed it from the expert's profile (they accept it again before approval). */
+  adjustedAt?: string;
   /** How often payouts run. Monthly for now. */
   payoutFrequency?: "monthly";
   /** Older single-product fields, kept in step with the FUYL Complete+ block. */

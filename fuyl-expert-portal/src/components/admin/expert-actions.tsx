@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { CodeSyncRow } from "@/server/shopify-discounts";
 import { useAction } from "@/components/use-action";
 import { ProfileForm, type ProfileInitial } from "@/components/join/profile-step";
@@ -14,7 +13,6 @@ import {
   addExtraCode,
   adminSaveProfile,
   approveExpert,
-  assignPlan,
   markCodeCreated,
   removeExtraCode,
   requestChanges,
@@ -24,7 +22,6 @@ import {
 } from "@/server/admin-actions";
 import { ActButton, AskButton } from "./ui";
 
-const selectCls = "w-full [&_select]:h-11 [&_select]:rounded-xl [&_select]:bg-white [&_select]:pl-4 [&_select]:text-[15px]";
 
 export function ReviewActions({ expert, plans, defaultPlanId, canApprove }: { expert: Expert; plans: CommissionPlan[]; defaultPlanId?: string; canApprove: boolean }) {
   // They're approved on the commission they accepted; to change it, the application goes back to them.
@@ -111,26 +108,10 @@ const SYNC_TONE = {
   not_configured: "bg-ember-soft text-ember-ink",
 } as const;
 
-export function PlanAndCodes({ expert, plans, sync = [], shopify = false, locked = false }: { expert: Expert; plans: CommissionPlan[]; sync?: CodeSyncRow[]; shopify?: boolean; locked?: boolean }) {
-  const [planId, setPlanId] = useState(expert.commissionPlanId ?? "");
+export function PlanAndCodes({ expert, sync = [], shopify = false }: { expert: Expert; sync?: CodeSyncRow[]; shopify?: boolean }) {
   const { pending, run } = useAction();
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-60 flex-1 space-y-1.5">
-          <Label htmlFor="plan">Commission plan</Label>
-          <NativeSelect id="plan" value={planId} onChange={(e) => setPlanId(e.target.value)} className={selectCls}>
-            {plans.map((p) => (
-              <NativeSelectOption key={p.id} value={p.id}>
-                {p.name} (v{p.version ?? 1})
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <Button variant="outline" disabled={pending || locked || planId === expert.commissionPlanId} onClick={() => run(() => assignPlan(expert.id, planId))}>
-          Assign
-        </Button>
-      </div>
       <div>
         <p className="mb-2 text-[15px] font-semibold">Codes</p>
         <div className="flex flex-wrap items-center gap-2">

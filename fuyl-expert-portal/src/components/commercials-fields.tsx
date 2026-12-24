@@ -11,7 +11,10 @@ import type { ProductId } from "@/lib/products";
 
 export const field = "h-11 w-full rounded-xl border border-line bg-white/70 px-3 text-[15px]";
 
-export function Num({ name, label, value, suffix, step = "1" }: { name: string; label: string; value: number; suffix?: string; step?: string }) {
+/** A one-line plain explanation under a field. */
+export const Hint = ({ children }: { children: React.ReactNode }) => <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">{children}</span>;
+
+export function Num({ name, label, value, suffix, step = "1", hint }: { name: string; label: string; value: number; suffix?: string; step?: string; hint?: React.ReactNode }) {
   return (
     <label className="text-[14px]">
       <span className="mb-1 block text-muted-foreground">
@@ -19,6 +22,7 @@ export function Num({ name, label, value, suffix, step = "1" }: { name: string; 
         {suffix ? ` (${suffix})` : ""}
       </span>
       <input name={name} type="number" min={0} step={step} defaultValue={value} className={field} required />
+      {hint ? <Hint>{hint}</Hint> : null}
     </label>
   );
 }
@@ -67,8 +71,9 @@ export function ProductBlock({ id, name, initial }: { id: ProductId; name: strin
                 <option value="percent">% of the order value</option>
                 <option value="flat">Flat fee per unit</option>
               </select>
+              <Hint>A fixed amount for each unit sold, or a share of what the customer pays.</Hint>
             </label>
-            <Num name={f("own")} label="Per customer order" suffix={unit} value={t.own} step={feeType === "flat" ? "1" : "0.5"} />
+            <Num name={f("own")} label="Per customer order" suffix={unit} value={t.own} step={feeType === "flat" ? "1" : "0.5"} hint={feeType === "flat" ? "What you earn for each unit a customer buys." : "Your share of the order, after the customer's discount, without GST or shipping."} />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-[14px]">
@@ -78,15 +83,19 @@ export function ProductBlock({ id, name, initial }: { id: ProductId; name: strin
                 <option value="first_only">One time (first order only)</option>
                 <option value="none_after">For a set time</option>
               </select>
+              <Hint>Whether you also earn when the same customer orders again.</Hint>
             </label>
             {repeat === "none_after" ? (
               <Num name={f("months")} label="For how long" suffix="months" value={t.repeat.kind === "none_after" ? t.repeat.months : 6} />
             ) : (
               <input type="hidden" name={f("months")} value={0} />
             )}
-            <label className="flex items-center gap-2 self-end pb-2.5 text-[15px] sm:col-span-1">
-              <input type="checkbox" name={f("codeRequired")} defaultChecked={t.codeRequired} />
-              Discount code required to earn
+            <label className="flex items-start gap-2 pt-6 text-[15px] sm:col-span-1">
+              <input className="mt-1" type="checkbox" name={f("codeRequired")} defaultChecked={t.codeRequired} />
+              <span>
+                Discount code required to earn
+                <Hint>On: the order counts only if the customer uses your code. Off: your code or your link both count.</Hint>
+              </span>
             </label>
           </div>
         </div>
@@ -103,7 +112,7 @@ export function SharedTermsFields({ plan }: { plan: Pick<CommissionPlan, "custom
     <fieldset className="space-y-3">
       <legend className="mb-2 text-[15px] font-semibold">For all products</legend>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Num name="customerDiscountPercent" label="Customer discount" suffix="%" value={plan.customerDiscountPercent} step="0.5" />
+        <Num name="customerDiscountPercent" label="Customer discount" suffix="%" value={plan.customerDiscountPercent} step="0.5" hint="What your customers save when they use your code." />
         <label className="text-[14px]">
           <span className="mb-1 block text-muted-foreground">Payout frequency</span>
           <select name="payoutFrequency" defaultValue="monthly" className={field}>
@@ -117,8 +126,9 @@ export function SharedTermsFields({ plan }: { plan: Pick<CommissionPlan, "custom
             <option value="10">10 days</option>
             <option value="15">15 days</option>
           </select>
+          <Hint>How long after delivery before the commission is final, in case the customer returns the order.</Hint>
         </label>
-        <Num name="minPayout" label="Minimum payout" suffix="₹" value={plan.minPayout} />
+        <Num name="minPayout" label="Minimum payout" suffix="₹" value={plan.minPayout} hint="FUYL pays once you've earned at least this much. Less carries over to next month." />
       </div>
       <p className="text-sm text-muted-foreground">TDS (rate and the ₹ threshold) is set once for everyone by FUYL.</p>
     </fieldset>

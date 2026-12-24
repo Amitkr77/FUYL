@@ -183,6 +183,7 @@ const PlanSchema = schema(
     customFor: { type: String, index: true },
     basePlanId: String,
     proposedAt: Date,
+    adjustedAt: Date,
     payoutFrequency: String,
     customerDiscountPercent: Number,
     holdDays: Number,
