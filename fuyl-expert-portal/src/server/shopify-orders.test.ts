@@ -72,13 +72,20 @@ describe("eventsOf", () => {
 });
 
 describe("syncShopifyOrders", () => {
-  it("falls back to order-only fields when customer data is refused", async () => {
-    state.deny = [/customerJourneySummary/, /shippingAddress/];
+  it("keeps email and phone when only the customer record and addresses are refused", async () => {
+    state.deny = [/customer \{/];
     state.pages = [[order()]];
     const r = await syncShopifyOrders({ days: 7 });
-    expect(r).toMatchObject({ ok: true, seen: 1, added: 1, credited: 1, limited: true });
-    // The readability check, then the three field levels.
+    expect(r).toMatchObject({ ok: true, seen: 1, added: 1, credited: 1, limited: false });
+    // The readability check, two refused levels, then email + phone + journey.
     expect(state.calls).toHaveLength(4);
+    expect(state.calls.at(-1)).toMatch(/email phone customerJourneySummary/);
+  });
+  it("falls back to order-only fields when contact details are refused too", async () => {
+    state.deny = [/customer \{/, /email/];
+    state.pages = [[order({ legacyResourceId: "5002", name: "#5002" })]];
+    const r = await syncShopifyOrders({ days: 7 });
+    expect(r).toMatchObject({ ok: true, seen: 1, limited: true });
   });
   it("treats an empty search as 'not allowed' when a plain read is refused", async () => {
     state.deny = [/orders\(first: 1\)/];

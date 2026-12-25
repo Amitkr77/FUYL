@@ -50,7 +50,9 @@ const CUSTOMER = `email phone customer { firstName } shippingAddress { firstName
 const JOURNEY = `customerJourneySummary { lastVisit { landingPage } }`;
 
 /** Richest first; a level Shopify refuses (ACCESS_DENIED) falls back to the next. */
-const LEVELS = [`${BASE} ${CUSTOMER} ${JOURNEY}`, `${BASE} ${CUSTOMER}`, BASE];
+/** Email and phone on the order itself: allowed with protected customer data, without read_customers or address access. */
+const CONTACT = `email phone`;
+const LEVELS = [`${BASE} ${CUSTOMER} ${JOURNEY}`, `${BASE} ${CUSTOMER}`, `${BASE} ${CONTACT} ${JOURNEY}`, `${BASE} ${CONTACT}`, BASE];
 let level = 0;
 
 /** Shopify's message when the app isn't approved to read orders at all. */
@@ -182,7 +184,7 @@ export async function syncShopifyOrders({ days = 60, actor = "system", maxOrders
     out.ok = false;
     out.error = err instanceof Error ? err.message : String(err);
   }
-  out.limited = level > 0;
+  out.limited = level === LEVELS.length - 1; // no email or phone: matched on codes and links only
   await audit({ actor, action: "shopify.orders_synced", object: "shopify", after: { days, ...out } });
   return out;
 }
