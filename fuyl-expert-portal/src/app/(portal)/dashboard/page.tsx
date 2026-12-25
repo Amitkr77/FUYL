@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PhotoField } from "@/components/join/photo-field";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton, Pill, Panel, PanelHeader, Stat, td, th, type Tone } from "@/components/kit";
@@ -42,6 +43,18 @@ async function Dashboard() {
   const data = await getDashboard();
   return (
     <>
+      {data.expert.welcomeHeldAt ? (
+        <p role="status" className="mb-6 rounded-2xl bg-ember-wash px-5 py-4 text-[16px] text-ember-ink">
+          <span className="font-semibold">Your code {data.expert.code} is being set up in the FUYL store.</span> Please wait before sharing it. We&apos;ll message you on WhatsApp as soon as it works.
+        </p>
+      ) : null}
+      {data.expert.photoAt ? null : (
+        <section className="glass mb-6 rounded-2xl px-5 pt-5 pb-1">
+          <h2 className="mb-1 text-[18px] font-semibold">Add your profile photo</h2>
+          <p className="mb-4 text-[15px] text-muted-foreground">Every FUYL expert now has a profile photo. Add a clear, recent photo of your face so the FUYL team can put a face to your name.</p>
+          <PhotoField src="/api/photo" />
+        </section>
+      )}
       <div className="hidden lg:block">
         <Desktop d={data} />
       </div>

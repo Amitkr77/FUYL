@@ -4,6 +4,7 @@ import { ResendVerification } from "@/components/portal/resend-verify";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill } from "@/components/kit";
+import { PhotoField } from "@/components/join/photo-field";
 import { ReacceptAgreement } from "@/components/portal/reaccept";
 import { RaiseQuery } from "@/components/portal/raise-query";
 import { PayoutSummaryView } from "@/components/join/steps";
@@ -89,6 +90,7 @@ async function Profile() {
       <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-[1.4fr_1fr]">
         <Panel>
           <PanelHeader title="Public profile" />
+          <PhotoField src="/api/photo" photoAt={e.photoAt} editable={!e.photoAt || Boolean(openUntil)} />
           <dl className="divide-y divide-line">
             <Row k="Name" v={e.fullName} />
             <Row k="Profession" v={professionName(e)} />

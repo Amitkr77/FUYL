@@ -165,6 +165,10 @@ export interface Expert {
   /** Set when FUYL turned the application down (status "suspended" without ever being approved). */
   rejectedAt?: string;
   approvedAt?: string;
+  /** Approved, but the welcome message waits until their code is live in Shopify. */
+  welcomeHeldAt?: string;
+  /** When the profile photo was last uploaded (the image itself is served from /api/photo). */
+  photoAt?: string;
   agreementVersion?: string;
   agreementAcceptedAt?: string;
   /** The plan terms the expert last accepted. */

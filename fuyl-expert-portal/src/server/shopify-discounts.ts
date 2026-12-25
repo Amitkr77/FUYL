@@ -167,6 +167,11 @@ export async function syncExpertCodes(expertId: string): Promise<{ synced: numbe
       await DiscountCodeModel.updateOne({ _id: old._id }, { $set: { status: "failed", error: `Delete: ${lastError}`.slice(0, 500), updatedAt: now }, $inc: { attempts: 1 } });
     }
   }
+  // A welcome message held at approval goes out once the main code is live.
+  if (synced) {
+    const { releaseHeldWelcome } = await import("./welcome");
+    await releaseHeldWelcome(expertId).catch((err) => console.error("[welcome]", err));
+  }
   return { synced, failed, configured, error: lastError };
 }
 

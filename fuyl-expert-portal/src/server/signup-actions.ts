@@ -128,6 +128,41 @@ export async function uploadDocument(form: FormData): Promise<ActionResult> {
   return done("Uploaded");
 }
 
+/* ---------------------------- Profile photo ------------------------------ */
+
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Upload or replace the profile photo: while applying, or as an approved expert. Approved experts
+ * add their first photo any time; replacing it follows the usual lock (Raise a query, or edits unlocked).
+ */
+export async function uploadPhoto(form: FormData): Promise<ActionResult> {
+  const e = await requireExpert();
+  if (isLive(e) ? Boolean(e.photoAt) && !unlocked(e) : !EDITABLE.includes(e.status)) return { ok: false, error: isLive(e) ? LIVE_LOCKED : LOCKED };
+  if (!(await rateLimitShared(`photo:${e.id}`, 20, 60 * 60_000)).ok) return { ok: false, error: "Too many uploads. Please try again later." };
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a photo." };
+  if (file.size > PHOTO_MAX_BYTES) return { ok: false, error: "Photos can be up to 5 MB." };
+  const data = Buffer.from(await file.arrayBuffer());
+  const contentType = sniffType(data.subarray(0, 16));
+  if (!contentType || contentType === "application/pdf") return { ok: false, error: "Upload a JPG, PNG or WebP photo." };
+
+  await connectDB();
+  let stored: StoredFile;
+  try {
+    stored = await putFile(data, "photo", contentType, { expertId: e.id, kind: "photo" });
+  } catch (err) {
+    console.error("[files] photo upload failed", err);
+    return { ok: false, error: "The upload didn't go through. Please try again." };
+  }
+  const before = await ExpertModel.findById(e.id).select("+photo").lean<{ photo?: StoredFile }>();
+  await ExpertModel.updateOne({ _id: e.id }, { $set: { photo: { ...stored, contentType, size: data.length }, photoAt: new Date() } });
+  await deleteFile(before?.photo);
+  const { ip } = await requestMeta();
+  await audit({ actor: e.id, action: "expert.photo_uploaded", object: e.id, after: { size: data.length, contentType }, ip });
+  return done("Photo saved");
+}
+
 export async function deleteDocument(id: string): Promise<ActionResult> {
   const e = await draftExpert();
   if ("error" in e) return { ok: false, error: e.error };

@@ -76,6 +76,11 @@ const ExpertSchema = schema(
     statusNote: String,
     rejectedAt: Date,
     approvedAt: Date,
+    /** Approved, but the welcome message waits until their code is live in Shopify. */
+    welcomeHeldAt: Date,
+    /** Profile photo: where it's stored (never sent to the browser) and when it last changed. */
+    photo: { type: new Schema({ fileId: Schema.Types.ObjectId, storage: Schema.Types.Mixed, contentType: String, size: Number }, { _id: false }), select: false },
+    photoAt: Date,
     agreementVersion: String,
     agreementAcceptedAt: Date,
     planTerms: Schema.Types.Mixed,

@@ -4,7 +4,7 @@ const SESSION_COOKIE = "fuyl_expert_sid";
 const ADMIN_COOKIE = "fuyl_admin_sid";
 
 /** Paths that need a session cookie (see the gate below). /join is open: signed out, it starts with the mobile number step. */
-const SIGNED_IN = ["/dashboard", "/consultations", "/earnings", "/recommend", "/content", "/profile", "/api/documents", "/api/earnings.csv"];
+const SIGNED_IN = ["/dashboard", "/consultations", "/earnings", "/recommend", "/content", "/profile", "/api/documents", "/api/photo", "/api/earnings.csv"];
 const under = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(prefix + "/");
 
 /** Machine callers that bring their own secret, so the demo password must not block them. */

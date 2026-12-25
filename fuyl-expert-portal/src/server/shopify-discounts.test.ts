@@ -14,6 +14,8 @@ vi.mock("./db", () => ({ connectDB: async () => {} }));
 vi.mock("./env", () => ({
   env: () => (db.configured ? { SHOPIFY_STORE_DOMAIN: "fuyl-test.myshopify.com", SHOPIFY_ADMIN_TOKEN: "shpat_test", SHOPIFY_API_VERSION: "2026-10" } : { SHOPIFY_API_VERSION: "2026-10" }),
 }));
+const released = vi.hoisted(() => ({ ids: [] as string[] }));
+vi.mock("./welcome", () => ({ releaseHeldWelcome: async (id: string) => void released.ids.push(id) }));
 vi.mock("./settings", () => ({ loadSettings: async () => ({ shopifyAutoCodes: db.auto }) }));
 vi.mock("./models", () => {
   const lean = <T>(v: T) => ({ lean: async () => v });
@@ -54,6 +56,7 @@ beforeEach(() => {
   db.configured = true;
   db.auto = true;
   calls = [];
+  released.ids = [];
   reply = okFor;
   db.plans.set("plan_diet", { _id: "plan_diet", customerDiscountPercent: 10 });
   db.experts.set("exp_1", { _id: "exp_1", fullName: "Ananya Rao", status: "active", code: "ANANYA10", extraCodes: [], commissionPlanId: "plan_diet" });
@@ -118,6 +121,15 @@ describe("syncExpertCodes", () => {
     expect(db.codes.get("ANANYA10")?.shopifyId).toBe("gid://shopify/DiscountCodeNode/99");
   });
 
+  it("releases a held welcome message once the code is created, not when it fails", async () => {
+    db.experts.set("exp_w", { _id: "exp_w", fullName: "Asha Rao", status: "active", code: "FENRASHA10", commissionPlanId: "plan_diet" });
+    reply = () => ({ discountCodeBasicCreate: { codeDiscountNode: null, userErrors: [{ message: "Access denied" }] } });
+    await syncExpertCodes("exp_w");
+    expect(released.ids).toEqual([]);
+    reply = okFor;
+    await syncExpertCodes("exp_w");
+    expect(released.ids).toEqual(["exp_w"]);
+  });
   it("records a failure for the cron retry and says so", async () => {
     reply = () => ({ discountCodeBasicCreate: { codeDiscountNode: null, userErrors: [{ field: ["percentage"], message: "Value is invalid" }] } });
     const r = await syncExpertCodes("exp_1");

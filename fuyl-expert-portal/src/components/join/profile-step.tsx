@@ -16,6 +16,7 @@ import { YEARS } from "@/lib/signup";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/server/actions";
 import { saveProfile } from "@/server/signup-actions";
+import { PhotoField } from "./photo-field";
 
 interface ProfessionInfo {
   icon: LucideIcon;
@@ -184,7 +185,8 @@ export type ProfileInitial = Pick<
   | "website"
   | "consultationsOptIn"
   | "status"
->;
+> &
+  Partial<Pick<Expert, "id" | "photoAt">>;
 
 /**
  * The profile form. `mode="join"` is signup step 1 (profession can change);
@@ -306,6 +308,7 @@ export function ProfileForm({
           <input type="hidden" name="professionOther" value={profession === "other" ? professionOther : ""} />
           <input type="hidden" name="specialisations" value={specs.join("|")} />
           <input type="hidden" name="languages" value={langs.join("|")} />
+          <PhotoField src={mode === "admin" ? `/api/admin/photos/${initial.id}` : "/api/photo"} photoAt={initial.photoAt} editable={mode !== "admin" && !locked} />
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="fullName" className="text-[16px] font-semibold">Full name</Label>

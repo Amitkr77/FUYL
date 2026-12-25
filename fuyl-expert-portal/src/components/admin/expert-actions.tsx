@@ -147,6 +147,11 @@ export function PlanAndCodes({ expert, sync = [], shopify = false }: { expert: E
               Sync codes
             </Button>
           </div>
+          {expert.welcomeHeldAt ? (
+            <p className="mb-3 rounded-xl bg-ember-wash p-3 text-sm text-ember-ink">
+              Welcome message held: it goes out automatically once {expert.code} is live in Shopify{shopify ? " (Sync codes, or the daily retry)" : " (tick it off below after creating it)"}.
+            </p>
+          ) : null}
           {!shopify ? (
             <p className="text-sm text-muted-foreground">
               Codes are created in Shopify by hand (automatic creation is off in Settings). Create each code at the plan&apos;s customer discount, then tick it off here.

@@ -4,6 +4,7 @@ import { missing, planTermsPending, requiredDocs } from "./signup";
 
 const expert = {
   fullName: "Ananya Rao",
+  photoAt: "2026-12-01T00:00:00.000Z",
   dateOfBirth: "1990-04-12",
   gender: "female" as const,
   email: "a@example.com",
@@ -38,6 +39,10 @@ describe("missing", () => {
     expect(m.documents).toEqual(["aadhaar card"]);
     expect(m.agreement).toHaveLength(1);
     expect(m.complete).toBe(false);
+  });
+  it("needs a profile photo", () => {
+    const m = missing({ expert: { ...expert, photoAt: undefined }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" });
+    expect(m.profile).toEqual(["profile photo"]);
   });
   it("needs the email confirmed", () => {
     const m = missing({ expert: { ...expert, emailVerifiedAt: undefined }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" });

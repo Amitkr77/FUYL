@@ -19,7 +19,7 @@ import { newId } from "./crypto";
 import { codeTaken, freeCode, refreshProposedCode, refreshProposedCodes } from "./expert-codes";
 import { codeCandidates } from "@/lib/codes";
 import { connectDB } from "./db";
-import { env, shareLink } from "./env";
+import { env } from "./env";
 import { notify, retryFailed, templateById } from "./messaging";
 import {
   AdminModel,
@@ -128,11 +128,11 @@ export async function approveExpert(id: string, input: { planId: string; code?: 
   // Create the code in Shopify before the welcome message tells them to share it.
   const sync = await syncExpertCodes(id);
 
-  const link = shareLink(code, refSlug).replace(/^https?:\/\//, "");
-  const v = { name: e.fullName.split(" ")[0], code, link, portalLink: appUrl("/dashboard"), discount: plan.customerDiscountPercent, planName: plan.name };
-  await notify("expert.welcome.whatsapp", e.phone, v, { expertId: id });
-  await notify("expert.welcome.email", e.email, v, { expertId: id });
-  return ok(`${e.fullName} approved with code ${code}. Welcome messages sent.${syncMessage(sync)}`);
+  // The welcome tells them to share the code, so it waits until the code works in Shopify.
+  const { welcomeOrHold } = await import("./welcome");
+  if (await welcomeOrHold(id)) return ok(`${e.fullName} approved with code ${code}. Welcome messages sent.${syncMessage(sync)}`);
+  const why = sync.configured ? `Shopify couldn't create it yet (${sync.error ?? "unknown error"}). Fix that, then use Sync codes on their page` : "Create it in Shopify by hand, then tick it off on their page";
+  return ok(`${e.fullName} approved with code ${code}. The welcome message is held until the code is live in Shopify: ${why}. It goes out automatically then.`);
 }
 
 export async function requestChanges(id: string, note: string): Promise<ActionResult> {
@@ -198,7 +198,9 @@ export async function markCodeCreated(expertId: string, code: string): Promise<A
   if (!isAdmin(a)) return a;
   if (!(await markCodeManual(expertId, code))) return fail("Code not found. Use Sync codes first.");
   await audit({ actor: a.id, action: "code.created_manually", object: expertId, after: { code } });
-  return ok(`${code} marked as created in Shopify.`);
+  const { releaseHeldWelcome } = await import("./welcome");
+  const sent = await releaseHeldWelcome(expertId);
+  return ok(`${code} marked as created in Shopify.${sent ? " The held welcome message has been sent." : ""}`);
 }
 
 export async function removeExtraCode(expertId: string, code: string): Promise<ActionResult> {
@@ -215,7 +217,7 @@ export async function syncCodesAction(expertId: string): Promise<ActionResult> {
   if (!isAdmin(a)) return a;
   const r = await syncExpertCodes(expertId);
   await audit({ actor: a.id, action: "expert.codes_synced", object: expertId, after: r });
-  if (!r.configured) return fail("Shopify isn't connected. Set SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_TOKEN.");
+  if (!r.configured) return fail("Automatic codes are off or Shopify isn't connected. Create the code in Shopify by hand, then tick it off here.");
   if (r.failed) return fail(`Shopify sync failed: ${r.error}`);
   return ok(r.synced ? `${r.synced} code${r.synced === 1 ? "" : "s"} in sync with Shopify.` : "No codes to sync yet.");
 }

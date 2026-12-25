@@ -19,3 +19,22 @@ export async function fileResponse(file: StoredFile & { filename: string; conten
     },
   });
 }
+
+/** An expert's profile photo, shown inline. The URL carries ?v=<photoAt>, so a cached copy is replaced when it changes. */
+export async function photoResponse(photo: StoredFile & { contentType?: string }) {
+  let data: Buffer;
+  try {
+    data = await readFile(photo);
+  } catch (err) {
+    console.error("[files] photo read failed", err);
+    return new Response("The photo couldn't be loaded.", { status: 502, headers: { "cache-control": "no-store" } });
+  }
+  return new Response(new Uint8Array(data), {
+    headers: {
+      "content-type": photo.contentType ?? "image/jpeg",
+      "content-disposition": "inline",
+      "cache-control": "private, max-age=86400",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}

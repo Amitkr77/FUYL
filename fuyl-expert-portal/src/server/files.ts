@@ -49,7 +49,7 @@ export function sniffMedia(head: Uint8Array): ReturnType<typeof sniffType> | "vi
 }
 
 /** Store a file; returns the fields to save on the document or content record. */
-export async function putFile(data: Buffer, filename: string, contentType: string, metadata: { expertId: string; kind: "document" | "content" }): Promise<StoredFile> {
+export async function putFile(data: Buffer, filename: string, contentType: string, metadata: { expertId: string; kind: "document" | "content" | "photo" }): Promise<StoredFile> {
   if (cloudinaryConfigured()) {
     // The public id carries no name or document type: only the expert id and a random part.
     return { storage: await cloudUpload(data, contentType, `fuyl-expert/${metadata.kind}s/${metadata.expertId}/${randomToken(12)}`) };

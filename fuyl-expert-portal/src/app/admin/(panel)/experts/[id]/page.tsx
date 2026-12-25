@@ -102,6 +102,14 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
 
           <Panel>
             <PanelHeader title="Profile" />
+            {e.photoAt ? (
+              <a href={`/api/admin/photos/${e.id}?v=${encodeURIComponent(e.photoAt)}`} target="_blank" rel="noopener" className="mb-4 inline-block" title="Open the full photo">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a private, session-checked image */}
+                <img src={`/api/admin/photos/${e.id}?v=${encodeURIComponent(e.photoAt)}`} alt={`${e.fullName}'s profile photo`} className="size-28 rounded-full border border-line object-cover" />
+              </a>
+            ) : (
+              <p className="mb-4 text-sm text-muted-foreground">No profile photo yet.</p>
+            )}
             <dl className="divide-y divide-line">
               <KV k="Profession">{professionName(e)}</KV>
               <KV k="Phone">{formatPhone(e.phone)}</KV>

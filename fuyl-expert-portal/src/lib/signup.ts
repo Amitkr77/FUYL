@@ -41,7 +41,7 @@ export function planChangedSinceAccepted(expert: Pick<Expert, "acceptedPlan">, p
 export interface SignupState {
   /** The plan the expert is on, or the standard one; its terms are accepted with the agreement. */
   plan?: (Pick<CommissionPlan, "id" | "terms" | "termsVersion"> & { version?: number }) | null;
-  expert: Pick<Expert, "planTerms" | "fullName" | "dateOfBirth" | "gender" | "professionOther" | "city" | "qualification" | "shortBio" | "languages" | "profession" | "registrationNumber" | "email" | "emailVerifiedAt" | "agreementVersion" | "acceptedPlan">;
+  expert: Pick<Expert, "planTerms" | "fullName" | "photoAt" | "dateOfBirth" | "gender" | "professionOther" | "city" | "qualification" | "shortBio" | "languages" | "profession" | "registrationNumber" | "email" | "emailVerifiedAt" | "agreementVersion" | "acceptedPlan">;
   documents: Pick<ExpertDocument, "type">[];
   payoutMethod?: "upi" | "bank";
   agreementVersion: string;
@@ -52,6 +52,7 @@ export function missing(s: SignupState) {
   const e = s.expert;
   const profile: string[] = [];
   if (!e.fullName) profile.push("full name");
+  if (!e.photoAt) profile.push("profile photo");
   if (e.profession === "other" && !e.professionOther) profile.push("your profession");
   if (!e.dateOfBirth) profile.push("date of birth");
   if (!e.gender) profile.push("gender");
