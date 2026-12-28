@@ -8,7 +8,7 @@ export const AGREEMENT_V1 = {
   _id: "v1.0",
   title: "FUYL Expert Partner Agreement",
   clauses: [
-    { id: "claims", label: "I will make only claims FUYL has approved: no disease, cure or treatment claims, and no product-level outcome promises." },
+    { id: "claims", label: "I will use only claims within FSSAI rules for health supplements, and never say or imply that a FUYL product prevents, treats or cures any disease." },
     { id: "content", label: "FUYL may reuse content I upload on its website, Instagram and ads, with credit, for the uses I tick." },
     { id: "client_data", label: "I won't share a customer's health details with FUYL without that customer's consent." },
     { id: "payouts", label: "Commission is paid monthly after the hold period, less TDS, and is reversed on returns, refunds and RTO." },
