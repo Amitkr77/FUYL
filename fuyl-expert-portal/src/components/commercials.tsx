@@ -56,7 +56,7 @@ export function Commercials({ plan, tds, code }: { plan: CommissionPlan; tds?: {
           ]}
         />
       </section>
-      <p className="text-sm text-muted-foreground">Commission is on the order value after discount, excluding GST and shipping. Products not listed don&apos;t earn commission.</p>
+      <p className="text-sm text-muted-foreground">% commission is on the product price before any discount (the price already includes GST and shipping). Products not listed don&apos;t earn commission.</p>
     </div>
   );
 }
@@ -130,7 +130,7 @@ export function CommissionTable({ plan, tds }: { plan: CommissionPlan; tds?: { p
         ))}
       </dl>
       <p className="text-sm text-muted-foreground">
-        The same rate applies to every customer: people who order with your code or link, and people from Free Consultations FUYL assigns you. Commission is on the order value after discount, excluding GST and shipping.
+        The same rate applies to every customer: people who order with your code or link, and people from Free Consultations FUYL assigns you. % commission is on the product price before any discount (the price already includes GST and shipping).
       </p>
     </div>
   );

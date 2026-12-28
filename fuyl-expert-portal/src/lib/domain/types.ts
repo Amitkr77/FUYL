@@ -268,8 +268,10 @@ export interface Order {
   customerCity: string;
   product: string;
   units: number;
-  /** Commission base: order value after discount, excluding GST and shipping. */
+  /** What the customer paid for the products: after discount, excluding GST and shipping. Used to tell a full refund from a partial one. */
   netValue: number;
+  /** % commission base: the products' price before any discount (prices include GST). Older orders have none and used netValue. */
+  grossValue?: number;
   source: OrderSource;
   isRepeat: boolean;
   placedAt: string;
@@ -298,8 +300,10 @@ export interface OrderLine {
   product?: ProductId;
   title: string;
   units: number;
-  /** This line's share of the order's commission base. */
+  /** This line's share of what the customer paid (after discount, excluding GST). */
   netValue: number;
+  /** This line's price before any discount: units × unit price. The base for % commission. */
+  grossValue?: number;
   commission: number;
 }
 

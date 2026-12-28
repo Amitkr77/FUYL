@@ -3,7 +3,7 @@
  * Modules 5/7 "Order life cycle and commission status").
  *
  * Each product has its own block in the plan: a flat fee per unit sold, or a
- * % of the line's value (after discount, excluding GST and shipping), with
+ * % of the line's price before any discount (prices include GST), with
  * one rate for every customer (the expert's own or a FUYL Free Consultation
  * lead), a repeat rule and whether the discount code must be used. Returns, refunds and RTO
  * reverse the commission.
@@ -37,16 +37,18 @@ export interface CommissionInput {
   source: Order["source"];
   isRepeat: boolean;
   netValue: number;
+  /** The products' price before discount: the % base. Orders without it fall back to netValue. */
+  grossValue?: number;
   placedAt?: string;
   /** The customer applied the expert's discount code on this order. Defaults to source === "code". */
   codeUsed?: boolean;
-  lines?: Pick<OrderLine, "product" | "title" | "units" | "netValue">[];
+  lines?: Pick<OrderLine, "product" | "title" | "units" | "netValue" | "grossValue">[];
   product?: string;
   units?: number;
 }
 
 /** One product line's commission, in rupees (unrounded). */
-export function lineCommission(t: ProductTerms, line: { units: number; netValue: number }, order: CommissionInput, firstOrderAt?: Date): number {
+export function lineCommission(t: ProductTerms, line: { units: number; netValue: number; grossValue?: number }, order: CommissionInput, firstOrderAt?: Date): number {
   const codeUsed = order.codeUsed ?? order.source === "code";
   if (order.source !== "fuyl_lead" && t.codeRequired && !codeUsed) return 0;
   // One rate for every customer. Where the customer came from is kept on the order for admins, not priced differently.
@@ -60,7 +62,8 @@ export function lineCommission(t: ProductTerms, line: { units: number; netValue:
     }
     if (t.repeat.kind === "reduced") rate = t.feeType === "percent" ? t.repeat.percent : rate;
   }
-  return t.feeType === "flat" ? rate * line.units : (line.netValue * rate) / 100;
+  // % plans are paid on the price before the customer's discount; older orders recorded without it use what was paid.
+  return t.feeType === "flat" ? rate * line.units : ((line.grossValue ?? line.netValue) * rate) / 100;
 }
 
 /**
@@ -71,10 +74,10 @@ export function orderCommission(plan: CommissionPlan, order: CommissionInput, fi
   const blocks = planProducts(plan);
   const lines = order.lines?.length
     ? order.lines
-    : [{ product: productOf(order.product) ?? "complete", title: order.product ?? "FUYL Complete+", units: order.units ?? 1, netValue: order.netValue }];
+    : [{ product: productOf(order.product) ?? "complete", title: order.product ?? "FUYL Complete+", units: order.units ?? 1, netValue: order.netValue, grossValue: order.grossValue }];
   const out = lines.map((l) => {
     const t = l.product ? blocks.find((b) => b.product === l.product) : undefined;
-    return { product: l.product, title: l.title, units: l.units, netValue: l.netValue, commission: t ? Math.round(lineCommission(t, l, order, firstOrderAt)) : 0 };
+    return { product: l.product, title: l.title, units: l.units, netValue: l.netValue, ...(l.grossValue !== undefined ? { grossValue: l.grossValue } : {}), commission: t ? Math.round(lineCommission(t, l, order, firstOrderAt)) : 0 };
   });
   return { total: out.reduce((s, l) => s + l.commission, 0), lines: out };
 }

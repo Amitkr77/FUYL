@@ -57,7 +57,7 @@ export function StatementView({ s }: { s: Statement }) {
                     {l.product}
                     {l.clawback ? <span className="block text-[13px] text-rose-ink">Returned after an earlier payout: deducted</span> : null}
                   </td>
-                  <td className={`${td} text-right tabular`}>{inr(l.netValue)}</td>
+                  <td className={`${td} text-right tabular`}>{inr(l.grossValue ?? l.netValue)}</td>
                   <td className={`${td} text-right tabular ${l.commission < 0 ? "text-rose-ink" : ""}`}>{l.commission < 0 ? `−${inr(-l.commission)}` : inr(l.commission)}</td>
                 </tr>
               ))}
@@ -86,7 +86,7 @@ export function StatementView({ s }: { s: Statement }) {
         </div>
       </Panel>
       <p className="text-[13px] text-muted-foreground">
-        Commission is worked out on order value after discount, excluding GST and shipping. TDS is deposited against your PAN and shows in Form 26AS. Keep this statement for your
+        % commission is worked out on the product price before any discount (the price includes GST and shipping); flat fees are per unit. TDS is deposited against your PAN and shows in Form 26AS. Keep this statement for your
         records.
       </p>
     </div>

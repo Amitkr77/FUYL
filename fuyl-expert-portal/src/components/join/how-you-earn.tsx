@@ -9,7 +9,7 @@ function earnText(t: ProductTerms): string {
   const name = productName(t.product);
   if (t.feeType === "flat") return `You earn ${inr(t.own)} for each ${name} your customers buy.`;
   const example = Math.round((2000 * t.own) / 100);
-  return `You earn ${t.own}% of what your customers pay for ${name}. For example, on a ₹2,000 order you earn ${inr(example)}.`;
+  return `You earn ${t.own}% of the price of ${name}, before your customer's discount. For example, on a ₹2,000 order you earn ${inr(example)}, even though your customer pays less.`;
 }
 
 function repeatText(t: ProductTerms): string {

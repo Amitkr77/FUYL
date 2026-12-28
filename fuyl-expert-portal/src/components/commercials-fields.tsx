@@ -73,7 +73,7 @@ export function ProductBlock({ id, name, initial }: { id: ProductId; name: strin
               </select>
               <Hint>A fixed amount for each unit sold, or a share of what the customer pays.</Hint>
             </label>
-            <Num name={f("own")} label="Per customer order" suffix={unit} value={t.own} step={feeType === "flat" ? "1" : "0.5"} hint={feeType === "flat" ? "What you earn for each unit a customer buys." : "Your share of the order, after the customer's discount, without GST or shipping."} />
+            <Num name={f("own")} label="Per customer order" suffix={unit} value={t.own} step={feeType === "flat" ? "1" : "0.5"} hint={feeType === "flat" ? "What you earn for each unit a customer buys." : "Your share of the product price before the customer's discount."} />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-[14px]">

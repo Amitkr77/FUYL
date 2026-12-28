@@ -128,7 +128,7 @@ async function Orders({ searchParams }: { searchParams: PageProps<"/admin/orders
                     {o.product}
                     {o.units > 1 ? ` × ${o.units}` : ""}
                   </td>
-                  <td className={`${td} text-right tabular`}>{inr(o.netValue)}</td>
+                  <td className={`${td} text-right tabular`}>{inr(o.grossValue ?? o.netValue)}</td>
                   <td className={td}>
                     {o.expertId ? (
                       <Link href={`/admin/experts/${o.expertId}`} className="text-forest hover:underline">

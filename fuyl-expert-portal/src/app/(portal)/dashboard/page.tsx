@@ -219,7 +219,7 @@ function Desktop({ d }: { d: Data }) {
                     <td className={td}>
                       {o.customerFirstName}, {o.customerCity}
                     </td>
-                    <td className={cn(td, "tabular")}>{inr(o.netValue)}</td>
+                    <td className={cn(td, "tabular")}>{inr(o.grossValue ?? o.netValue)}</td>
                     <td className={cn(td, "font-semibold tabular")}>{inr(o.commission)}</td>
                     <td className={td}>
                       <Pill tone={COMMISSION_TONE[o.status]}>{COMMISSION_LABEL[o.status]}</Pill>

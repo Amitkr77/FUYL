@@ -32,6 +32,18 @@ describe("commissionFor", () => {
     expect(commissionFor(p, { source: "code", isRepeat: false, netValue: 1000 })).toBe(75);
   });
 
+  it("pays % plans on the price before the customer's discount", () => {
+    // ₹1,499 pack, 10% code: the customer pays ₹1,349, commission is 10% of ₹1,499.
+    expect(commissionFor(plan, { source: "code", isRepeat: false, netValue: 1143, grossValue: 1499 })).toBe(150);
+    const r = orderCommission(plan, { source: "code", isRepeat: false, netValue: 1143, lines: [{ product: "complete", title: "FUYL Complete+", units: 1, netValue: 1143, grossValue: 1499 }] });
+    expect(r.lines[0]).toMatchObject({ grossValue: 1499, commission: 150 });
+  });
+
+  it("keeps flat fees per unit, whatever the price", () => {
+    const p = { ...plan, feeType: "flat" as const, flatFee: 100 };
+    expect(commissionFor(p, { source: "code", isRepeat: false, netValue: 0, grossValue: 1499, units: 2 })).toBe(200);
+  });
+
   it("applies a reduced repeat rate", () => {
     const p = { ...plan, repeat: { kind: "reduced" as const, percent: 5 } };
     expect(commissionFor(p, { source: "code", isRepeat: true, netValue: 1000 })).toBe(50);

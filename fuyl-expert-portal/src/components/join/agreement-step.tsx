@@ -378,7 +378,8 @@ export function AgreementStep({
   /** During signup: go on to the next step once accepted. */
   onContinue?: () => void;
 }) {
-  const [ticked, setTicked] = useState<string[]>([]);
+  // Every key point starts ticked; the expert can untick one, which stops them accepting.
+  const [ticked, setTicked] = useState<string[]>(() => agreement.clauses.map((c) => c.id));
   const [note, setNote] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
@@ -420,7 +421,7 @@ export function AgreementStep({
       if (!r.ok) return void toast.error(r.error);
       toast.success("Agreement accepted");
       setCode("");
-      setTicked([]);
+      setTicked(agreement.clauses.map((c) => c.id));
       setSent(false);
       setNote("");
       onAccepted?.();
@@ -453,7 +454,7 @@ export function AgreementStep({
           title="The rules you agree to"
           tone={current ? "done" : "neutral"}
           pill={current ? "Agreed" : locked ? undefined : `${count} of ${agreement.clauses.length} ticked`}
-          intro={current || locked ? undefined : "Read the agreement, then tick each point below to show you agree."}
+          intro={current || locked ? undefined : "Read the agreement. The key points below are already ticked to show you agree. If you don't agree with one, untick it and ask FUYL about it; all of them need to be ticked to accept."}
         >
           <FullAgreement agreement={agreement} own={own} stale={staleWording} editable={editable} accepted={Boolean(acceptedVersion)} onSaved={onAccepted} onEditing={trackEditing("agreement")} />
           {current || locked ? (
@@ -535,7 +536,7 @@ export function AgreementStep({
                       I accept
                     </Button>
                     <p className="text-[15px] text-muted-foreground">
-                      {all ? `We'll send a 6-digit code to ${phoneMasked} on WhatsApp to confirm it's you.` : `Tick all ${agreement.clauses.length} points in part 2 first.`}
+                      {all ? `We'll send a 6-digit code to ${phoneMasked} on WhatsApp to confirm it's you.` : `All ${agreement.clauses.length} points in part 2 need to be ticked first.`}
                     </p>
                   </div>
                 ) : (

@@ -62,6 +62,8 @@ export function linesOf(items: NonNullable<ShopifyOrder["line_items"]>, net: num
     title: (i.title ?? "Item").slice(0, 80),
     units: i.quantity ?? 1,
     netValue: values[k],
+    // The % commission base: the line's price before any discount (shop prices include GST).
+    grossValue: Math.round(num(i.price) * (i.quantity ?? 1)),
   }));
 }
 
@@ -72,8 +74,9 @@ export function linesOf(items: NonNullable<ShopifyOrder["line_items"]>, net: num
  *   orders/cancelled → returned (commission reversed)
  *   refunds/create → returned only when the goods refunded cover the order; shipping-only
  *                    or partial refunds keep the commission (recorded in the audit log)
- * The commission base is the subtotal after discounts, excluding shipping,
- * less tax when prices include GST.
+ * % commission is paid on the products' price before any discount (grossValue;
+ * shop prices include GST). netValue, the subtotal after discounts less GST and
+ * without shipping, is kept to tell a full refund from a partial one.
  */
 export function fromShopify(topic: string, body: Record<string, unknown>): StoreOrderEvent | null {
   if (topic === "orders/create" || topic === "orders/paid") {
@@ -99,6 +102,7 @@ export function fromShopify(topic: string, body: Record<string, unknown>): Store
       },
       product: items[0]?.title ?? PRODUCT,
       lines: linesOf(items, Math.max(0, net)),
+      grossValue: Math.round(items.reduce((s, i) => s + num(i.price) * (i.quantity ?? 1), 0)),
       units: items.reduce((s, i) => s + (i.quantity ?? 0), 0) || 1,
       netValue: Math.max(0, net),
       code: o.discount_codes?.[0]?.code,

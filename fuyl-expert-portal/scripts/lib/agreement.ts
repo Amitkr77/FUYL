@@ -26,7 +26,7 @@ FUYL's evidence is at the ingredient level. You may use only the claims on FUYL'
 Under the Consumer Protection endorsement guidelines for health and wellness, you must clearly disclose that you are a paid FUYL partner whenever you recommend FUYL, in person, on WhatsApp or on social media. FUYL's message templates already include this disclosure.
 
 5. Commission and payouts
-You earn commission under the plan shown on your commission card. Commission is calculated on the order value after discount, excluding GST and shipping. It is Pending until the order is delivered and the hold period has passed, then Approved. Returns, refunds, cancellations and undelivered (RTO) orders reverse the commission. FUYL pays Approved commission above the minimum payout once a month to the bank account or UPI ID you give, after deducting TDS where it applies. Orders you place for yourself with your own code earn no commission.
+You earn commission under the plan shown on your commission card. A percentage commission is calculated on the product price before any discount (the price includes GST and shipping); a flat fee is paid per unit sold. It is Pending until the order is delivered and the hold period has passed, then Approved. Returns, refunds, cancellations and undelivered (RTO) orders reverse the commission. FUYL pays Approved commission above the minimum payout once a month to the bank account or UPI ID you give, after deducting TDS where it applies. Orders you place for yourself with your own code earn no commission.
 
 6. Doctors
 Registered medical practitioners are subject to NMC professional-conduct rules on endorsements and referral commissions. Doctors join on separate terms agreed with FUYL before approval and do not earn per-order commission.

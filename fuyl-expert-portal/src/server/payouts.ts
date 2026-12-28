@@ -246,7 +246,7 @@ export async function markPaidBulk(text: string, batchId: string, actor: string)
 
 export interface Statement {
   payout: Payout;
-  lines: { id: string; storeOrderId: string; date: string; customer: string; product: string; netValue: number; commission: number; clawback: boolean }[];
+  lines: { id: string; storeOrderId: string; date: string; customer: string; product: string; netValue: number; grossValue?: number; commission: number; clawback: boolean }[];
   expert: { name: string; code?: string; panLast4?: string; gstin?: string; billingAddress?: string };
 }
 
@@ -269,6 +269,7 @@ export async function getStatement(payoutId: string): Promise<Statement | null> 
         customer: `${o.customerFirstName}${o.customerCity ? `, ${o.customerCity}` : ""}`,
         product: o.product,
         netValue: o.netValue,
+        grossValue: o.grossValue,
         commission: claw ? -commissionOf(plan, o) : commissionOf(plan, o),
         clawback: claw,
       };

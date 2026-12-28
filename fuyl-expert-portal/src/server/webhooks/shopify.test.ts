@@ -48,3 +48,22 @@ describe("fromShopify commission base", () => {
     expect(ev?.kind === "placed" && ev.netValue).toBe(1000);
   });
 });
+
+describe("fromShopify % commission base", () => {
+  it("records the products' price before discount alongside what was paid", () => {
+    // ₹1,499 incl. GST, 10% code (₹149.90 off): paid ₹1,349.10, of which GST at 18% is ₹205.79.
+    const ev = fromShopify("orders/create", {
+      id: 11,
+      created_at: "2026-12-28T10:00:00Z",
+      line_items: [{ title: "FUYL COMPLETE+", quantity: 1, price: "1499.00", discount_allocations: [{ amount: "149.90" }] }],
+      subtotal_price: "1349.10",
+      total_tax: "205.79",
+      taxes_included: true,
+      discount_codes: [{ code: "FEOTSWEEKAR10" }],
+    });
+    expect(ev?.kind === "placed" && ev.grossValue).toBe(1499);
+    expect(ev?.kind === "placed" && ev.lines?.[0]).toMatchObject({ grossValue: 1499, product: "complete" });
+    expect(ev?.kind === "placed" && Math.round(ev.netValue)).toBe(1143);
+  });
+});
+

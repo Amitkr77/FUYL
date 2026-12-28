@@ -23,10 +23,12 @@ export type StoreOrderEvent =
       customer: { firstName: string; city: string; phone?: string; email?: string; address?: string };
       product: string;
       units: number;
-      /** Order value after discount, excluding GST and shipping. */
+      /** What the customer paid for the products: after discount, excluding GST and shipping. */
       netValue: number;
+      /** The products' price before any discount (the base for % commission). */
+      grossValue?: number;
       /** Per product, when the store sent line items. */
-      lines?: Pick<OrderLine, "product" | "title" | "units" | "netValue">[];
+      lines?: Pick<OrderLine, "product" | "title" | "units" | "netValue" | "grossValue">[];
       code?: string;
       ref?: string;
     }
@@ -126,6 +128,7 @@ export async function ingestOrderEvent(ev: StoreOrderEvent, actor = "store"): Pr
     product: ev.product || PRODUCT,
     units: ev.units,
     netValue: Math.round(ev.netValue),
+    ...(ev.grossValue !== undefined ? { grossValue: Math.round(ev.grossValue) } : {}),
     isRepeat: a.isRepeat,
     placedAt: ev.at,
     state: "placed",
@@ -142,7 +145,7 @@ export async function ingestOrderEvent(ev: StoreOrderEvent, actor = "store"): Pr
     if (plan) {
       const c = orderCommission(
         plan,
-        { source: a.source, isRepeat: a.isRepeat, netValue: doc.netValue, placedAt: ev.at.toISOString(), codeUsed: a.rule === "code", lines: ev.lines, product: doc.product as string, units: ev.units },
+        { source: a.source, isRepeat: a.isRepeat, netValue: doc.netValue, grossValue: doc.grossValue as number | undefined, placedAt: ev.at.toISOString(), codeUsed: a.rule === "code", lines: ev.lines, product: doc.product as string, units: ev.units },
         a.firstOrderAt,
       );
       doc.commission = c.total;
