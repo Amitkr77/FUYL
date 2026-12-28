@@ -318,6 +318,9 @@ export async function saveMyCommercials(form: FormData): Promise<ActionResult> {
 
   const body = { products, payoutFrequency: "monthly" as const, ...legacyFields(products), ...shared.data };
   if (own && !planChanges(own, { ...own, ...body }).length) return done("No changes to save");
+  // Back to exactly FUYL's standard: drop their own terms instead of keeping a copy that matches it.
+  const std = await standardPlan();
+  if (own && std && !planChanges(std, { ...std, ...body }).length) return resetMyCommercials();
 
   if (own) {
     await PlanModel.updateOne({ _id: own.id }, { $set: { ...body, version: (own.version ?? 1) + 1, proposedAt: new Date() } });

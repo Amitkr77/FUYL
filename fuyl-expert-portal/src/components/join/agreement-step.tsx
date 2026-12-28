@@ -1,5 +1,7 @@
 "use client";
 
+import type { ProductId } from "@/lib/products";
+
 import { CheckCircle2, ChevronDown, Pencil, Printer, RotateCcw, ThumbsUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -19,6 +21,7 @@ import { PRODUCTS } from "@/lib/products";
 import { cn } from "@/lib/utils";
 import type { AgreementView } from "@/server/queries";
 import { acceptAgreement, resetMyAgreementText, resetMyCommercials, saveMyAgreementText, saveMyCommercials, sendAgreementOtp } from "@/server/signup-actions";
+import { CommissionWizard } from "./commission-wizard";
 import { HowYouEarn } from "./how-you-earn";
 import { StepCard } from "./steps";
 
@@ -345,6 +348,7 @@ export function AgreementStep({
   agreement,
   plan,
   standard = null,
+  prices,
   signup = false,
   agreementText,
   acceptedVersion,
@@ -361,6 +365,8 @@ export function AgreementStep({
   plan: CommissionPlan | null;
   /** FUYL's standard plan, to show what changed. */
   standard?: CommissionPlan | null;
+  /** Shop prices, for the worked examples while signing up. */
+  prices?: Record<ProductId, number>;
   /** During signup: the expert can ask for different commission and agreement wording. */
   signup?: boolean;
   /** The expert's own wording of the agreement text, if they edited it. */
@@ -388,7 +394,8 @@ export function AgreementStep({
   const codeInput = useRef<HTMLInputElement>(null);
   const editable = signup && !locked;
   const editing = editingParts.length > 0;
-  const trackEditing = (part: string) => (on: boolean) => setEditingParts((x) => (on ? [...new Set([...x, part])] : x.filter((y) => y !== part)));
+  // Leaves the state alone when nothing changes, so a child can report on every render.
+  const trackEditing = (part: string) => (on: boolean) => setEditingParts((x) => (on === x.includes(part) ? x : on ? [...x, part] : x.filter((y) => y !== part)));
   const own = signup && agreementText?.basedOn === agreement.version ? agreementText.body : undefined;
   const staleWording = Boolean(signup && agreementText && agreementText.basedOn !== agreement.version);
   const current = acceptedVersion === agreement.version && termsAccepted;
@@ -437,6 +444,26 @@ export function AgreementStep({
       }
     >
       <div className="space-y-5">
+        {editable && prices ? (
+          <Part
+            n={1}
+            title="How you earn"
+            tone={plan?.customFor ? "proposed" : "neutral"}
+            pill={plan?.customFor ? (plan.adjustedAt && !plan.proposedAt ? "Set by FUYL for you" : "Your answers · FUYL reviews them") : "FUYL's standard terms"}
+            intro="A few short questions about how FUYL pays you. Each one starts on FUYL's standard answer: press Next to keep it, or change it."
+          >
+            <CommissionWizard
+              plan={plan}
+              standard={standard}
+              prices={prices}
+              tds={agreement.tds}
+              accepted={Boolean(acceptedVersion)}
+              onSaved={onAccepted}
+              onEditing={trackEditing("commission")}
+              onDone={() => document.getElementById("agreement-rules")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            />
+          </Part>
+        ) : (
         <CommissionPart
           plan={plan}
           standard={standard}
@@ -447,6 +474,7 @@ export function AgreementStep({
           onEditing={trackEditing("commission")}
           onHappy={() => document.getElementById("agreement-rules")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
+        )}
 
         <Part
           n={2}

@@ -437,6 +437,8 @@ export async function getSignup() {
     AcceptanceModel.findOne({ expertId: expert.id }).sort({ acceptedAt: -1 }).lean(),
   ]);
   const verifyLink = expert.email && !expert.emailVerifiedAt ? await devVerifyLink(expert.id) : undefined;
+  const { shopPrices } = await import("./shop-prices");
+  const prices = await shopPrices();
   const p = payoutDoc?.payout;
   const payout: PayoutSummary | null = p?.method
     ? { method: p.method, upiId: p.upiId, accountName: p.accountName, bankLast4: p.bankLast4, ifsc: p.ifsc, panLast4: p.panLast4, gstin: p.gstin, billingAddress: p.billingAddress }
@@ -450,6 +452,8 @@ export async function getSignup() {
     plan,
     /** FUYL's standard plan, to show what they changed. */
     standard,
+    /** One unit of each product at the shop's current price, for worked examples. */
+    prices,
     acceptance: acceptance ? plain<{ version: string; acceptedAt: string; comments?: { clauseId: string; label: string; text: string }[]; note?: string }>(acceptance) : null,
     /** Development/demo only: the unsent email confirmation link. */
     verifyLink,

@@ -123,6 +123,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
           agreement={agreement}
           plan={plan}
           standard={data.standard}
+          prices={data.prices}
           signup
           agreementText={expert.agreementText}
           acceptedVersion={expert.agreementVersion}
