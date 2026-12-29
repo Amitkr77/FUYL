@@ -428,6 +428,10 @@ export async function agreementByVersion(version: string): Promise<AgreementView
 export async function getSignup() {
   const expert = await requireExpert();
   await connectDB();
+  if (!expert.offerFlow && !expert.agreementAcceptedAt) {
+    const { moveOpenApplications } = await import("./offer-flow");
+    if (await moveOpenApplications(expert.id)) expert.offerFlow = true;
+  }
   const [docs, payoutDoc, agreement, plan, standard, acceptance] = await Promise.all([
     DocumentModel.find({ expertId: expert.id }).sort({ uploadedAt: 1 }).lean(),
     ExpertModel.findById(expert.id).select("+payout").lean<{ payout?: PayoutDoc }>(),

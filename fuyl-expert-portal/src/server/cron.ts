@@ -43,7 +43,11 @@ export function remindersDue(r: Pick<ConsultationRequest, "slotStart" | "reminde
  */
 export async function runCron(now = new Date()) {
   await connectDB();
-  const out = { holdsReleased: 0, expiredCancelled: 0, reminders: 0, outcomePrompts: 0, retried: 0, codesRetried: 0, shopifyOrdersAdded: 0 };
+  const out = { holdsReleased: 0, expiredCancelled: 0, reminders: 0, outcomePrompts: 0, retried: 0, codesRetried: 0, shopifyOrdersAdded: 0, movedToOfferFlow: 0 };
+
+  // 0. Open applications that haven't accepted terms use the offer flow.
+  const { moveOpenApplications } = await import("./offer-flow");
+  out.movedToOfferFlow = await moveOpenApplications();
 
   // 1. Hold expiry.
   const expired = plainAll<ConsultationRequest>(
