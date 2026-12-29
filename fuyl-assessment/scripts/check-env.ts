@@ -7,7 +7,7 @@
  */
 import mongoose from "mongoose";
 import nodemailer from "nodemailer";
-import { smtpOptions } from "../src/lib/email";
+import { fromAddress, smtpOptions } from "../src/lib/email";
 import { env } from "../src/lib/env";
 
 const mask = (s?: string) => (s ? `${s.slice(0, 3)}…(${s.length} chars)` : "—");
@@ -37,7 +37,7 @@ async function main() {
   console.log(`  SMTP_PORT        ${e.SMTP_PORT}  (${smtpOptions(e).secure ? "implicit TLS" : "STARTTLS required"})`);
   console.log(`  SMTP_USER        ${e.SMTP_USER ? mask(e.SMTP_USER) : "—"}`);
   console.log(`  SMTP_PASS        ${e.SMTP_PASS ? "set" : "—"}`);
-  console.log(`  EMAIL_FROM       ${e.EMAIL_FROM}`);
+  console.log(`  From address     ${fromAddress(e)}`);
   console.log(`  CRON_SECRET      ${e.CRON_SECRET ? "set" : "— (daily data-retention job disabled)"}`);
   console.log(`  GROQ_API_KEY     ${e.GROQ_API_KEY ? "set" : "— (reports use templates unless OpenRouter is set)"}`);
 

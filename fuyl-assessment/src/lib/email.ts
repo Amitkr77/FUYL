@@ -54,6 +54,16 @@ function transport(e: Env): Transporter {
   return g.__fuylSmtp.transport;
 }
 
+/**
+ * The From address: EMAIL_FROM, else SMTP_FROM, else the SMTP login. A bare
+ * address gets the FUYL name. With Gmail, use the login itself or one of its
+ * "Send mail as" addresses; Gmail rewrites any other sender to the login.
+ */
+export function fromAddress(e: Pick<Env, "EMAIL_FROM" | "SMTP_FROM" | "SMTP_USER">): string {
+  const raw = (e.EMAIL_FROM || e.SMTP_FROM || e.SMTP_USER || "hello@fuyl.in").trim();
+  return raw.includes("<") ? raw : `FUYL <${raw}>`;
+}
+
 export async function sendEmail(msg: EmailMessage): Promise<EmailOutcome> {
   const e = env();
   if (!e.SMTP_HOST) {
@@ -62,7 +72,7 @@ export async function sendEmail(msg: EmailMessage): Promise<EmailOutcome> {
   }
   try {
     const info = await transport(e).sendMail({
-      from: e.EMAIL_FROM,
+      from: fromAddress(e),
       to: msg.to,
       subject: msg.subject,
       html: msg.html,

@@ -23,7 +23,10 @@ const schema = z.object({
   SMTP_PASS: optional(z.string()),
   /** TEST ONLY: allow an SMTP server without TLS (the e2e suite's local fake). Never set in production. */
   SMTP_ALLOW_INSECURE: optional(z.enum(["true", "false"])),
-  EMAIL_FROM: z.string().default("FUYL <hello@fuyl.in>"),
+  /** Sender, e.g. "FUYL <admin@fuyl.in>" or a bare address (shown as FUYL). Falls back to SMTP_FROM, then SMTP_USER; see fromAddress(). */
+  EMAIL_FROM: optional(z.string()),
+  /** Same as EMAIL_FROM (the name the expert portal uses); EMAIL_FROM wins if both are set. */
+  SMTP_FROM: optional(z.string()),
   CRON_SECRET: z.string().optional(),
   /** Cloudflare Turnstile secret. When set, starting an assessment and unlocking a report require the human check. */
   TURNSTILE_SECRET_KEY: optional(z.string()),

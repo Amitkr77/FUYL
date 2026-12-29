@@ -14,6 +14,13 @@ export type RequestOtpResult = { ok: true } | { ok: false; error: string; retryA
  * for unknown emails, so the throttle reveals nothing either.
  */
 export async function requestOtp(emailInput: string): Promise<RequestOtpResult> {
+  // Without SMTP no code can be emailed. Say so to everyone (checked before the
+  // account lookup, so it reveals nothing about who has access) instead of
+  // answering "code sent" while nothing is sent. Development logs the code instead.
+  if (!env().SMTP_HOST && process.env.NODE_ENV === "production") {
+    console.error("[otp] SMTP_HOST is not set: sign-in codes can't be emailed. Add the SMTP_* settings and redeploy.");
+    return { ok: false, error: "Sign-in emails aren't set up on this server yet, so no code can be sent. Please ask the site owner to add the email (SMTP) settings." };
+  }
   await connectDB();
   const email = emailInput.trim().toLowerCase();
   // Throttle first — identically for known and unknown emails.
