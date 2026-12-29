@@ -261,9 +261,14 @@ function Mobile({ d }: { d: Data }) {
   const mins = next ? Math.round((Date.parse(next.slotStart) - now.getTime()) / 60_000) : 0;
   return (
     <div>
-      <div className="px-1 pb-5">
-        <p className="text-[15px] text-muted-foreground">{greeting(now)}</p>
-        <p className="text-[28px] font-semibold tracking-[-0.025em]">{expert.fullName}</p>
+      <div className="flex items-end justify-between gap-3 px-1 pb-5">
+        <div>
+          <p className="text-[15px] text-muted-foreground">{greeting(now)}</p>
+          <p className="text-[28px] font-semibold tracking-[-0.025em]">{expert.fullName}</p>
+        </div>
+        <Link href="/join/how-it-works" className="min-h-11 shrink-0 content-center text-[15px] font-medium text-pine underline underline-offset-4">
+          How it works
+        </Link>
       </div>
       <div className="space-y-4">
         <section className="glass-dark rounded-[24px] p-6 text-white">

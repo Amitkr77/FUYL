@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, FileVideo, Home, Plus, TrendingUp, User } from "lucide-react";
+import { CalendarDays, CirclePlay, FileVideo, Home, Plus, TrendingUp, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ export const NAV = [
   { href: "/recommend", label: "Recommend to a customer", short: "Refer", icon: Plus },
   { href: "/content", label: "My content", short: "Content", icon: FileVideo },
   { href: "/profile", label: "Profile and agreement", short: "Profile", icon: User },
+  { href: "/join/how-it-works", label: "How it works", short: "Help", icon: CirclePlay },
 ] as const;
 
 function useActive() {

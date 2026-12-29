@@ -130,6 +130,9 @@ async function Welcome() {
       </section>
 
       <div className="flex flex-wrap items-center gap-3">
+        <Link href="/join/how-it-works?from=wait" className={buttonVariants({ size: "lg", className: "rounded-xl" })}>
+          See how it works
+        </Link>
         <Link href="/join?view=application" className={buttonVariants({ variant: "outline", size: "lg", className: "rounded-xl" })}>
           View what you sent
         </Link>

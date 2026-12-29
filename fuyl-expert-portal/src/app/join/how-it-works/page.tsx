@@ -36,7 +36,11 @@ async function Content({ searchParams }: { searchParams: Promise<{ from?: string
     tdsPercent: `${settings.tdsPercent}%`,
     tdsThreshold: inr(settings.tdsThreshold),
   };
-  const back = from === "join" || !live ? { href: "/join", label: "Back to your terms" } : { href: "/dashboard", label: "Back to your dashboard" };
+  const back = live
+    ? { href: "/dashboard", label: "Back to your dashboard" }
+    : from === "wait" || e.status === "under_review"
+      ? { href: "/join/welcome", label: "Back" }
+      : { href: "/join", label: "Back to your terms" };
   return <HowItWorks items={items} values={values} back={back} whatsapp={settings.supportWhatsapp} />;
 }
 
