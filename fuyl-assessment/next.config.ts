@@ -43,6 +43,8 @@ const nextConfig: NextConfig = {
     "/report/[token]/pdf": ["./assets/fonts/**", "./assets/std/**"],
     "/report/[token]/card": ["./assets/fonts/**", "./assets/std/**"],
     "/api/std/submit": ["./assets/fonts/**", "./assets/std/**"],
+    // WhatsApp setup: the sample PDF for the template example and test messages.
+    "/admin/whatsapp": ["./assets/std/**"],
   },
   images: {
     // Product + ingredient imagery is served from the FUYL Shopify store.

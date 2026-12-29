@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { E2E } from "./constants";
 import { browserFetch, readMail, readOtp } from "./helpers";
@@ -160,5 +161,40 @@ test.describe("admin", () => {
     expect(none.text.replace(/^\uFEFF/, "").trim().split("\r\n")).toHaveLength(1);
     await page.goto("/admin/activity");
     await expect(page.getByText("std.results.export", { exact: true }).first()).toBeVisible();
+  });
+
+  test("WhatsApp: details are saved, the token is never shown back, and forwarded updates must carry Meta's signature", async ({ page }) => {
+    await page.goto("/admin/whatsapp");
+    await expect(page.getByRole("heading", { name: "WhatsApp", exact: true })).toBeVisible();
+    await expect(page.getByText("Copy four values from the expert portal")).toBeVisible();
+    await expect(page.getByLabel(/^Business WhatsApp number/)).toHaveValue("+91 92747 87827");
+    await page.getByLabel(/^Phone number ID/).fill("abc");
+    await page.getByRole("button", { name: "Save details" }).click();
+    await expect(page.getByText("Phone number ID is a number (digits only), as Meta shows it.")).toBeVisible();
+    await page.getByLabel(/^Phone number ID/).fill("106540352242922");
+    await page.getByLabel(/^WhatsApp Business Account ID/).fill("102290129340398");
+    await page.getByLabel(/^App ID/).fill("1234567890123456");
+    await page.getByLabel(/^Access token/).fill("EAAG-e2e-secret-token-9876");
+    await page.getByRole("button", { name: "Save details" }).click();
+    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel(/^Phone number ID/)).toHaveValue("106540352242922");
+    await expect(page.getByText(/Saved \(••••9876\)/)).toBeVisible();
+    expect(await page.content()).not.toContain("EAAG-e2e-secret-token");
+
+    // Forwarded updates (from the expert portal) need Meta's signature: refused until the app secret is saved, then checked.
+    const update = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { statuses: [{ id: "wamid.none", status: "read" }] } }] }] });
+    const sign = (secret: string) => `sha256=${createHmac("sha256", secret).update(update).digest("hex")}`;
+    const post = (signature: string) => page.request.post("/api/whatsapp/webhook", { data: update, headers: { "content-type": "application/json", "x-hub-signature-256": signature } });
+    expect((await post(sign("e2e-app-secret"))).status()).toBe(403);
+    await page.getByLabel(/^App secret/).fill("e2e-app-secret");
+    await page.getByRole("button", { name: "Save details" }).click();
+    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+    await expect(page.getByText("WHATSAPP_FORWARD_URL (set in the expert portal)")).toBeVisible();
+    expect((await post(sign("e2e-app-secret"))).status()).toBe(200);
+    expect((await post(sign("wrong-secret"))).status()).toBe(401);
+
+    await page.goto("/admin/activity");
+    await expect(page.getByText("whatsapp.settings", { exact: true }).first()).toBeVisible();
   });
 });

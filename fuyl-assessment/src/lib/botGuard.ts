@@ -16,8 +16,8 @@
 const AUTOMATION_UA =
   /(curl|wget|httpie|python-requests|python-urllib|aiohttp|httpx|go-http-client|java\/|okhttp|apache-httpclient|axios|node-fetch|undici|got\s|libwww|lwp::|scrapy|crawler|spider|headlesschrome|phantomjs|puppeteer|playwright|selenium|webdriver|postman|insomnia)/i;
 
-/** Paths that machines are meant to call: health checks and scheduled jobs (they carry their own secret). */
-const MACHINE_PATHS = [/^\/api\/health$/, /^\/api\/cron\//];
+/** Paths that machines are meant to call: health checks, scheduled jobs (their own secret) and WhatsApp updates forwarded by the expert portal (signed by Meta with the app secret). */
+const MACHINE_PATHS = [/^\/api\/health$/, /^\/api\/cron\//, /^\/api\/whatsapp\/webhook$/];
 
 export interface ApiRequestFacts {
   method: string;

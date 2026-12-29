@@ -7,7 +7,7 @@ import "./globals.css";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Find Your FUYL Match", template: "%s · FUYL Assessment" },
+  title: { default: "FUYL Wellness Assessment", template: "%s · FUYL Wellness Assessment" },
   description:
     "A 3-minute personalised wellness assessment that shows how FUYL COMPLETE+ fits your body, lifestyle and goals.",
   icons: { icon: "/favicon-white.webp" },

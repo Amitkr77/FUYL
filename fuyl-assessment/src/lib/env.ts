@@ -47,11 +47,7 @@ const schema = z.object({
    */
   STD_MAX_TOKENS: z.preprocess((v) => (v === "" || v === undefined ? 8000 : Number(v)), z.number().int().min(1000).max(16000)),
   STD_DAILY_REPORT_CAP: z.preprocess((v) => (v === "" || v === undefined ? 500 : Number(v)), z.number().int().min(0)),
-  // WhatsApp delivery (Data, Consent and Delivery v1). "log" until a Meta partner is chosen and the template approved.
-  WHATSAPP_PROVIDER: z.preprocess((v) => (v === "" || v === undefined ? "log" : v), z.enum(["log", "interakt", "aisensy", "gupshup"])),
-  WHATSAPP_API_KEY: optional(z.string()),
-  /** Approved template name: "Hi {name}, your FUYL Wellness Report is ready. Wellness Score: {score}. View it here: {link}". */
-  WHATSAPP_TEMPLATE: optional(z.string()),
+  // WhatsApp delivery (Meta Cloud API) is set up in Admin → WhatsApp, not here.
   // Demo sign-in buttons on /admin/login (fill in these credentials). Never enable in production.
   DEMO_LOGIN: optional(z.enum(["true", "false"])),
   DEMO_ADMIN_EMAIL: optional(z.string().email()),

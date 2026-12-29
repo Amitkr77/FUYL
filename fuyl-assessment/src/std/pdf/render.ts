@@ -5,6 +5,6 @@ import type { Report } from "../report";
 import { StdReportPdf } from "./StdReportPdf";
 
 /** The report as a PDF (same data as the screen). */
-export async function renderReportPdf(report: Report, opts: { shopUrl: string }): Promise<Buffer> {
-  return renderToBuffer(createElement(StdReportPdf, { report, shopUrl: opts.shopUrl }) as Parameters<typeof renderToBuffer>[0]);
+export async function renderReportPdf(report: Report, opts: { shopUrl: string; consultUrl: string }): Promise<Buffer> {
+  return renderToBuffer(createElement(StdReportPdf, { report, shopUrl: opts.shopUrl, consultUrl: opts.consultUrl }) as Parameters<typeof renderToBuffer>[0]);
 }

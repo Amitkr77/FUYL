@@ -358,7 +358,17 @@ export function StdReport({ report: r, token }: { report: Report; token: string 
         <section id="fuyl" className="mt-14 scroll-mt-24 lg:mt-20">
           {r.s5.hidden ? (
             <>
-              <Eyebrow>05 · Where FUYL fits</Eyebrow>
+              {/* The product is shown to everyone; here the safety note replaces the per-concern ingredient match. */}
+              <div className="overflow-hidden rounded-[22px] p-5 lg:grid lg:grid-cols-2 lg:items-center lg:gap-10 lg:p-10" style={{ background: T.forest }}>
+                <div>
+                  <p className="text-[12px] font-semibold uppercase tracking-[0.16em]" style={{ color: T.peach }}>
+                    05 · Where FUYL fits
+                  </p>
+                  <h2 className="mt-2 text-[26px] font-bold leading-tight text-white lg:text-[36px]">FUYL Complete+</h2>
+                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/std/product.jpg" alt="FUYL Complete+ tin and sachet" className="mt-5 aspect-[4/3] w-full rounded-2xl object-cover lg:mt-0" />
+              </div>
               <Notice className="mt-4">{r.s5.message}</Notice>
             </>
           ) : (
@@ -407,21 +417,16 @@ export function StdReport({ report: r, token }: { report: Report; token: string 
                   </Card>
                 ))}
               </div>
-              {/* Phone only: on desktop the FUYL banner above already shows this line and button. */}
-              <Card className="mx-auto mt-4 text-center lg:hidden">
-                <p className="text-[18px] font-bold leading-snug lg:text-[21px]" style={{ color: T.forest }}>
-                  <CountLine text={r.s5.countLine} />
-                </p>
-                <ShopButton token={token} className="mt-4" />
-                <p className="mt-2 text-[13px]" style={{ color: T.muted }}>
-                  Your report discount is applied at checkout.
-                </p>
-              </Card>
+              {/* Phone only: on desktop the FUYL banner above already shows this line. */}
+              <p className="mt-5 text-center text-[18px] font-bold leading-snug lg:hidden" style={{ color: T.forest }}>
+                <CountLine text={r.s5.countLine} />
+              </p>
               <p className="mt-6 text-[13px] leading-relaxed lg:mx-auto lg:max-w-3xl lg:text-center" style={{ color: T.muted }}>
                 {r.s5.footer}
               </p>
             </>
           )}
+          <NextSteps token={token} />
           <p className="mt-3 text-[13px] leading-relaxed lg:mx-auto lg:max-w-3xl lg:text-center" style={{ color: T.muted }}>
             {r.footer}
           </p>
@@ -438,16 +443,40 @@ export function StdReport({ report: r, token }: { report: Report; token: string 
   );
 }
 
-function ShopButton({ token, className }: { token: string; className?: string }) {
+function ShopButton({ token, className, label = "Get FUYL Complete+ · 10% off" }: { token: string; className?: string; label?: string }) {
   return (
     <a
       href={`/report/${token}/shop?m=report`}
-      className={clsx("flex h-14 items-center justify-center rounded-2xl text-[16px] font-bold text-white transition-opacity hover:opacity-90", className)}
+      className={clsx("flex h-14 items-center justify-center rounded-2xl px-4 text-center text-[16px] font-bold text-white transition-opacity hover:opacity-90", className)}
       style={{ background: T.rust }}
       rel="noopener"
     >
-      Get FUYL Complete+ · 10% off
+      {label}
     </a>
+  );
+}
+
+/** Closing box on every report: buy FUYL Complete+ or book a free consultation. */
+function NextSteps({ token }: { token: string }) {
+  return (
+    <div className="mx-auto mt-6 rounded-[22px] p-5 text-center lg:max-w-3xl lg:p-8" style={{ background: T.forest }}>
+      <p className="text-[20px] font-bold leading-snug text-white lg:text-[24px]">Your next step</p>
+      <p className="mx-auto mt-1.5 max-w-xl text-[14px] leading-relaxed text-white/80 lg:text-[15px]">
+        Start FUYL Complete+ with your report discount, or talk your report through with a FUYL expert for free.
+      </p>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <ShopButton token={token} label="Buy FUYL Complete+ · 10% off" />
+        <a
+          href={`/report/${token}/consult?m=report`}
+          className="flex h-14 items-center justify-center rounded-2xl bg-white px-4 text-center text-[16px] font-bold transition-opacity hover:opacity-90"
+          style={{ color: T.forest }}
+          rel="noopener"
+        >
+          Book a Free Consultation
+        </a>
+      </div>
+      <p className="mt-3 text-[13px] text-white/60">Your report discount is applied at checkout. The consultation is free, with no obligation.</p>
+    </div>
   );
 }
 

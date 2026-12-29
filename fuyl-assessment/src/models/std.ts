@@ -94,6 +94,8 @@ const ReportSchema = new Schema(
       ms: Number,
     },
     shopClickedAt: Date,
+    /** First click on "Book a Free Consultation" (report, PDF or email). */
+    consultClickedAt: Date,
     viewedAt: Date,
   },
   // minimize: false keeps empty objects (e.g. report.extras) so stored reports keep their full shape.
@@ -117,6 +119,8 @@ const DeliverySchema = new Schema(
   { timestamps: true, collection: "std_deliveries" },
 );
 DeliverySchema.index({ createdAt: -1 });
+/** WhatsApp status webhooks find the delivery by Meta's message id. */
+DeliverySchema.index({ providerId: 1 }, { sparse: true });
 
 /** Funnel steps; anonymous (a random browser id, never contact details). */
 const EventSchema = new Schema(

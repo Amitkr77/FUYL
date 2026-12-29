@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { Activity, Building2, ClipboardList, LayoutDashboard, MessagesSquare, Users, UserRound } from "lucide-react";
+import { Activity, Building2, ClipboardList, LayoutDashboard, MessageCircle, MessagesSquare, Users, UserRound } from "lucide-react";
 
 const SECTIONS = [
   { title: "", items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true }] },
@@ -14,6 +14,7 @@ const SECTIONS = [
       { href: "/admin/standard/contacts", label: "Contacts", icon: UserRound, adminOnly: true },
       { href: "/admin/standard/companies", label: "Companies", icon: Building2, adminOnly: true },
       { href: "/admin/ai", label: "AI settings", icon: MessagesSquare, adminOnly: true },
+      { href: "/admin/whatsapp", label: "WhatsApp", icon: MessageCircle, adminOnly: true },
     ],
   },
   {

@@ -2,10 +2,10 @@ import "server-only";
 import type { Types } from "mongoose";
 import { env } from "@/lib/env";
 import { sendEmail } from "@/lib/email";
-import { sendWhatsApp } from "@/lib/whatsapp";
+import { sendWhatsApp } from "@/lib/whatsapp/send";
 import { Contact, Delivery, StdReport } from "@/models/std";
 import type { Report } from "./report";
-import { reportUrl, trackedShopUrl } from "./links";
+import { reportUrl, trackedConsultUrl, trackedShopUrl } from "./links";
 import { renderReportPdf } from "./pdf/render";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -19,7 +19,7 @@ export async function deliverReport(reportId: Types.ObjectId, token: string, opt
   const report = doc.report as Report;
   const { APP_URL } = env();
   const link = reportUrl(APP_URL, token);
-  const pdf = await renderReportPdf(report, { shopUrl: trackedShopUrl(APP_URL, token, "pdf") }).catch((e) => {
+  const pdf = await renderReportPdf(report, { shopUrl: trackedShopUrl(APP_URL, token, "pdf"), consultUrl: trackedConsultUrl(APP_URL, token, "pdf") }).catch((e) => {
     console.error("[std-report] PDF failed", e);
     return null;
   });
@@ -28,12 +28,12 @@ export async function deliverReport(reportId: Types.ObjectId, token: string, opt
   const mail = await sendEmail({
     to: contact.email,
     subject: "Your FUYL Wellness Report",
-    html: emailHtml(report, contact.name, link, trackedShopUrl(APP_URL, token, "email"), `${link}/unsubscribe`),
-    text: emailText(report, contact.name, link, `${link}/unsubscribe`),
+    html: emailHtml(report, contact.name, link, trackedShopUrl(APP_URL, token, "email"), trackedConsultUrl(APP_URL, token, "email"), `${link}/unsubscribe`),
+    text: emailText(report, contact.name, link, trackedShopUrl(APP_URL, token, "email"), trackedConsultUrl(APP_URL, token, "email"), `${link}/unsubscribe`),
     ...(attachment ? { attachments: [{ ...attachment, contentType: "application/pdf" }] } : {}),
     unsubscribeUrl: `${link}/unsubscribe`,
   });
-  const wa = await sendWhatsApp({ to: contact.phone, name: report.firstName || contact.name, score: report.s1.wellness, link, ...(attachment ? { pdf: attachment } : {}) });
+  const wa = await sendWhatsApp({ to: contact.phone, name: report.firstName || contact.name, score: report.s1.wellness, token, ...(attachment ? { pdf: attachment } : {}) });
 
   await Delivery.insertMany([
     {
@@ -57,7 +57,7 @@ export async function deliverReport(reportId: Types.ObjectId, token: string, opt
   ]);
 }
 
-function emailHtml(r: Report, name: string, link: string, shop: string, unsubscribe: string): string {
+function emailHtml(r: Report, name: string, link: string, shop: string, consult: string, unsubscribe: string): string {
   const first = esc(r.firstName || name);
   return `<!doctype html><html><body style="margin:0;background:#f5f3ee;font-family:Arial,Helvetica,sans-serif;color:#1f3a2e">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
@@ -72,14 +72,21 @@ function emailHtml(r: Report, name: string, link: string, shop: string, unsubscr
 <p style="font-size:14px;margin:6px 0 20px;color:#5b6b62">${esc(r.subline)}</p>
 <a href="${esc(link)}" style="display:inline-block;background:#1f3a2e;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-size:15px">View your full report</a>
 <p style="font-size:13px;margin:16px 0 0;color:#5b6b62">Your report is also attached as a PDF.</p>
-${r.s5.hidden ? "" : `<p style="font-size:13px;margin:16px 0 0"><a href="${esc(shop)}" style="color:#a8482a">Get FUYL Complete+ · 10% off</a></p>`}
+</td></tr>
+<tr><td style="padding:20px 28px 4px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#1f3a2e;border-radius:14px"><tr><td style="padding:20px">
+<p style="font-size:17px;font-weight:bold;margin:0;color:#ffffff">Your next step</p>
+<p style="font-size:14px;margin:6px 0 16px;color:#d6e0da">Start FUYL Complete+ with your report discount, or talk your report through with a FUYL expert for free.</p>
+<a href="${esc(shop)}" style="display:block;background:#a8482a;color:#ffffff;text-decoration:none;padding:12px 16px;border-radius:12px;font-size:15px;font-weight:bold;text-align:center">Buy FUYL Complete+ · 10% off</a>
+<a href="${esc(consult)}" style="display:block;background:#ffffff;color:#1f3a2e;text-decoration:none;padding:12px 16px;border-radius:12px;font-size:15px;font-weight:bold;text-align:center;margin-top:10px">Book a Free Consultation</a>
+</td></tr></table>
 </td></tr>
 <tr><td style="padding:20px 28px 28px;font-size:11px;line-height:1.5;color:#7a857f">${esc(r.footer)}<br><br>
 You are receiving this because you asked for your FUYL Wellness Report. <a href="${esc(unsubscribe)}" style="color:#7a857f">Unsubscribe from tips and offers</a> · <a href="${esc(link)}#delete" style="color:#7a857f">Delete my data</a></td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-function emailText(r: Report, name: string, link: string, unsubscribe: string): string {
+function emailText(r: Report, name: string, link: string, shop: string, consult: string, unsubscribe: string): string {
   return [
     `Hi ${r.firstName || name},`,
     "",
@@ -91,6 +98,10 @@ function emailText(r: Report, name: string, link: string, unsubscribe: string): 
     "",
     `View your full report: ${link}`,
     "Your report is also attached as a PDF.",
+    "",
+    "Your next step:",
+    `Buy FUYL Complete+ (10% off): ${shop}`,
+    `Book a Free Consultation: ${consult}`,
     "",
     r.footer,
     "",

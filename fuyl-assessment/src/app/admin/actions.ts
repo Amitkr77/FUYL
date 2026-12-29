@@ -3,26 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { AdminAuthError, audit, login, loginWithOtp, logout, requireAdmin, type AdminRole } from "@/lib/admin/auth";
+import { audit, login, loginWithOtp, logout, type AdminRole } from "@/lib/admin/auth";
+import { guarded, type ActionResult } from "@/lib/admin/guarded";
 import { requestOtp } from "@/lib/admin/otp";
 import { normaliseCode } from "@/lib/admin/otpCode";
 import { connectDB } from "@/lib/db";
 import { clientIpFromHeaders, isRateLimited, rateLimit } from "@/lib/rateLimit";
 import { AdminUser } from "@/models/admin";
 
-export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string; issues?: { path: string; message: string }[] };
-
-/** Run an admin action with a role check; auth failures become a safe message. */
-async function guarded<T extends object>(roles: AdminRole[], fn: (actor: { email: string; id: string }) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
-  try {
-    const admin = await requireAdmin(roles);
-    return await fn(admin);
-  } catch (err) {
-    if (err instanceof AdminAuthError) return { ok: false, error: err.message };
-    console.error("[admin action]", err);
-    return { ok: false, error: "Something went wrong. Please try again." };
-  }
-}
+export type { ActionResult } from "@/lib/admin/guarded";
 
 
 // ─── Auth ───────────────────────────────────────────────────────────────────

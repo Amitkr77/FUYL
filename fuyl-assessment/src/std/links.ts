@@ -24,3 +24,17 @@ export const reportUrl = (appUrl: string, token: string) => `${appUrl.replace(/\
 
 /** Logged redirect to the shop, used in email, WhatsApp and PDF (the click is counted before leaving). */
 export const trackedShopUrl = (appUrl: string, token: string, medium: Medium) => `${appUrl.replace(/\/$/, "")}/report/${token}/shop?m=${medium}`;
+
+/** The free consultation booking page on the FUYL experts site. */
+export const CONSULT_URL = "https://fuyl-experts.fuyl.in/book";
+
+/** Booking link with UTM tags, so bookings can be counted by channel (utm_medium: report, pdf, email or whatsapp). */
+export function consultLink(medium: Medium): string {
+  const url = new URL(CONSULT_URL);
+  url.searchParams.set("utm_source", "assessment");
+  url.searchParams.set("utm_medium", medium);
+  return url.toString();
+}
+
+/** Logged redirect to the booking page (the click is counted before leaving), like trackedShopUrl. */
+export const trackedConsultUrl = (appUrl: string, token: string, medium: Medium) => `${appUrl.replace(/\/$/, "")}/report/${token}/consult?m=${medium}`;

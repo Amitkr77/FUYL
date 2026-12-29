@@ -1,7 +1,7 @@
 import { clientIp, rateLimitShared } from "@/lib/rateLimit";
 import { env } from "@/lib/env";
 import { FunnelEvent, StdAssessment } from "@/models/std";
-import { trackedShopUrl } from "@/std/links";
+import { trackedConsultUrl, trackedShopUrl } from "@/std/links";
 import { renderReportPdf } from "@/std/pdf/render";
 import { ensureReady, reportByToken } from "@/std/service";
 
@@ -18,7 +18,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   const report = await ensureReady(doc.toObject());
   if (!report) return new Response("Your report is still being prepared. Please try again in a few seconds.", { status: 409 });
 
-  const pdf = await renderReportPdf(report, { shopUrl: trackedShopUrl(env().APP_URL, token, "pdf") });
+  const { APP_URL } = env();
+  const pdf = await renderReportPdf(report, { shopUrl: trackedShopUrl(APP_URL, token, "pdf"), consultUrl: trackedConsultUrl(APP_URL, token, "pdf") });
   StdAssessment.findById(doc.assessmentId, { sid: 1 })
     .lean()
     .then(async (a) => {

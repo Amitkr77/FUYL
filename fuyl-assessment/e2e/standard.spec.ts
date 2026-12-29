@@ -102,8 +102,10 @@ test("full standard assessment on a phone → report, PDF, share card, shop link
   await expect(page.getByText("out of 100").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Popular supplements" })).toBeVisible({ timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Six pillars, one score" })).toBeVisible();
-  // One shop button on a phone (the desktop banner copy is hidden).
-  await expect(page.getByText("Get FUYL Complete+ · 10% off").filter({ visible: true })).toHaveCount(1);
+  // The closing box: buy and free consultation (the desktop banner's shop button is hidden on a phone).
+  await expect(page.getByText("Get FUYL Complete+ · 10% off").filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Buy FUYL Complete+ · 10% off" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Book a Free Consultation" })).toHaveAttribute("href", `/report/${token}/consult?m=report`);
 
   const pdf = await page.request.get(`/report/${token}/pdf`);
   expect(pdf.status()).toBe(200);
@@ -117,6 +119,9 @@ test("full standard assessment on a phone → report, PDF, share card, shop link
   expect(to).toContain("FUYLASSESSMENT10");
   expect(to).toContain("utm_source=assessment");
   expect(to).toContain("utm_campaign=stdfull");
+  const consult = await page.request.get(`/report/${token}/consult?m=pdf`, { maxRedirects: 0 });
+  expect(consult.status()).toBe(302);
+  expect(consult.headers().location).toBe("https://fuyl-experts.fuyl.in/book?utm_source=assessment&utm_medium=pdf");
 
   // Email with the PDF attached and an unsubscribe link.
   await expect.poll(async () => (await readMail(page, email)).filter((m) => /Your FUYL Wellness Report/.test(m.raw)).length, { timeout: 30_000 }).toBeGreaterThan(0);

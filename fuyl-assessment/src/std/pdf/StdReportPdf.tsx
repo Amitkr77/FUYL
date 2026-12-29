@@ -133,7 +133,26 @@ const Supp = ({ x }: { x: ReportSupplement }) => (
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
-export function StdReportPdf({ report: r, shopUrl }: { report: Report; shopUrl: string }) {
+/** The last page's closing box: buy FUYL Complete+ or book a free consultation (both buttons on every report). */
+const NextSteps = ({ shopUrl, consultUrl }: { shopUrl: string; consultUrl: string }) => (
+  <View style={{ backgroundColor: T.forest, borderRadius: 12, padding: 16, marginTop: 6, marginBottom: 10 }} wrap={false}>
+    <Text style={{ fontSize: 13, fontWeight: 700, color: "#ffffff", lineHeight: 1.3 }}>Your next step</Text>
+    <Text style={{ fontSize: 9, color: "#ffffff", opacity: 0.85, marginTop: 3, marginBottom: 10 }}>
+      Start FUYL Complete+ with your report discount, or talk your report through with a FUYL expert for free.
+    </Text>
+    <View style={s.row}>
+      <Link src={shopUrl} style={[ctaBtn, { backgroundColor: T.rust, color: "#ffffff", marginRight: 8 }]}>
+        Buy FUYL Complete+ · 10% off
+      </Link>
+      <Link src={consultUrl} style={[ctaBtn, { backgroundColor: "#ffffff", color: T.forest }]}>
+        Book a Free Consultation
+      </Link>
+    </View>
+  </View>
+);
+const ctaBtn = { flex: 1, fontSize: 10.5, fontWeight: 700, paddingVertical: 9, borderRadius: 8, textAlign: "center" as const, textDecoration: "none" as const };
+
+export function StdReportPdf({ report: r, shopUrl, consultUrl }: { report: Report; shopUrl: string; consultUrl: string }) {
   const band = BAND_COLOUR[r.s1.band];
   return (
     <Document title="FUYL Wellness Report" author="FUYL">
@@ -352,8 +371,18 @@ export function StdReportPdf({ report: r, shopUrl }: { report: Report; shopUrl: 
         <Header r={r} />
         {r.s5.hidden ? (
           <>
-            <Text style={s.eyebrow}>05 · Where FUYL fits</Text>
-            <Text style={{ backgroundColor: T.cream, color: T.creamInk, padding: 12, borderRadius: 8, fontSize: 10, marginTop: 8 }}>{r.s5.message}</Text>
+            {/* The product is shown to everyone; here the safety note replaces the per-concern ingredient match. */}
+            <View style={[s.row, { marginBottom: 12 }]}>
+              <Image src={PRODUCT} style={{ width: 150, height: 150, borderRadius: 10, marginRight: 16 }} />
+              <View style={{ flex: 1, justifyContent: "center" }}>
+                <Text style={s.eyebrow}>05 · Where FUYL fits</Text>
+                <Text style={[s.h2, { marginBottom: 6 }]}>FUYL Complete+</Text>
+                <Link src={shopUrl} style={{ marginTop: 4, backgroundColor: T.rust, color: "#ffffff", fontSize: 10.5, fontWeight: 700, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 8, textDecoration: "none", alignSelf: "flex-start" }}>
+                  Get FUYL Complete+ · 10% off
+                </Link>
+              </View>
+            </View>
+            <Text style={{ backgroundColor: T.cream, color: T.creamInk, padding: 12, borderRadius: 8, fontSize: 10, marginBottom: 8 }}>{r.s5.message}</Text>
           </>
         ) : (
           <>
@@ -393,7 +422,8 @@ export function StdReportPdf({ report: r, shopUrl }: { report: Report; shopUrl: 
             ))}
           </>
         )}
-        <View style={{ marginTop: 10 }}>
+        <NextSteps shopUrl={shopUrl} consultUrl={consultUrl} />
+        <View style={{ marginTop: 2 }}>
           {!r.s5.hidden && <Text style={[s.small, { marginBottom: 4 }]}>{r.s5.footer}</Text>}
           <Text style={[s.small, { marginBottom: 4 }]}>{r.footer}</Text>
         </View>
