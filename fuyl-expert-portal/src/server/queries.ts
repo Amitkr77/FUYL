@@ -199,6 +199,7 @@ export async function getDashboard() {
       awaiting: leadsToday.filter((r) => r.status === "requested" || r.status === "reassigned" || r.status === "rescheduled").length,
     },
     funnel: await funnel(expert.id, now, 30),
+    hasPayout: Boolean((await ExpertModel.findById(expert.id).select("+payout").lean<{ payout?: { method?: string } }>())?.payout?.method),
     consultationsToday,
     latestOrders: all.slice(0, 5),
     wallet: await wallet(expert, plan, all, now),

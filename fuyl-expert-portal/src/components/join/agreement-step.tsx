@@ -491,34 +491,42 @@ export function AgreementStep({
           pill={current ? "Agreed" : locked ? undefined : `${count} of ${agreement.clauses.length} ticked`}
           intro={current || locked ? undefined : "Read the agreement. The key points below are already ticked to show you agree. If you don't agree with one, untick it and ask FUYL about it; all of them need to be ticked to accept."}
         >
-          <FullAgreement agreement={agreement} own={own} stale={staleWording} editable={editable} accepted={Boolean(acceptedVersion)} onSaved={onAccepted} onEditing={trackEditing("agreement")} />
-          {current || locked ? (
-            <ul className="grid gap-2.5">
-              {agreement.clauses.map((c) => (
-                <li key={c.id} className="flex items-start gap-3 rounded-xl bg-white/70 p-4 text-[16px]">
-                  <CheckCircle2 className={cn("mt-0.5 size-5 shrink-0", current ? "text-pine" : "text-muted-foreground")} aria-hidden />
-                  {c.label}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <fieldset>
-              <legend className="sr-only">Key points</legend>
+          <details className="group" data-testid="rules-dropdown" open={!commissionSlot}>
+            <summary className={cn("flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-line bg-white px-5 py-3 text-[17px] font-medium hover:border-sage [&::-webkit-details-marker]:hidden", !commissionSlot && "hidden")}>
+              <span>Read the agreement and the {agreement.clauses.length} key points</span>
+              <ChevronDown className="size-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <div className={cn("space-y-4", commissionSlot && "mt-4")}>
+            <FullAgreement agreement={agreement} own={own} stale={staleWording} editable={editable} accepted={Boolean(acceptedVersion)} onSaved={onAccepted} onEditing={trackEditing("agreement")} />
+            {current || locked ? (
               <ul className="grid gap-2.5">
-                {agreement.clauses.map((c) => {
-                  const on = ticked.includes(c.id);
-                  return (
-                    <li key={c.id}>
-                      <label className={cn("flex cursor-pointer items-start gap-3.5 rounded-xl border p-4 text-[16px] transition-colors", on ? "border-pine/40 bg-mint/50" : "border-line bg-white/80 hover:border-sage")}>
-                        <Checkbox className="mt-0.5 size-5 rounded" checked={on} onCheckedChange={(v) => setTicked((t) => (v ? [...t, c.id] : t.filter((x) => x !== c.id)))} />
-                        <span>{c.label}</span>
-                      </label>
-                    </li>
-                  );
-                })}
+                {agreement.clauses.map((c) => (
+                  <li key={c.id} className="flex items-start gap-3 rounded-xl bg-white/70 p-4 text-[16px]">
+                    <CheckCircle2 className={cn("mt-0.5 size-5 shrink-0", current ? "text-pine" : "text-muted-foreground")} aria-hidden />
+                    {c.label}
+                  </li>
+                ))}
               </ul>
-            </fieldset>
-          )}
+            ) : (
+              <fieldset>
+                <legend className="sr-only">Key points</legend>
+                <ul className="grid gap-2.5">
+                  {agreement.clauses.map((c) => {
+                    const on = ticked.includes(c.id);
+                    return (
+                      <li key={c.id}>
+                        <label className={cn("flex cursor-pointer items-start gap-3.5 rounded-xl border p-4 text-[16px] transition-colors", on ? "border-pine/40 bg-mint/50" : "border-line bg-white/80 hover:border-sage")}>
+                          <Checkbox className="mt-0.5 size-5 rounded" checked={on} onCheckedChange={(v) => setTicked((t) => (v ? [...t, c.id] : t.filter((x) => x !== c.id)))} />
+                          <span>{c.label}</span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </fieldset>
+            )}
+            </div>
+          </details>
         </Part>
 
         <Part n={commissionSlot ? 2 : 3} title="Accept" tone={current ? "done" : "neutral"} pill={current ? "Accepted" : undefined}>

@@ -29,9 +29,9 @@ export default function ExpertsHome() {
   return (
     <VisitorShell help="/help" wide>
       <section className="pt-6 pb-10 sm:pt-12 sm:pb-14">
-        <h1 className="max-w-3xl text-[38px] leading-[1.08] font-semibold tracking-[-0.03em] text-forest sm:text-[56px]">The FUYL expert partner programme.</h1>
+        <h1 className="max-w-3xl text-[38px] leading-[1.08] font-semibold tracking-[-0.03em] text-forest sm:text-[56px]">Become a FUYL Expert</h1>
         <p className="mt-5 max-w-2xl text-[18px] leading-relaxed text-muted-foreground sm:text-[20px]">
-          Help people eat and live better, take Free Consultations FUYL sends you, and earn on the orders your customers place.
+          For Health and Fitness Professionals
         </p>
       </section>
       <ul className="grid max-w-4xl gap-4 md:grid-cols-2 md:gap-5">

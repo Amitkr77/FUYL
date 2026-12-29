@@ -388,15 +388,16 @@ const payoutSchema = z
  */
 export async function savePayout(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   const e = await requireExpert();
-  if (isLive(e) && !unlocked(e)) return { ok: false, error: LIVE_LOCKED };
   if (!(EDITABLE.includes(e.status) || isLive(e))) return { ok: false, error: LOCKED };
+  await connectDB();
+  const before = await ExpertModel.findById(e.id).select("+payout").lean<{ payout?: PayoutDoc }>();
+  // Approved without payout details: they can add them once; changing them later needs a query.
+  if (isLive(e) && !unlocked(e) && before?.payout?.method) return { ok: false, error: LIVE_LOCKED };
   const raw = Object.fromEntries(["method", "pan", "upiId", "accountName", "accountNumber", "ifsc", "gstin", "billingAddress"].map((k) => [k, String(form.get(k) ?? "")]));
   const p = payoutSchema.safeParse(raw);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the form." };
   const v = p.data;
 
-  await connectDB();
-  const before = await ExpertModel.findById(e.id).select("+payout").lean<{ payout?: PayoutDoc }>();
   // PAN and account number are re-entered on every save; nothing is decrypted for display.
   const payout: PayoutDoc = {
     method: v.method,
@@ -432,7 +433,7 @@ export async function submitForReview(): Promise<ActionResult> {
   ]);
   const m = missing({ expert: e, plan, documents: docs, payoutMethod: withPayout?.payout?.method, agreementVersion: agreement.version });
   if (!m.complete) {
-    const all = [...m.profile, ...m.documents, ...m.agreement, ...m.payout];
+    const all = [...m.profile, ...m.documents, ...m.agreement];
     return { ok: false, error: `Still needed: ${all.join(", ")}.` };
   }
   const res = await ExpertModel.updateOne({ _id: e.id, status: { $in: EDITABLE } }, { $set: { status: "under_review", submittedAt: new Date() }, $unset: { reviewNote: 1 } });

@@ -77,5 +77,5 @@ export function missing(s: SignupState) {
           ? ["accept again: your commission changed since you accepted"]
           : [];
   const payout = s.payoutMethod ? [] : ["payout details"];
-  return { profile, documents, agreement, payout, complete: !profile.length && !documents.length && !agreement.length && !payout.length };
+  return { profile, documents, agreement, payout, complete: !profile.length && !documents.length && !agreement.length };
 }

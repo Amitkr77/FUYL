@@ -22,8 +22,8 @@ import { DocumentsStep, PayoutStep, StepCard } from "./steps";
 export type SignupData = Awaited<ReturnType<typeof getSignup>>;
 
 const LEGACY_STEPS = ["Profile and documents", "Agreement and commercials", "Payout details", "FUYL review"];
-/** Since the offer flow: payout details, then "About your practice", which works out the offer. */
-const OFFER_STEPS = ["Profile and documents", "Payout details", "About your practice", "Your offer and agreement", "FUYL review"];
+/** Since the offer flow: practice and payout details share a step; the offer opens once the practice is answered. */
+const OFFER_STEPS = ["Profile and documents", "Your practice and payout details", "Your offer and agreement", "FUYL review"];
 
 export function JoinWizard({ data }: { data: SignupData }) {
   const { expert, documents, payout, agreement, plan, acceptance } = data;
@@ -34,13 +34,13 @@ export function JoinWizard({ data }: { data: SignupData }) {
   const STEPS = offerFlow ? OFFER_STEPS : LEGACY_STEPS;
   // Where each part lives in this expert's step order.
   const PAYOUT = offerFlow ? 1 : 2;
-  const PRACTICE = offerFlow ? 2 : -1;
-  const AGREE = offerFlow ? 3 : 1;
+  const PRACTICE = offerFlow ? 1 : -1;
+  const AGREE = offerFlow ? 2 : 1;
   const REVIEW = STEPS.length - 1;
   const practiceTodo = offerFlow && !expert.practice ? ["answer the questions"] : [];
   const agreementTodo = m.agreement.filter((x) => x !== "answer About your practice");
   const stepDone = offerFlow
-    ? [!m.profile.length && !m.documents.length, !m.payout.length, !practiceTodo.length, !m.agreement.length, expert.status === "under_review"]
+    ? [!m.profile.length && !m.documents.length, !practiceTodo.length, !m.agreement.length, expert.status === "under_review"]
     : [!m.profile.length && !m.documents.length, !m.agreement.length, !m.payout.length, expert.status === "under_review"];
   const [offerMode, setOfferMode] = useState<"offer" | "suggest">("offer");
   const firstOpen = locked ? REVIEW : stepDone.findIndex((d) => !d);
@@ -82,7 +82,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
         </div>
       ) : null}
 
-      <ol className={cn("my-8 grid gap-3", STEPS.length === 5 ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
+      <ol className="my-8 grid gap-3 sm:grid-cols-4">
         {STEPS.map((s, i) => {
           const on = i === step;
           const done = stepDone[i];
@@ -141,6 +141,21 @@ export function JoinWizard({ data }: { data: SignupData }) {
       ) : null}
 
       {step === PRACTICE ? (
+        <div className="mb-6">
+          <PayoutStep
+            payout={payout}
+            tds={agreement.tds}
+            locked={locked}
+            optional
+            onSaved={() => {
+              router.refresh();
+              document.getElementById("practice-title")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+        </div>
+      ) : null}
+
+      {step === PRACTICE ? (
         <PracticeForm
           questions={data.practiceQuestions}
           practice={expert.practice}
@@ -158,9 +173,9 @@ export function JoinWizard({ data }: { data: SignupData }) {
       ) : null}
 
       {step === AGREE && offerFlow && !expert.practice ? (
-        <StepCard title="Your offer and agreement" intro="Your offer is worked out from your answers about your practice.">
+        <StepCard title="Your offer and agreement" intro="Fill in your practice details first.">
           <Button size="xl" className="h-14 rounded-full px-7 text-[17px]" onClick={() => go(PRACTICE)}>
-            Answer About your practice
+            Go to your practice details
           </Button>
         </StepCard>
       ) : null}
@@ -198,7 +213,6 @@ export function JoinWizard({ data }: { data: SignupData }) {
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 onAccept={() => document.getElementById("agreement-rules")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                onChangeAnswers={() => go(PRACTICE)}
                 howItWorksHref="/join/how-it-works?from=join"
               />
             ) : undefined
@@ -221,7 +235,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
         />
       ) : null}
 
-      {step === PAYOUT ? (
+      {step === PAYOUT && !offerFlow ? (
         <PayoutStep
           payout={payout}
           tds={agreement.tds}
@@ -243,8 +257,8 @@ export function JoinWizard({ data }: { data: SignupData }) {
               [
                 ["Profile", m.profile, 0],
                 ["Documents", m.documents, 0],
+                ...(offerFlow ? ([["Your practice", practiceTodo, PRACTICE]] as const) : []),
                 ["Payout details", m.payout, PAYOUT],
-                ...(offerFlow ? ([["About your practice", practiceTodo, PRACTICE]] as const) : []),
                 [offerFlow ? "Offer and agreement" : "Agreement", offerFlow ? agreementTodo : m.agreement, AGREE],
               ] as const
             )
@@ -254,7 +268,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
               <li key={label} className="flex flex-wrap items-center gap-3 rounded-xl bg-white/70 p-4 text-[16px] ring-1 ring-line">
                 {todo.length ? <Circle className="size-5 text-muted-foreground" aria-hidden /> : <CheckCircle2 className="size-5 text-pine" aria-hidden />}
                 <span className="font-semibold">{label}</span>
-                <span className="text-muted-foreground">{todo.length ? `Still needed: ${todo.join(", ")}` : "Done"}</span>
+                <span className="text-muted-foreground">{todo.length ? (label === "Payout details" ? "Optional: you can add them after you're approved" : `Still needed: ${todo.join(", ")}`) : "Done"}</span>
                 {todo.length && !locked ? (
                   <button type="button" onClick={() => go(i)} className="ml-auto font-medium text-pine hover:underline">
                     Go to step {i + 1}

@@ -630,3 +630,11 @@ export async function getCouponUsage() {
   ]);
   return { admin, ...usage, lastSync: lastSync ? { at: lastSync.at.toISOString(), actor: lastSync.actor, result: lastSync.after } : null };
 }
+
+/** What would stop, or needs a choice before, deleting this archived profile. */
+export async function deleteInfo(id: string) {
+  await start();
+  const { bookingCounts } = await import("./consultations");
+  const [orders, payouts, calls] = await Promise.all([OrderModel.countDocuments({ expertId: id }), PayoutModel.countDocuments({ expertId: id }), bookingCounts(id)]);
+  return { orders, payouts, ...calls };
+}

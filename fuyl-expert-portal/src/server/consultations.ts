@@ -200,6 +200,36 @@ async function unconfirm(r: ConsultationRequest, e: Expert, reason: string) {
   await notify("expert.cancelled.email", e.email, v, { requestId: r.id, expertId: e.id });
 }
 
+/* ------------------------- Deleting a test expert -------------------------- */
+
+/** Bookings of an expert whose profile is being deleted: how many are still to happen, how many are over. */
+export async function bookingCounts(expertId: string): Promise<{ upcoming: number; past: number }> {
+  const [upcoming, all] = await Promise.all([RequestModel.countDocuments({ expertId, status: { $in: OPEN } }), RequestModel.countDocuments({ expertId })]);
+  return { upcoming, past: all - upcoming };
+}
+
+/**
+ * Keep the bookings without the expert: ones still to happen go back to the queue to be assigned
+ * to another expert; finished ones stay as the customer's record, marked "expert removed".
+ */
+export async function detachBookings(expertId: string, name: string): Promise<{ upcoming: number; past: number }> {
+  const open = plainAll<ConsultationRequest>(await RequestModel.find({ expertId, status: { $in: OPEN } }).lean());
+  for (const r of open) if (r.calendarEventId) await cancelEvent(r.calendarEventId).catch((err) => console.error("[calendar] cancel failed", err));
+  const up = await RequestModel.updateMany(
+    { expertId, status: { $in: OPEN } },
+    { $set: { status: "requested", removedExpertName: name }, $unset: { expertId: 1, assignedAt: 1, meetLink: 1, confirmedAt: 1, calendarEventId: 1, remindersSent: 1, proposedSlotStart: 1 } },
+  );
+  const past = await RequestModel.updateMany({ expertId }, { $set: { removedExpertName: name }, $unset: { expertId: 1 } });
+  return { upcoming: up.modifiedCount, past: past.modifiedCount };
+}
+
+/** Delete the bookings too (test bookings). Calendar invites for ones still to happen are cancelled. */
+export async function deleteBookings(expertId: string): Promise<number> {
+  const open = plainAll<ConsultationRequest>(await RequestModel.find({ expertId, status: { $in: OPEN } }).lean());
+  for (const r of open) if (r.calendarEventId) await cancelEvent(r.calendarEventId).catch((err) => console.error("[calendar] cancel failed", err));
+  return (await RequestModel.deleteMany({ expertId })).deletedCount;
+}
+
 /* ------------------------------- Cancel ----------------------------------- */
 
 export async function cancelRequest(id: string, actor: string, reason: string): Promise<Result> {

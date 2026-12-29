@@ -74,9 +74,9 @@ async function Content({ searchParams }: { searchParams: PageProps<"/join">["sea
 export default function JoinPage(props: PageProps<"/join">) {
   return (
     <>
-      <h1 className="text-[32px] font-semibold tracking-tight sm:text-[40px]">Become a FUYL expert</h1>
+      <h1 className="text-[32px] font-semibold tracking-tight sm:text-[40px]">Become a FUYL Expert</h1>
       <p className="mt-2 text-[17px] text-muted-foreground">
-        Every FUYL expert starts here. Your profession decides what we verify and how your profile appears. Your progress is saved as you go.
+        For Health and Fitness Professionals. Your progress is saved as you go.
       </p>
       <Suspense fallback={<PageSkeleton />}>
         <Content searchParams={props.searchParams} />

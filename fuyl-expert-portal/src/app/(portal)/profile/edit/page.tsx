@@ -19,6 +19,15 @@ export default function EditProfilePage() {
 
 async function Edit() {
   const [{ expert }, payout, settings] = await Promise.all([getMe(), getPayoutSummary(), getSettings()]);
+  // Experts approved without payout details can add them once, without raising a query.
+  if (!editsOpenUntil(expert) && !payout) {
+    return (
+      <>
+        <PageHeader eyebrow={<Link href="/profile" className="hover:underline">← Profile and agreement</Link>} title="Add your payout details" />
+        <ProfileEdit initial={expert} payout={null} tds={{ percent: settings.tdsPercent, threshold: settings.tdsThreshold }} payoutOnly />
+      </>
+    );
+  }
   if (!editsOpenUntil(expert)) {
     return (
       <>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Dumbbell, HeartPulse, MessageSquareText, PersonStanding, Soup, Sparkles, Stethoscope, type LucideIcon } from "lucide-react";
+import { ChevronDown, Dumbbell, HeartPulse, MessageSquareText, PersonStanding, Soup, Sparkles, Stethoscope, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSafeTransition } from "@/components/use-action";
@@ -69,14 +69,15 @@ export const PROFESSIONS: Record<Profession, ProfessionInfo> = {
     specialisations: ["Stress and sleep", "Habits", "Mindset", "Work-life balance"],
   },
   other: {
-    icon: Sparkles, blurb: "Physiotherapist, counsellor, and others", verify: "Qualification or portfolio", consults: "No",
+    icon: Sparkles, blurb: "Physiotherapist, counsellor, life coach and others", verify: "Qualification or portfolio", consults: "No",
     qualifications: ["Degree", "Diploma", "Certification", "Portfolio", "Other"],
     regLabel: "Registration or certificate number", regHint: "(if any)", regPlaceholder: "Optional", practiceLabel: "Clinic, studio or practice name",
     specialisations: ["Weight management", "Stress and sleep", "Fitness recovery", "Healthy ageing", "Women's health"],
   },
 };
 
-export const PROFESSION_ORDER: Profession[] = ["nutritionist", "dietitian", "doctor", "gym_trainer", "yoga_instructor", "life_coach", "other"];
+/** Life coaches now choose Other; anyone already saved as a life coach still sees their card. */
+export const PROFESSION_ORDER: Profession[] = ["nutritionist", "dietitian", "doctor", "gym_trainer", "yoga_instructor", "other"];
 const GENDERS: ExpertGender[] = ["female", "male", "other", "unspecified"];
 const LANGS = ["English", "Hindi", "Malayalam", "Tamil", "Gujarati", "Marathi", "Bengali", "Kannada", "Telugu"];
 const SHOWN_AS: Record<Profession, string> = {
@@ -89,8 +90,8 @@ const SHOWN_AS: Record<Profession, string> = {
   other: "Wellness expert",
 };
 
-const inputCls = "h-14 rounded-xl bg-white/70 px-4 text-[17px]";
-const selectCls = "w-full [&_select]:h-14 [&_select]:rounded-xl [&_select]:bg-white [&_select]:pl-5 [&_select]:text-[17px]";
+const inputCls = "h-12 rounded-xl bg-white/70 px-4 text-[16px]";
+const selectCls = "w-full [&_select]:h-12 [&_select]:rounded-xl [&_select]:bg-white [&_select]:pl-4 [&_select]:text-[16px]";
 
 function Chips({ options, value, onChange, label, disabled }: { options: string[]; value: string[]; onChange: (v: string[]) => void; label: string; disabled?: boolean }) {
   const all = [...options, ...value.filter((v) => !options.includes(v))];
@@ -222,6 +223,15 @@ export function ProfileForm({
   const professionLocked = locked || mode === "edit";
 
   // Submitted by hand: a form `action` would make React reset every field afterwards.
+  const REG = (
+    <div className="space-y-2">
+      <Label htmlFor="registrationNumber" className="text-[16px] font-semibold">
+        {info.regLabel} {info.regHint ? <span className="font-normal text-muted-foreground">{info.regHint}</span> : null}
+      </Label>
+      <Input id="registrationNumber" name="registrationNumber" maxLength={40} defaultValue={initial.registrationNumber} placeholder={info.regPlaceholder} className={inputCls} />
+    </div>
+  );
+
   const submit = (andContinue: boolean) => {
     if (!form.current) return;
     const fd = new FormData(form.current);
@@ -235,10 +245,10 @@ export function ProfileForm({
 
   return (
     <div className="space-y-6">
-      <section className="glass rounded-[20px] p-6 sm:p-7">
-        <h2 className="mb-5 text-[21px] font-semibold">{mode === "edit" ? "Your profession" : "What is your profession?"}</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Profession">
-          {PROFESSION_ORDER.map((p) => {
+      <section className="glass rounded-[20px] p-5 sm:p-6">
+        <h2 className="mb-4 text-[21px] font-semibold">{mode === "edit" ? "Your profession" : "What is your profession?"}</h2>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label="Profession">
+          {(PROFESSION_ORDER.includes(initial.profession) ? PROFESSION_ORDER : [...PROFESSION_ORDER.slice(0, -1), initial.profession, "other" as const]).map((p) => {
             const P = PROFESSIONS[p];
             const on = p === profession;
             return (
@@ -255,16 +265,15 @@ export function ProfileForm({
                   onProfessionChange?.(p);
                 }}
                 className={cn(
-                  "relative rounded-2xl border p-5 text-left transition-colors disabled:opacity-45",
+                  "relative flex min-h-16 items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors disabled:opacity-45",
                   on ? "border border-forest/25 bg-muted/60" : "border-line bg-white/70 hover:border-sage",
                 )}
               >
-                <span className={cn("absolute top-4 right-4 grid size-6 place-items-center rounded-full border-2", on ? "border-forest" : "border-muted-foreground/40")}>
-                  {on ? <span className="size-3 rounded-full bg-forest" /> : null}
+                <P.icon className="size-6 shrink-0 text-pine" strokeWidth={1.6} aria-hidden />
+                <span className="min-w-0">
+                  <span className="block text-[16px] leading-tight font-semibold">{PROFESSION_LABEL[p]}</span>
+                  <span className="mt-0.5 hidden text-[13px] leading-snug text-muted-foreground sm:block">{P.blurb}</span>
                 </span>
-                <P.icon className="size-7 text-pine" strokeWidth={1.6} aria-hidden />
-                <span className="mt-3 block text-[18px] font-semibold">{PROFESSION_LABEL[p]}</span>
-                <span className="mt-1 block text-[15px] text-muted-foreground">{P.blurb}</span>
               </button>
             );
           })}
@@ -278,7 +287,7 @@ export function ProfileForm({
               disabled={professionLocked}
               value={professionOther}
               onChange={(e) => setProfessionOther(e.target.value)}
-              placeholder="e.g. Physiotherapist"
+              placeholder="e.g. Physiotherapist, life coach"
               className={inputCls}
             />
           </div>
@@ -300,7 +309,7 @@ export function ProfileForm({
           e.preventDefault();
           submit(false);
         }}
-        className="glass rounded-[20px] p-6 sm:p-7"
+        className="glass rounded-[20px] p-5 sm:p-6"
       >
         <fieldset disabled={locked} className="contents">
           <h2 className="mb-5 text-[21px] font-semibold">{profession === "other" ? "Your profile" : `Your ${PROFESSION_LABEL[profession].toLowerCase()} profile`}</h2>
@@ -361,12 +370,7 @@ export function ProfileForm({
                 ))}
               </NativeSelect>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="registrationNumber" className="text-[16px] font-semibold">
-                {info.regLabel} {info.regHint ? <span className="font-normal text-muted-foreground">{info.regHint}</span> : null}
-              </Label>
-              <Input id="registrationNumber" name="registrationNumber" maxLength={40} defaultValue={initial.registrationNumber} placeholder={info.regPlaceholder} className={inputCls} />
-            </div>
+            {profession === "doctor" ? REG : null}
             <div className="space-y-2">
               <Label htmlFor="yearsOfPractice" className="text-[16px] font-semibold">Years of practice</Label>
               <NativeSelect id="yearsOfPractice" name="yearsOfPractice" defaultValue={initial.yearsOfPractice || "1 – 3 years"} className={selectCls}>
@@ -374,10 +378,6 @@ export function ProfileForm({
                   <NativeSelectOption key={y} value={y}>{y}</NativeSelectOption>
                 ))}
               </NativeSelect>
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="practiceName" className="text-[16px] font-semibold">{info.practiceLabel}</Label>
-              <Input id="practiceName" name="practiceName" maxLength={80} defaultValue={initial.practiceName} placeholder="Optional" className={inputCls} />
             </div>
           </div>
 
@@ -388,10 +388,20 @@ export function ProfileForm({
               <Label htmlFor="shortBio" className="text-[16px] font-semibold">
                 Short bio <span className="font-normal text-muted-foreground">(300 characters, shown on your FUYL profile)</span>
               </Label>
-              <Textarea id="shortBio" name="shortBio" rows={4} maxLength={300} value={bio} onChange={(e) => setBio(e.target.value)} className="rounded-xl bg-white/70 p-4 text-[17px]" />
+              <Textarea id="shortBio" name="shortBio" rows={3} maxLength={300} value={bio} onChange={(e) => setBio(e.target.value)} className="rounded-xl bg-white/70 p-4 text-[17px]" />
               <p className="text-right text-sm text-muted-foreground tabular">{bio.length}/300</p>
             </div>
-            <div className="grid gap-5 sm:grid-cols-2">
+            <details className="group rounded-xl border border-line bg-white/60" open={Boolean(initial.practiceName || initial.instagram || initial.website || (profession !== "doctor" && initial.registrationNumber))}>
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-2 text-[16px] font-semibold [&::-webkit-details-marker]:hidden">
+                Add more details <span className="font-normal text-muted-foreground">(optional)</span>
+                <ChevronDown className="ml-auto size-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+            <div className="grid gap-4 border-t border-line p-4 sm:grid-cols-2">
+              {profession === "doctor" ? null : REG}
+              <div className="space-y-2">
+                <Label htmlFor="practiceName" className="text-[16px] font-semibold">{info.practiceLabel}</Label>
+                <Input id="practiceName" name="practiceName" maxLength={80} defaultValue={initial.practiceName} className={inputCls} />
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="instagram" className="text-[16px] font-semibold">Instagram</Label>
                 <Input id="instagram" name="instagram" maxLength={40} defaultValue={initial.instagram} placeholder="@handle" className={inputCls} />
@@ -401,6 +411,7 @@ export function ProfileForm({
                 <Input id="website" name="website" type="url" maxLength={200} defaultValue={initial.website} placeholder="https://" className={inputCls} />
               </div>
             </div>
+            </details>
             {canConsult ? (
               <label className="flex items-start gap-4 rounded-xl bg-muted/70 p-5">
                 <Checkbox className="mt-0.5 size-6 rounded-md" checked={consults} disabled={locked} onCheckedChange={(v) => setConsults(Boolean(v))} />

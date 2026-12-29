@@ -76,11 +76,44 @@ export function ReviewActions({ expert, plans, defaultPlanId, canApprove }: { ex
   );
 }
 
-export function StatusActions({ expert, superAdmin = false }: { expert: Expert; superAdmin?: boolean }) {
+type DeleteInfo = { orders: number; payouts: number; upcoming: number; past: number };
+
+export function StatusActions({ expert, superAdmin = false, deleteInfo }: { expert: Expert; superAdmin?: boolean; deleteInfo?: DeleteInfo }) {
   const applicant = !expert.code;
   const router = useRouter();
+  const [bookings, setBookings] = useState<"keep" | "delete">("keep");
   if (expert.archivedAt) {
     const word = (expert.fullName || "DELETE").trim();
+    const calls = (deleteInfo?.upcoming ?? 0) + (deleteInfo?.past ?? 0);
+    const money = (deleteInfo?.orders ?? 0) + (deleteInfo?.payouts ?? 0);
+    const deleteChoice =
+              money ? (
+                <p className="rounded-xl bg-rose p-3 text-[14px] text-rose-ink">
+                  {deleteInfo!.orders ? `${deleteInfo!.orders} order${deleteInfo!.orders === 1 ? "" : "s"}` : ""}
+                  {deleteInfo!.orders && deleteInfo!.payouts ? " and " : ""}
+                  {deleteInfo!.payouts ? `${deleteInfo!.payouts} payout${deleteInfo!.payouts === 1 ? "" : "s"}` : ""} are recorded against this profile, so it can&apos;t be deleted. Keep it archived.
+                </p>
+              ) : calls ? (
+                <fieldset className="space-y-2 rounded-xl bg-sand p-3 text-[14px]">
+                  <legend className="mb-1 font-semibold">
+                    They have {calls} consultation booking{calls === 1 ? "" : "s"}
+                    {deleteInfo!.upcoming ? ` (${deleteInfo!.upcoming} still to happen)` : ""}. Delete the bookings too?
+                  </legend>
+                  <label className="flex items-start gap-2">
+                    <input type="radio" name="bookings" checked={bookings === "keep"} onChange={() => setBookings("keep")} className="mt-1" />
+                    <span>
+                      No, keep them.{" "}
+                      {deleteInfo!.upcoming
+                        ? "Upcoming bookings go back to the Consultation queue, flagged to assign to another expert; past ones stay, marked expert removed."
+                        : "They stay as the customer's record, marked expert removed."}
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input type="radio" name="bookings" checked={bookings === "delete"} onChange={() => setBookings("delete")} className="mt-1" />
+                    <span>Yes, delete them too. Only if they were test bookings: the customers&apos; records go as well.</span>
+                  </label>
+                </fieldset>
+              ) : null;
     return (
       <div className="flex flex-wrap gap-2">
         <ActButton action={() => unarchiveExpert(expert.id)}>Restore from archive</ActButton>
@@ -99,11 +132,13 @@ export function StatusActions({ expert, superAdmin = false }: { expert: Expert; 
             placeholder={word}
             submitLabel="Delete permanently"
             onSubmit={async (typed) => {
-              const r = await deleteExpertPermanently(expert.id, typed);
+              const r = await deleteExpertPermanently(expert.id, typed, calls ? bookings : undefined);
               if (r.ok) router.push(applicant ? "/admin/applications?status=archived" : "/admin/experts?status=archived");
               return r;
             }}
-          />
+          >
+            {deleteChoice}
+          </AskButton>
         ) : null}
       </div>
     );

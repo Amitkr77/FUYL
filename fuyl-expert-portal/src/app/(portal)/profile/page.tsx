@@ -158,7 +158,7 @@ async function Profile() {
             ) : null}
           </Panel>
           <Panel>
-            <PanelHeader title="Payout details" aside={openUntil ? <Link href="/profile/edit#payout" className="inline-flex min-h-10 items-center text-pine hover:underline">Change</Link> : null} />
+            <PanelHeader title="Payout details" aside={openUntil || !payout ? <Link href="/profile/edit#payout" className="inline-flex min-h-10 items-center text-pine hover:underline">{payout ? "Change" : "Add"}</Link> : null} />
             {payout ? <PayoutSummaryView payout={payout} /> : <p className="text-muted-foreground">No payout details yet. Add them so FUYL can pay you.</p>}
           </Panel>
         </div>

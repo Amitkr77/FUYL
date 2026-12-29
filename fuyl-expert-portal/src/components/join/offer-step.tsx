@@ -44,7 +44,7 @@ export function PracticeForm({ questions, practice, onDone, onCancel }: { questi
     start(async () => {
       const r = await requestOffer({ answers, workLink });
       if (!r.ok) return void toast.error(r.error);
-      toast.success(r.message ?? "Your offer is ready");
+      toast.success("Saved");
       onDone();
     });
 
@@ -54,7 +54,7 @@ export function PracticeForm({ questions, practice, onDone, onCancel }: { questi
         <h3 id="practice-title" className="text-[26px] font-semibold tracking-tight">
           About your practice
         </h3>
-        <p className="text-[15px] text-muted-foreground">Takes about a minute</p>
+        <p className="text-[15px] text-muted-foreground">Required</p>
       </div>
       <div className="mt-6 space-y-7">
         {questions.map((q) => (
@@ -95,12 +95,11 @@ export function PracticeForm({ questions, practice, onDone, onCancel }: { questi
       </div>
       <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Button size="xl" className="h-14 rounded-full px-7 text-[17px]" disabled={pending || !answered || workLink.trim().length < 3} onClick={send}>
-          {pending ? "Working out your offer…" : practice ? "Update my offer" : "Request my offer"}
+          {pending ? "Saving…" : "Save and continue"}
         </Button>
-        <p className="text-[15px] text-muted-foreground">You aren&apos;t agreeing to anything yet.</p>
         {onCancel ? (
           <button type="button" onClick={onCancel} className="text-[15px] font-medium text-pine hover:underline">
-            Keep my current offer
+            Cancel
           </button>
         ) : null}
       </div>
@@ -119,7 +118,6 @@ export function OfferView({
   editable,
   onSuggest,
   onAccept,
-  onChangeAnswers,
   howItWorksHref,
 }: {
   plan: CommissionPlan;
@@ -130,7 +128,6 @@ export function OfferView({
   editable: boolean;
   onSuggest: () => void;
   onAccept: () => void;
-  onChangeAnswers: () => void;
   howItWorksHref: string;
 }) {
   const complete = planProducts(plan).find((p) => p.product === "complete");
@@ -160,12 +157,18 @@ export function OfferView({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[15px] text-muted-foreground">Your offer, from your answers about your practice.</p>
-        <Link href={howItWorksHref} className="inline-flex min-h-10 items-center gap-2 text-[16px] font-medium text-pine hover:underline">
-          <CirclePlay className="size-7 fill-forest text-white" aria-hidden /> See how it works
-        </Link>
-      </div>
+      <Link
+        href={howItWorksHref}
+        className="flex items-center gap-4 rounded-[24px] bg-mint p-5 text-mint-ink ring-1 ring-sage/50 transition-colors hover:bg-mint/80 sm:p-6"
+        data-testid="how-it-works-banner"
+      >
+        <CirclePlay className="size-12 shrink-0 fill-forest text-mint" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[20px] font-semibold">See how it works</span>
+          <span className="block text-[15px]">Short videos, a flowchart and answers to common questions, before you decide.</span>
+        </span>
+        <span className="hidden rounded-full bg-forest px-5 py-2.5 text-[16px] font-medium text-white sm:inline">Watch now</span>
+      </Link>
 
       {asked ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-dusk/70 p-4 text-[15px] text-dusk-ink">
@@ -284,11 +287,11 @@ export function OfferView({
         <div className="grid gap-5 md:grid-cols-2">
           {(
             [
-              ["Your own customers", "People you already advise.", ["You share your personal code", `They order on fuyl.in and get ${discount}% off`, `You earn ${inr(rate)} a box`]],
+              ["Your own customers", "People you already advise.", ["You share your personal code", `They order on fuyl.in and get ${discount}% off`, `You earn ${inr(rate)} on each box they buy from your code`]],
               [
                 "New customers from FUYL",
                 consultationsOptIn ? "Website visitors who ask for expert advice. You've said you'll offer these." : "Website visitors who ask for expert advice. Optional.",
-                ["FUYL books a visitor into a slot that suits you", "You give a free 20-minute consultation", `They can become your long-term customer, and you earn ${inr(rate)} on each box they buy`],
+                ["FUYL books a visitor into a slot that suits you", "You give a free 20-minute consultation", `They can become your long-term customer, and you earn ${inr(rate)} on each box they buy from your code`],
               ],
             ] as const
           ).map(([title, sub, steps]) => (
@@ -339,10 +342,7 @@ export function OfferView({
             <div>
               <p className="text-[22px] font-medium">Happy with these terms?</p>
               <p className="text-[16px] text-muted-foreground">
-                You can suggest changes before you agree to anything.{" "}
-                <button type="button" onClick={onChangeAnswers} className="font-medium text-pine hover:underline">
-                  Change my answers
-                </button>
+                You can suggest changes before you agree to anything.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -354,11 +354,6 @@ export function OfferView({
               </Button>
             </div>
           </section>
-          <p className="text-center text-[15px] sm:hidden">
-            <button type="button" onClick={onChangeAnswers} className="font-medium text-pine hover:underline">
-              Change my answers about your practice
-            </button>
-          </p>
           {/* On a phone the two choices stay pinned to the bottom of the screen while the offer is in view, then scroll away with it. */}
           <div className="sticky bottom-0 z-30 -mx-4 grid grid-cols-2 gap-3 border-t border-line bg-white/95 p-4 backdrop-blur sm:hidden" data-testid="offer-bar">
             <Button variant="outline" size="xl" className="h-14 rounded-full text-[17px]" onClick={onSuggest}>

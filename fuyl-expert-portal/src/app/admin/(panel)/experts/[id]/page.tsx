@@ -19,7 +19,7 @@ import { planChanges } from "@/lib/plan-text";
 import { STANDARD_PLAN_ID } from "@/lib/products";
 import { DOC_LABEL } from "@/lib/signup";
 import { slotsInWindows } from "@/lib/slots";
-import { getExpertDetail } from "@/server/admin-queries";
+import { deleteInfo, getExpertDetail } from "@/server/admin-queries";
 
 export const metadata: Metadata = { title: "Expert" };
 
@@ -40,7 +40,8 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
   const { expert: e, stats } = d;
   const inReview = !e.archivedAt && ["under_review", "changes_requested", "draft"].includes(e.status);
   const applicant = !e.code;
-  const allMissing = [...d.signup.profile, ...d.signup.documents, ...d.signup.agreement, ...d.signup.payout];
+  const delInfo = e.archivedAt && d.admin.role === "super_admin" ? await deleteInfo(e.id) : undefined;
+  const allMissing = [...d.signup.profile, ...d.signup.documents, ...d.signup.agreement];
   const defaultPlan = e.commissionPlanId ?? d.plans.find((p) => p.id === STANDARD_PLAN_ID)?.id;
   // Approve on the standard, on their own plan, or (already approved) on the plan they're on.
   const plans = d.plans.filter((p) => p.id === STANDARD_PLAN_ID || p.customFor === e.id || p.id === e.commissionPlanId);
@@ -99,8 +100,9 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                 {allMissing.length ? (
                   <span className="text-ember-ink">Still missing: {allMissing.join(", ")}.</span>
                 ) : (
-                  <span className="text-pine">Profile, documents, agreement and payout details are complete.</span>
+                  <span className="text-pine">Profile, documents and agreement are complete.</span>
                 )}
+                {d.signup.payout.length ? <span className="mt-1 block text-muted-foreground">No payout details yet. You can still approve; payouts wait until they add them.</span> : null}
               </p>
               {changes.length || ownWording || lastAcceptance?.comments?.length || lastAcceptance?.note ? (
                 <ul className="mb-4 space-y-1 rounded-xl bg-dusk p-4 text-[15px] text-dusk-ink">
@@ -114,14 +116,14 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
               ) : (
                 <div className="space-y-3">
                   <p className="text-muted-foreground">Approve, Request changes and Reject open once they send the profile for review. Until then you can put it on hold or archive it.</p>
-                  <StatusActions expert={e} superAdmin={d.admin.role === "super_admin"} />
+                  <StatusActions expert={e} superAdmin={d.admin.role === "super_admin"} deleteInfo={delInfo} />
                 </div>
               )}
             </Panel>
           ) : (
             <Panel>
               <PanelHeader title="Status" />
-              <StatusActions expert={e} superAdmin={d.admin.role === "super_admin"} />
+              <StatusActions expert={e} superAdmin={d.admin.role === "super_admin"} deleteInfo={delInfo} />
             </Panel>
           )}
 

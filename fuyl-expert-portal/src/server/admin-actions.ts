@@ -100,7 +100,7 @@ export async function approveExpert(id: string, input: { planId: string; code?: 
     AgreementModel.findOne().sort({ publishedAt: -1 }).lean<{ _id: string }>(),
   ]);
   const m = missing({ expert: e, plan, documents: docs, payoutMethod: withPayout?.payout?.method, agreementVersion: latest?._id ?? "" });
-  if (!m.complete) return fail(`Not ready to approve: ${[...m.profile, ...m.documents, ...m.agreement, ...m.payout].join(", ")}. Use Request changes to send it back.`);
+  if (!m.complete) return fail(`Not ready to approve: ${[...m.profile, ...m.documents, ...m.agreement].join(", ")}. Use Request changes to send it back.`);
   // The code made when they signed up, unless the discount changed since (then a fresh one in the same format).
   const proposed = e.proposedCode && codeCandidates(e.fullName, e.profession, plan.customerDiscountPercent).includes(e.proposedCode) ? e.proposedCode : undefined;
   const code = input.code?.trim().toUpperCase() || e.code || proposed || (await freeCode(e, plan.customerDiscountPercent));
@@ -246,7 +246,7 @@ export async function unarchiveExpert(id: string): Promise<ActionResult> {
  * Super admin: delete an archived test profile for good, with its documents, files,
  * codes and sign-ins. Refused when money or customers are attached to it.
  */
-export async function deleteExpertPermanently(id: string, confirm: string): Promise<ActionResult> {
+export async function deleteExpertPermanently(id: string, confirm: string, bookings?: "keep" | "delete"): Promise<ActionResult> {
   const a = await guard("super_admin");
   if (!isAdmin(a)) return a;
   const e = await expertById(id);
@@ -255,17 +255,11 @@ export async function deleteExpertPermanently(id: string, confirm: string): Prom
   const expected = (e.fullName || "DELETE").trim();
   if (confirm.trim().toLowerCase() !== expected.toLowerCase()) return fail(`Type ${expected} exactly to confirm.`);
   const m = await import("./models");
-  const [orders, payouts, calls] = await Promise.all([
-    m.OrderModel.countDocuments({ expertId: id }),
-    m.PayoutModel.countDocuments({ expertId: id }),
-    m.RequestModel.countDocuments({ expertId: id }),
-  ]);
-  const blockers = [
-    orders ? `${orders} order${orders === 1 ? "" : "s"}` : "",
-    payouts ? `${payouts} payout${payouts === 1 ? "" : "s"}` : "",
-    calls ? `${calls} consultation${calls === 1 ? "" : "s"}` : "",
-  ].filter(Boolean);
-  if (blockers.length) return fail(`Can't delete: ${blockers.join(", ")} recorded against this profile. Keep it archived instead.`);
+  const { bookingCounts, detachBookings, deleteBookings } = await import("./consultations");
+  const [orders, payouts, calls] = await Promise.all([m.OrderModel.countDocuments({ expertId: id }), m.PayoutModel.countDocuments({ expertId: id }), bookingCounts(id)]);
+  const blockers = [orders ? `${orders} order${orders === 1 ? "" : "s"}` : "", payouts ? `${payouts} payout${payouts === 1 ? "" : "s"}` : ""].filter(Boolean);
+  if (blockers.length) return fail(`Can't delete: ${blockers.join(" and ")} recorded against this profile. Keep it archived instead.`);
+  if (calls.upcoming + calls.past && !bookings) return fail("They have consultation bookings: choose whether to keep or delete them.");
 
   const { deleteExpertCodes } = await import("./shopify-discounts");
   const codes = await deleteExpertCodes(id);
@@ -280,6 +274,16 @@ export async function deleteExpertPermanently(id: string, confirm: string): Prom
   ]);
   for (const f of [...docs, ...content.map((c) => c.file), withPhoto?.photo]) await deleteFile(f as never);
   const planIds = plans.map((p) => p._id);
+  let bookingNote = "";
+  if (calls.upcoming + calls.past) {
+    if (bookings === "delete") {
+      const n = await deleteBookings(id);
+      bookingNote = ` ${n} booking${n === 1 ? " was" : "s were"} deleted too.`;
+    } else {
+      const k = await detachBookings(id, e.fullName || "Deleted expert");
+      bookingNote = k.upcoming ? ` ${k.upcoming} upcoming booking${k.upcoming === 1 ? " is" : "s are"} back in the Consultation queue to assign to another expert.` : " Their past bookings are kept, marked expert removed.";
+    }
+  }
   await Promise.all([
     m.DocumentModel.deleteMany({ expertId: id }),
     m.ContentModel.deleteMany({ expertId: id }),
@@ -294,8 +298,8 @@ export async function deleteExpertPermanently(id: string, confirm: string): Prom
   ]);
   await ExpertModel.deleteOne({ _id: id });
   // The audit trail keeps the fact, not the person's details.
-  await audit({ actor: a.id, action: "expert.deleted", object: id, before: { status: e.status, archivedAt: e.archivedAt, phoneLast4: e.phone.slice(-4) } });
-  return ok(`${e.fullName || "The profile"} was deleted permanently.`);
+  await audit({ actor: a.id, action: "expert.deleted", object: id, before: { status: e.status, archivedAt: e.archivedAt, phoneLast4: e.phone.slice(-4) }, after: { bookings: bookings ?? "none", ...calls } });
+  return ok(`${e.fullName || "The profile"} was deleted permanently.${bookingNote}`);
 }
 
 type StoredFileDoc = { fileId?: unknown; storage?: { provider?: string; publicId?: string; resourceType?: string } };

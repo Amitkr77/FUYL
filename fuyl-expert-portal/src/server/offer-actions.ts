@@ -108,7 +108,7 @@ export async function requestOffer(input: { answers: Partial<PracticeAnswers>; w
   await refreshProposedCode(e.id);
   const { ip } = await requestMeta();
   await audit({ actor: e.id, action: "offer.requested", object: e.id, before: e.practice ? { practice: e.practice } : undefined, after: { practice, offer }, ip });
-  return done(`Your offer: ₹${s.rate} a box.`);
+  return done("Saved");
 }
 
 const suggestSchema = z.object({

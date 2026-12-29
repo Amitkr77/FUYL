@@ -48,6 +48,15 @@ async function Dashboard() {
           <span className="font-semibold">Your code {data.expert.code} is being set up in the FUYL store.</span> Please wait before sharing it. We&apos;ll message you on WhatsApp as soon as it works.
         </p>
       ) : null}
+      {data.hasPayout ? null : (
+        <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ember-wash px-5 py-4 text-ember-ink">
+          <div>
+            <h2 className="text-[18px] font-semibold">Add your payout details to get paid</h2>
+            <p className="text-[15px]">Your commission keeps adding up. FUYL pays it once your UPI ID or bank account is added.</p>
+          </div>
+          <Link href="/profile/edit#payout" className={buttonVariants()}>Add payout details</Link>
+        </section>
+      )}
       {data.expert.photoAt ? null : (
         <section className="glass mb-6 rounded-2xl px-5 pt-5 pb-1">
           <h2 className="mb-1 text-[18px] font-semibold">Add your profile photo</h2>

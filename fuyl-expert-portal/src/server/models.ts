@@ -245,6 +245,8 @@ const RequestSchema = schema(
     /** When the visitor was thanked and sent the expert's code (sent once). */
     thankedAt: Date,
     feedback: { rating: Number, comment: String, at: Date },
+    /** The expert's name when their profile was deleted; the booking itself is kept. */
+    removedExpertName: String,
   },
   opts,
 );

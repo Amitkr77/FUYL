@@ -284,6 +284,8 @@ export interface ConsultationRequest {
   remindersSent?: string[];
   /** The visitor's rating after a completed call. */
   feedback?: { rating: number; comment?: string; at: string };
+  /** The expert's name when their profile was deleted; the booking itself is kept. */
+  removedExpertName?: string;
 }
 
 export type OrderSource = "code" | "link" | "fuyl_lead";

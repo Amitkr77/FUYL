@@ -111,7 +111,9 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/admin/queue">
                         {r.expertUnavailable ? <span className="ml-2 font-semibold text-rose-ink">is {r.expertUnavailable}; reassign this call</span> : null}
                       </>
                     ) : (
-                      <span className="text-ember-ink">No expert yet</span>
+                      <span className="text-ember-ink">
+                        {r.removedExpertName ? `${r.removedExpertName}'s profile was deleted; ${["completed", "no_show", "cancelled"].includes(r.status) ? "expert removed" : "assign another expert"}` : "No expert yet"}
+                      </span>
                     )}
                     {r.meetLink ? (
                       <>

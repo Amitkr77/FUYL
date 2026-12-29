@@ -89,7 +89,7 @@ function DocRow({ type, required, files, locked }: { type: DocumentType; require
   };
 
   return (
-    <li className="flex flex-wrap items-start gap-4 p-5">
+    <li className="flex flex-wrap items-center gap-3 px-5 py-3.5">
       <span className={cn("mt-0.5 grid size-9 shrink-0 place-items-center rounded-full", has ? "bg-mint text-mint-ink" : "bg-sand text-muted-foreground")}>
         {has ? <CheckCircle2 className="size-5" aria-hidden /> : <FileText className="size-5" aria-hidden />}
       </span>
@@ -277,10 +277,13 @@ export function PayoutForm({
   );
 }
 
-export function PayoutStep({ payout, tds, locked, onSaved }: { payout: PayoutSummary | null; tds: { percent: number; threshold: number }; locked: boolean; onSaved: () => void }) {
+export function PayoutStep({ payout, tds, locked, onSaved, optional }: { payout: PayoutSummary | null; tds: { percent: number; threshold: number }; locked: boolean; onSaved: () => void; optional?: boolean }) {
   const [editing, setEditing] = useState(!payout);
   return (
-    <StepCard title="Payout details" intro="Where FUYL sends your monthly commission.">
+    <StepCard
+      title="Payout details"
+      intro={optional ? "Where FUYL sends your monthly commission. Optional for now: you can send your application without them and add them later. Payouts start once they're added." : "Where FUYL sends your monthly commission."}
+    >
       {payout && (!editing || locked) ? (
         <div className="space-y-4">
           <PayoutSummaryView payout={payout} />
@@ -296,7 +299,7 @@ export function PayoutStep({ payout, tds, locked, onSaved }: { payout: PayoutSum
         <PayoutForm
           payout={payout}
           tds={tds}
-          submitLabel="Save and continue"
+          submitLabel={optional ? "Save payout details" : "Save and continue"}
           onSaved={() => {
             setEditing(false);
             onSaved();

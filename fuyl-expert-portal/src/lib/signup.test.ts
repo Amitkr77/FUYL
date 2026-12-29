@@ -40,6 +40,11 @@ describe("missing", () => {
     expect(m.agreement).toHaveLength(1);
     expect(m.complete).toBe(false);
   });
+  it("doesn't need payout details to be complete", () => {
+    const m = missing({ expert, documents: [...docs, { type: "aadhaar" as const }], agreementVersion: "v1.0" });
+    expect(m.payout).toEqual(["payout details"]);
+    expect(m.complete).toBe(true);
+  });
   it("asks new applicants about their practice before the agreement", () => {
     const m = missing({ expert: { ...expert, offerFlow: true }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" });
     expect(m.agreement).toEqual(["answer About your practice"]);

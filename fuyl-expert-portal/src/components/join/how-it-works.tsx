@@ -137,7 +137,7 @@ export function HowItWorks({ items, values, back, whatsapp }: { items: GuideItem
                   ["You", "Share your code", "you"],
                   ["Customer", `Orders and saves ${values.discount}`, "plain"],
                   ["FUYL", `Delivers, then waits out the ${values.holdDays}-day return window`, "plain"],
-                  ["You earn", "Commission on the box, and again on every reorder", "earn"],
+                  ["You earn", "Commission on each box they buy from your code, reorders too", "earn"],
                 ]}
               />
               <Flow
@@ -146,7 +146,7 @@ export function HowItWorks({ items, values, back, whatsapp }: { items: GuideItem
                   ["Visitor", "Asks for a free consultation on fuyl.in", "plain"],
                   ["FUYL", "Confirms a slot that suits you", "plain"],
                   ["You", "Talk for 20 minutes and recommend what fits", "you"],
-                  ["You earn", "A possible long-term customer, and commission on each box they buy", "earn"],
+                  ["You earn", "A possible long-term customer, and commission on each box they buy from your code", "earn"],
                 ]}
               />
             </div>
