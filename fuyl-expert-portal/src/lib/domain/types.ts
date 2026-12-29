@@ -1,3 +1,4 @@
+import type { PracticeAnswers, PracticeQuestionId } from "@/lib/score";
 import type { ProductId } from "../products";
 /**
  * Core domain types for the FUYL Expert Partner Portal.
@@ -106,6 +107,8 @@ export interface CommissionPlan {
   proposedAt?: string;
   /** On a plan for one expert: when FUYL last changed it from the expert's profile (they accept it again before approval). */
   adjustedAt?: string;
+  /** On a plan made from "Request my offer": the rate per box and score it was offered with. */
+  offer?: { rate: number; score: number; matrixVersion: number; at: string };
   /** How often payouts run. Monthly for now. */
   payoutFrequency?: "monthly";
   /** Older single-product fields, kept in step with the FUYL Complete+ block. */
@@ -120,6 +123,19 @@ export interface CommissionPlan {
   /** Buffer after delivery before commission is approved (7, 10 or 15 days). */
   holdDays: number;
   minPayout: number;
+}
+
+/** "About your practice": the option picked per question, where to see their work, and the score it gave. */
+export interface Practice {
+  answers: PracticeAnswers;
+  /** The answers as the expert saw them, kept in case the matrix's wording changes later. */
+  labels: Record<PracticeQuestionId, string>;
+  workLink: string;
+  score: number;
+  rate: number;
+  breakdown: Record<PracticeQuestionId, number>;
+  matrixVersion: number;
+  answeredAt: string;
 }
 
 export interface Expert {
@@ -178,6 +194,14 @@ export interface Expert {
   /** The expert's own wording of the agreement text (key clauses stay FUYL's), based on one published version. */
   agreementText?: { body: string; basedOn: string; editedAt: string };
   consultationsOptIn: boolean;
+  /** Signed up after the offer flow went live: answers "About your practice" and gets an offer from the score matrix. */
+  offerFlow?: boolean;
+  /** Their "About your practice" answers and the score they gave. */
+  practice?: Practice;
+  /** What the expert wrote with "Suggest changes". */
+  offerNote?: string;
+  /** FUYL compares the rate with actual orders three months after approval. */
+  reviewDueAt?: string;
   submittedAt?: string;
   /** FUYL's note when status is changes_requested. */
   reviewNote?: string;
@@ -417,6 +441,8 @@ export interface Settings {
   supportReplyWithin: string;
   /** Create and update expert codes in Shopify automatically. Off: the FUYL team creates them by hand. */
   shopifyAutoCodes: boolean;
+  /** "Message us on WhatsApp" on How it works opens this number (E.164). Hidden when empty. */
+  supportWhatsapp?: string;
 }
 
 export type SupportCategory = "cant_join" | "expert_no_show" | "change_time" | "no_confirmation" | "products" | "other" | "expert_query";
@@ -502,4 +528,23 @@ export interface ContentItem {
   reviewedBy?: string;
   reviewedAt?: string;
   publishedAt?: string;
+}
+
+export type GuideKind = "video" | "image" | "flowchart" | "pdf" | "faq";
+export type GuideAudience = "all" | "applicants" | "active";
+/** "How it works" content. Files are served from /api/guide/[id]; videos play from videoUrl or YouTube. */
+export interface GuideItem {
+  id: string;
+  kind: GuideKind;
+  title: string;
+  duration?: string;
+  /** The caption under a picture, or a question's answer. */
+  body?: string;
+  youtubeUrl?: string;
+  videoUrl?: string;
+  contentType?: string;
+  audience: GuideAudience;
+  order: number;
+  live: boolean;
+  createdAt: string;
 }

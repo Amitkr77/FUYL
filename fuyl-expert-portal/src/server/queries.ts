@@ -438,7 +438,8 @@ export async function getSignup() {
   ]);
   const verifyLink = expert.email && !expert.emailVerifiedAt ? await devVerifyLink(expert.id) : undefined;
   const { shopPrices } = await import("./shop-prices");
-  const prices = await shopPrices();
+  const { getMatrix } = await import("./score-matrix");
+  const [prices, matrix] = await Promise.all([shopPrices(), getMatrix()]);
   const p = payoutDoc?.payout;
   const payout: PayoutSummary | null = p?.method
     ? { method: p.method, upiId: p.upiId, accountName: p.accountName, bankLast4: p.bankLast4, ifsc: p.ifsc, panLast4: p.panLast4, gstin: p.gstin, billingAddress: p.billingAddress }
@@ -454,6 +455,8 @@ export async function getSignup() {
     standard,
     /** One unit of each product at the shop's current price, for worked examples. */
     prices,
+    /** The questions and answers for "About your practice" (points stay on the server side of the UI). */
+    practiceQuestions: matrix.questions.map((q) => ({ id: q.id, question: q.question, options: q.options.map((o) => o.label) })),
     acceptance: acceptance ? plain<{ version: string; acceptedAt: string; comments?: { clauseId: string; label: string; text: string }[]; note?: string }>(acceptance) : null,
     /** Development/demo only: the unsent email confirmation link. */
     verifyLink,

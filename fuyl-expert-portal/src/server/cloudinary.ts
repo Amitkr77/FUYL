@@ -89,3 +89,25 @@ export async function cloudDelete(ref: CloudRef): Promise<void> {
   const body = await json<{ result?: string }>(res, "delete");
   if (body.result !== "ok" && body.result !== "not found") throw new Error(`Cloudinary delete failed: ${body.result}`);
 }
+
+/**
+ * A signed form for the browser to upload a "How it works" video straight to
+ * Cloudinary, so large files never pass through the app (Vercel caps request
+ * bodies at 4.5 MB). These go up as public "upload" assets under a random id:
+ * training videos for experts, not private files.
+ */
+export function videoUploadTicket(publicId: string): { url: string; fields: Record<string, string> } | null {
+  const c = cloudinaryCreds();
+  if (!c) return null;
+  const params = { public_id: publicId, timestamp: now(), overwrite: "false" };
+  return {
+    url: api(c, "video", "upload"),
+    fields: { ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])), api_key: c.key, signature: sign(params, c.secret) },
+  };
+}
+
+/** Our own uploaded videos only: a Cloudinary delivery URL for this account's cloud. */
+export function isOurVideoUrl(url: string): boolean {
+  const c = cloudinaryCreds();
+  return Boolean(c && url.startsWith(`https://res.cloudinary.com/${c.cloud}/video/upload/`));
+}

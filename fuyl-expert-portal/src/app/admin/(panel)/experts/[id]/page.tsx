@@ -7,6 +7,7 @@ import { AdminProfileEditor, PlanAndCodes, ReviewActions, StatusActions, VerifyT
 import { STATUS_TONE, statusLabel } from "@/components/admin/experts-table";
 import { KV } from "@/components/admin/ui";
 import { ExpertCommercialsForm } from "@/components/admin/expert-commercials-form";
+import { PracticePanel } from "@/components/admin/practice-panel";
 import { TextDiffView } from "@/components/admin/text-diff-view";
 import { Commercials } from "@/components/commercials";
 import { PayoutSummaryView } from "@/components/join/steps";
@@ -46,7 +47,16 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
   const commercials = d.plan ?? d.plans.find((p) => p.id === STANDARD_PLAN_ID);
   const standard = d.plans.find((p) => p.id === commercials?.basePlanId) ?? d.plans.find((p) => p.id === STANDARD_PLAN_ID);
   const own = commercials?.customFor === e.id;
-  const changes = own && standard ? planChanges(standard, commercials) : [];
+  // An offer from the score matrix is the starting point: show what the expert changed from their offer, not from the standard.
+  const offerBase =
+    commercials?.offer && standard
+      ? {
+          ...commercials,
+          products: (commercials.products ?? []).map((p) => (p.product === "complete" ? { ...p, feeType: "flat" as const, own: commercials.offer!.rate, fuylLead: commercials.offer!.rate } : p)),
+          customerDiscountPercent: standard.customerDiscountPercent,
+        }
+      : undefined;
+  const changes = own && commercials ? (offerBase ? planChanges(offerBase, commercials) : standard ? planChanges(standard, commercials) : []) : [];
   const lastAcceptance = d.acceptances[0];
   const ownWording = e.agreementText && d.agreementBase !== undefined ? e.agreementText : undefined;
   // They accepted, then the commercials changed (an admin edited them): what they agreed isn't what they'd be approved on.
@@ -175,6 +185,7 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
         </div>
 
         <div className="space-y-6">
+          {e.practice || e.offerFlow ? <PracticePanel expert={e} offer={commercials?.offer} today={d.today} /> : null}
           <Panel>
             <PanelHeader title="Commercials" aside={commercials ? (own ? (commercials.proposedAt ? "Proposed by the expert" : "Changed for this expert") : "FUYL standard") : undefined} />
             <p className="mb-4 text-[15px]">
@@ -194,8 +205,8 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
             {own && commercials?.proposedAt && !approved ? (
               <div className="mb-4 rounded-xl border border-line bg-dusk p-4 text-[15px] text-dusk-ink">
                 <p className="font-semibold">
-                  Proposed by the expert on {dayMonthLong(commercials.proposedAt)}
-                  {standard ? ` (from ${standard.name})` : ""}
+                  {commercials.offer ? `Changes the expert suggested on ${dayMonthLong(commercials.proposedAt)} (their offer was ${inr(commercials.offer.rate)} a box)` : `Proposed by the expert on ${dayMonthLong(commercials.proposedAt)}`}
+                  {standard && !commercials.offer ? ` (from ${standard.name})` : ""}
                 </p>
                 {changes.length ? (
                   <ul className="mt-2 list-disc space-y-1 pl-5">

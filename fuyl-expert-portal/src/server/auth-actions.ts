@@ -43,7 +43,7 @@ export async function verifyLogin(rawPhone: string, code: string, next?: string)
     // Upsert, so two tabs verifying at once can't create two profiles.
     await ExpertModel.updateOne(
       { phone },
-      { $setOnInsert: { _id, phone, status: "draft", availability: NEW_EXPERT_AVAILABILITY } },
+      { $setOnInsert: { _id, phone, status: "draft", offerFlow: true, availability: NEW_EXPERT_AVAILABILITY } },
       { upsert: true },
     );
     expert = await ExpertModel.findOne({ phone }).lean<{ _id: string; status: string }>();

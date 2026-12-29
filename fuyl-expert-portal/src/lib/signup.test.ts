@@ -40,6 +40,12 @@ describe("missing", () => {
     expect(m.agreement).toHaveLength(1);
     expect(m.complete).toBe(false);
   });
+  it("asks new applicants about their practice before the agreement", () => {
+    const m = missing({ expert: { ...expert, offerFlow: true }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" });
+    expect(m.agreement).toEqual(["answer About your practice"]);
+    expect(m.complete).toBe(false);
+  });
+
   it("needs a profile photo", () => {
     const m = missing({ expert: { ...expert, photoAt: undefined }, documents: docs, payoutMethod: "upi", agreementVersion: "v1.0" });
     expect(m.profile).toEqual(["profile photo"]);

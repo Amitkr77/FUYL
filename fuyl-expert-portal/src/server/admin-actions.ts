@@ -117,7 +117,18 @@ export async function approveExpert(id: string, input: { planId: string; code?: 
   }
   const res = await ExpertModel.updateOne(
     { _id: id, status: "under_review" },
-    { $set: { status: "active", commissionPlanId: planId, code, refSlug, approvedAt: new Date() }, $unset: { reviewNote: 1, statusNote: 1, proposedCode: 1 } },
+    {
+      $set: {
+        status: "active",
+        commissionPlanId: planId,
+        code,
+        refSlug,
+        approvedAt: new Date(),
+        // Offers from the score matrix are checked against real orders three months on.
+        ...(e.offerFlow ? { reviewDueAt: new Date(Date.now() + 91 * 24 * 3600 * 1000) } : {}),
+      },
+      $unset: { reviewNote: 1, statusNote: 1, proposedCode: 1 },
+    },
   );
   if (!res.modifiedCount) {
     if (planId !== plan.id) await PlanModel.deleteOne({ _id: planId });
@@ -764,6 +775,7 @@ const settingsSchema = z.object({
   supportEmail: z.email("Enter a valid support email."),
   supportReplyWithin: z.string().trim().min(2, "Say how soon you reply, e.g. 1 working day.").max(40),
   shopifyAutoCodes: z.boolean(),
+  supportWhatsapp: z.string().trim().optional(),
 });
 
 /** Forget the connected Google account; confirming then asks for a meeting link again. */
@@ -785,7 +797,9 @@ export async function saveSettings(form: FormData): Promise<ActionResult> {
   if (!p.success) return fail(`${p.error.issues[0]?.path.join(".")}: ${p.error.issues[0]?.message}`);
   const phone = p.data.adminAlertPhone ? toE164(p.data.adminAlertPhone) : "";
   if (phone === null) return fail("The alert phone must be a 10-digit Indian mobile number.");
-  const value: Settings = { ...DEFAULT_SETTINGS, ...p.data, adminAlertEmail: p.data.adminAlertEmail || undefined, adminAlertPhone: phone || undefined };
+  const wa = p.data.supportWhatsapp ? toE164(p.data.supportWhatsapp) : "";
+  if (wa === null) return fail("The WhatsApp number for experts must be a 10-digit Indian mobile number.");
+  const value: Settings = { ...DEFAULT_SETTINGS, ...p.data, adminAlertEmail: p.data.adminAlertEmail || undefined, adminAlertPhone: phone || undefined, supportWhatsapp: wa || undefined };
   const before = await SettingsModel.findById("programme").lean();
   await SettingsModel.updateOne({ _id: "programme" }, { $set: { value, updatedAt: new Date(), updatedBy: a.id } }, { upsert: true });
   const { ip } = await requestMeta();

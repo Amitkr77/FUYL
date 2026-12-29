@@ -215,6 +215,7 @@ export async function acceptAgreement(input: {
   const e = await requireExpert();
   if (!(EDITABLE.includes(e.status) || e.status === "active" || e.status === "paused")) return { ok: false, error: LOCKED };
   if (!e.fullName) return { ok: false, error: "Add your full name in step 1 first. It goes on the agreement." };
+  if (e.offerFlow && !e.practice && !isLive(e)) return { ok: false, error: "Answer “About your practice” first to get your offer." };
   const agreement = await currentAgreement();
   if (input.version !== agreement.version) return { ok: false, error: "A newer agreement was just published. Please reload and read it." };
   const required = agreement.clauses.map((c) => c.id);

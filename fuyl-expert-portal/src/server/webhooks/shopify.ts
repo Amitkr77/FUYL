@@ -1,5 +1,5 @@
 import "server-only";
-import { PRODUCT, productOf } from "@/lib/products";
+import { PRODUCT, packSize, productOf } from "@/lib/products";
 import type { StoreOrderEvent } from "../orders";
 
 /** The parts of Shopify's order payload the portal reads. */
@@ -13,7 +13,7 @@ interface ShopifyOrder {
   shipping_address?: { first_name?: string | null; city?: string | null; address1?: string | null; zip?: string | null; phone?: string | null } | null;
   billing_address?: { city?: string | null } | null;
   discount_codes?: { code: string }[];
-  line_items?: { title?: string; quantity?: number; price?: string; total_discount?: string; discount_allocations?: { amount?: string }[] }[];
+  line_items?: { title?: string; variant_title?: string | null; name?: string | null; quantity?: number; price?: string; total_discount?: string; discount_allocations?: { amount?: string }[] }[];
   current_subtotal_price?: string;
   subtotal_price?: string;
   total_tax?: string;
@@ -60,7 +60,8 @@ export function linesOf(items: NonNullable<ShopifyOrder["line_items"]>, net: num
   return items.map((i, k) => ({
     product: productOf(i.title),
     title: (i.title ?? "Item").slice(0, 80),
-    units: i.quantity ?? 1,
+    // A "Pack of 2" counts as 2 boxes, so a flat fee per box pays for both.
+    units: (i.quantity ?? 1) * packSize(i.variant_title, i.name),
     netValue: values[k],
     // The % commission base: the line's price before any discount (shop prices include GST).
     grossValue: Math.round(num(i.price) * (i.quantity ?? 1)),

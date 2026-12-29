@@ -2,6 +2,8 @@
 
 import {
   BarChart3,
+  Calculator,
+  CirclePlay,
   CalendarCheck,
   FileCheck2,
   FileSignature,
@@ -30,10 +32,12 @@ const NAV = [
   { href: "/admin/queue", label: "Consultation queue", icon: CalendarCheck, badge: "queue" },
   { href: "/admin/support", label: "Support", icon: LifeBuoy, badge: "support" },
   { href: "/admin/content", label: "Content review", icon: FileCheck2, badge: "content" },
+  { href: "/admin/how-it-works", label: "How it works", icon: CirclePlay },
   { href: "/admin/orders", label: "Orders and attribution", icon: ShoppingBag },
   { href: "/admin/coupons", label: "Coupon usage", icon: TicketPercent },
   { href: "/admin/payouts", label: "Payouts", icon: Wallet },
   { href: "/admin/plans", label: "Commission plans", icon: Receipt },
+  { href: "/admin/score-matrix", label: "Score matrix", icon: Calculator },
   { href: "/admin/agreements", label: "Agreements", icon: FileSignature },
   { href: "/admin/templates", label: "Templates", icon: FileText },
   { href: "/admin/messages", label: "Messages", icon: Mail },

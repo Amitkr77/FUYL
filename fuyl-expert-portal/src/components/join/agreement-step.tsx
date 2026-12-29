@@ -349,6 +349,7 @@ export function AgreementStep({
   plan,
   standard = null,
   prices,
+  commissionSlot,
   signup = false,
   agreementText,
   acceptedVersion,
@@ -367,6 +368,8 @@ export function AgreementStep({
   standard?: CommissionPlan | null;
   /** Shop prices, for the worked examples while signing up. */
   prices?: Record<ProductId, number>;
+  /** The offer flow: its own commission screen replaces part 1, and the rules and accept parts follow. */
+  commissionSlot?: React.ReactNode;
   /** During signup: the expert can ask for different commission and agreement wording. */
   signup?: boolean;
   /** The expert's own wording of the agreement text, if they edited it. */
@@ -436,15 +439,19 @@ export function AgreementStep({
 
   return (
     <StepCard
-      title="Agreement and commercials"
+      title={commissionSlot ? "Your offer and agreement" : "Agreement and commercials"}
       intro={
-        signup
-          ? "This is your deal with FUYL: what you earn, and the rules you agree to. It takes about two minutes. Your progress is saved as you go."
-          : "Check what you earn and the rules, then accept."
+        commissionSlot
+          ? "What you earn with FUYL, worked out from your practice, and the rules you agree to."
+          : signup
+            ? "This is your deal with FUYL: what you earn, and the rules you agree to. It takes about two minutes. Your progress is saved as you go."
+            : "Check what you earn and the rules, then accept."
       }
     >
       <div className="space-y-5">
-        {editable && prices ? (
+        {commissionSlot ? (
+          commissionSlot
+        ) : editable && prices ? (
           <Part
             n={1}
             title="How you earn"
@@ -477,7 +484,7 @@ export function AgreementStep({
         )}
 
         <Part
-          n={2}
+          n={commissionSlot ? 1 : 2}
           id="agreement-rules"
           title="The rules you agree to"
           tone={current ? "done" : "neutral"}
@@ -514,7 +521,7 @@ export function AgreementStep({
           )}
         </Part>
 
-        <Part n={3} title="Accept" tone={current ? "done" : "neutral"} pill={current ? "Accepted" : undefined}>
+        <Part n={commissionSlot ? 2 : 3} title="Accept" tone={current ? "done" : "neutral"} pill={current ? "Accepted" : undefined}>
           {current ? (
             <div className="space-y-4">
               <div className="flex items-start gap-3 rounded-xl bg-mint p-4 text-[16px] text-mint-ink">
@@ -545,7 +552,7 @@ export function AgreementStep({
               ) : acceptedVersion && !termsAccepted ? (
                 <p className="rounded-xl bg-ember-wash p-4 text-[15px] text-ember-ink">Your terms changed. Please check them and accept again. Payouts wait until you do.</p>
               ) : null}
-              {signup && asked ? (
+              {signup && asked && !commissionSlot ? (
                 <div className="space-y-2">
                   <Label htmlFor="agreement-note" className="text-[16px] font-semibold">
                     Anything FUYL should know about your request? <span className="font-normal text-muted-foreground">(optional)</span>
@@ -564,7 +571,7 @@ export function AgreementStep({
                       I accept
                     </Button>
                     <p className="text-[15px] text-muted-foreground">
-                      {all ? `We'll send a 6-digit code to ${phoneMasked} on WhatsApp to confirm it's you.` : `All ${agreement.clauses.length} points in part 2 need to be ticked first.`}
+                      {all ? `We'll send a 6-digit code to ${phoneMasked} on WhatsApp to confirm it's you.` : `All ${agreement.clauses.length} points in part ${commissionSlot ? 1 : 2} need to be ticked first.`}
                     </p>
                   </div>
                 ) : (

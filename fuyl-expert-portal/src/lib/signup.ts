@@ -41,7 +41,7 @@ export function planChangedSinceAccepted(expert: Pick<Expert, "acceptedPlan">, p
 export interface SignupState {
   /** The plan the expert is on, or the standard one; its terms are accepted with the agreement. */
   plan?: (Pick<CommissionPlan, "id" | "terms" | "termsVersion"> & { version?: number }) | null;
-  expert: Pick<Expert, "planTerms" | "fullName" | "photoAt" | "dateOfBirth" | "gender" | "professionOther" | "city" | "qualification" | "shortBio" | "languages" | "profession" | "registrationNumber" | "email" | "emailVerifiedAt" | "agreementVersion" | "acceptedPlan">;
+  expert: Pick<Expert, "planTerms" | "fullName" | "photoAt" | "dateOfBirth" | "gender" | "professionOther" | "city" | "qualification" | "shortBio" | "languages" | "profession" | "registrationNumber" | "email" | "emailVerifiedAt" | "agreementVersion" | "acceptedPlan" | "offerFlow" | "practice">;
   documents: Pick<ExpertDocument, "type">[];
   payoutMethod?: "upi" | "bank";
   agreementVersion: string;
@@ -67,7 +67,9 @@ export function missing(s: SignupState) {
   const have = new Set(s.documents.map((d) => d.type));
   const documents = requiredDocs(e.profession).filter((t) => !have.has(t)).map((t) => DOC_LABEL[t].toLowerCase());
   const agreement =
-    e.agreementVersion !== s.agreementVersion
+    e.offerFlow && !e.practice
+      ? ["answer About your practice"]
+      : e.agreementVersion !== s.agreementVersion
       ? ["accept the current agreement"]
       : planTermsPending(e, s.plan)
         ? ["accept your plan terms"]

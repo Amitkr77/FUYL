@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { toast } from "sonner";
 import { useSafeTransition } from "@/components/use-action";
 import { Button } from "@/components/ui/button";
@@ -16,18 +16,29 @@ import type { getSignup } from "@/server/queries";
 import { submitForReview } from "@/server/signup-actions";
 import { JoinGuide, ProfileForm } from "./profile-step";
 import { AgreementStep } from "./agreement-step";
+import { OfferView, PracticeForm, SuggestForm } from "./offer-step";
 import { DocumentsStep, PayoutStep, StepCard } from "./steps";
 
 export type SignupData = Awaited<ReturnType<typeof getSignup>>;
 
-const STEPS = ["Profession and profile", "Documents", "Agreement and commercials", "Payout details", "FUYL review"];
+const LEGACY_STEPS = ["Profession and profile", "Documents", "Agreement and commercials", "Payout details", "FUYL review"];
+/** Since the offer flow: payout details come before the offer, which is worked out from "About your practice". */
+const OFFER_STEPS = ["Profession and profile", "Documents", "Payout details", "Your offer and agreement", "FUYL review"];
 
 export function JoinWizard({ data }: { data: SignupData }) {
   const { expert, documents, payout, agreement, plan, acceptance } = data;
   const router = useRouter();
   const locked = expert.status === "under_review" || expert.status === "suspended";
   const m = missing({ expert, plan, documents, payoutMethod: payout?.method, agreementVersion: agreement.version });
-  const stepDone = [!m.profile.length, !m.documents.length, !m.agreement.length, !m.payout.length, expert.status === "under_review"];
+  const offerFlow = Boolean(expert.offerFlow);
+  const STEPS = offerFlow ? OFFER_STEPS : LEGACY_STEPS;
+  // Where each part lives in this expert's step order.
+  const AGREE = offerFlow ? 3 : 2;
+  const PAYOUT = offerFlow ? 2 : 3;
+  const stepDone = offerFlow
+    ? [!m.profile.length, !m.documents.length, !m.payout.length, !m.agreement.length, expert.status === "under_review"]
+    : [!m.profile.length, !m.documents.length, !m.agreement.length, !m.payout.length, expert.status === "under_review"];
+  const [offerMode, setOfferMode] = useState<"practice" | "offer" | "suggest">(expert.practice ? "offer" : "practice");
   const firstOpen = locked ? 4 : Math.max(0, stepDone.findIndex((d) => !d));
   const [step, setStep] = useState(firstOpen === -1 ? 4 : firstOpen);
   const [profession, setProfession] = useState<Profession>(expert.profession);
@@ -118,8 +129,64 @@ export function JoinWizard({ data }: { data: SignupData }) {
 
       {step === 1 ? <DocumentsStep profession={expert.profession} documents={documents} locked={locked} /> : null}
 
-      {step === 2 ? (
+      {step === AGREE && offerFlow && offerMode !== "offer" ? (
+        offerMode === "practice" ? (
+          <PracticeForm
+            questions={data.practiceQuestions}
+            practice={expert.practice}
+            onDone={() => {
+              // One transition, so the offer appears together with its fresh figures.
+              startTransition(() => {
+                setOfferMode("offer");
+                router.refresh();
+              });
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onCancel={expert.practice ? () => setOfferMode("offer") : undefined}
+          />
+        ) : plan ? (
+          <SuggestForm
+            plan={plan}
+            standardDiscount={data.standard?.customerDiscountPercent ?? 10}
+            consultationsOptIn={expert.consultationsOptIn}
+            offerNote={expert.offerNote}
+            onCancel={() => setOfferMode("offer")}
+            onDone={() => {
+              // One transition, so the offer appears together with its fresh figures.
+              startTransition(() => {
+                setOfferMode("offer");
+                router.refresh();
+              });
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
+        ) : null
+      ) : null}
+
+      {step === AGREE && (!offerFlow || offerMode === "offer") ? (
         <AgreementStep
+          commissionSlot={
+            offerFlow && plan ? (
+              <OfferView
+                plan={plan}
+                price={data.prices.complete}
+                tds={agreement.tds}
+                consultationsOptIn={expert.consultationsOptIn}
+                offerNote={expert.offerNote}
+                editable={!locked}
+                onSuggest={() => {
+                  setOfferMode("suggest");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                onAccept={() => document.getElementById("agreement-rules")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                onChangeAnswers={() => {
+                  setOfferMode("practice");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                howItWorksHref="/join/how-it-works?from=join"
+              />
+            ) : undefined
+          }
           agreement={agreement}
           plan={plan}
           standard={data.standard}
@@ -134,18 +201,18 @@ export function JoinWizard({ data }: { data: SignupData }) {
           phoneMasked={maskPhone(expert.phone)}
           locked={locked}
           onAccepted={() => router.refresh()}
-          onContinue={() => go(3)}
+          onContinue={() => go(offerFlow ? 4 : 3)}
         />
       ) : null}
 
-      {step === 3 ? (
+      {step === PAYOUT ? (
         <PayoutStep
           payout={payout}
           tds={agreement.tds}
           locked={locked}
           onSaved={() => {
             router.refresh();
-            go(4);
+            go(PAYOUT + 1);
           }}
         />
       ) : null}
@@ -160,10 +227,13 @@ export function JoinWizard({ data }: { data: SignupData }) {
               [
                 ["Profile", m.profile, 0],
                 ["Documents", m.documents, 1],
-                ["Agreement", m.agreement, 2],
-                ["Payout details", m.payout, 3],
+                [offerFlow ? "Offer and agreement" : "Agreement", m.agreement, AGREE],
+                ["Payout details", m.payout, PAYOUT],
               ] as const
-            ).map(([label, todo, i]) => (
+            )
+              .slice()
+              .sort((a, b) => a[2] - b[2])
+              .map(([label, todo, i]) => (
               <li key={label} className="flex flex-wrap items-center gap-3 rounded-xl bg-white/70 p-4 text-[16px] ring-1 ring-line">
                 {todo.length ? <Circle className="size-5 text-muted-foreground" aria-hidden /> : <CheckCircle2 className="size-5 text-pine" aria-hidden />}
                 <span className="font-semibold">{label}</span>
@@ -194,7 +264,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
           <Button variant="outline" size="xl" onClick={() => go(step - 1)} className="rounded-xl">
             Back
           </Button>
-          {step === 2 && m.agreement.length && !locked ? (
+          {step === AGREE && m.agreement.length && !locked ? (
             <Button variant="ghost" size="xl" onClick={() => go(step + 1)} className="rounded-xl text-muted-foreground">
               Skip for now
             </Button>

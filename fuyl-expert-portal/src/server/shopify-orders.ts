@@ -29,7 +29,7 @@ interface GqlOrder {
   customAttributes: { key: string; value: string | null }[];
   fulfillments: { displayStatus: string | null; deliveredAt: string | null; updatedAt: string }[];
   refunds: { createdAt: string; refundLineItems: { nodes: { subtotalSet: Money }[] } }[];
-  lineItems: { nodes: { title: string; quantity: number; originalUnitPriceSet: Money; discountAllocations: { allocatedAmountSet: Money }[] }[] };
+  lineItems: { nodes: { title: string; name?: string; variantTitle?: string | null; quantity: number; originalUnitPriceSet: Money; discountAllocations: { allocatedAmountSet: Money }[] }[] };
   // Protected customer fields: only when the app is approved for them.
   email?: string | null;
   phone?: string | null;
@@ -45,7 +45,7 @@ const BASE = `legacyResourceId name createdAt cancelledAt discountCodes taxesInc
   customAttributes { key value }
   fulfillments(first: 10) { displayStatus deliveredAt updatedAt }
   refunds(first: 10) { createdAt refundLineItems(first: 50) { nodes { subtotalSet { shopMoney { amount } } } } }
-  lineItems(first: 50) { nodes { title quantity originalUnitPriceSet { shopMoney { amount } } discountAllocations { allocatedAmountSet { shopMoney { amount } } } } }`;
+  lineItems(first: 50) { nodes { title name variantTitle quantity originalUnitPriceSet { shopMoney { amount } } discountAllocations { allocatedAmountSet { shopMoney { amount } } } } }`;
 const CUSTOMER = `email phone customer { firstName } shippingAddress { firstName city address1 zip phone } billingAddress { city }`;
 const JOURNEY = `customerJourneySummary { lastVisit { landingPage } }`;
 
@@ -112,6 +112,8 @@ export function asWebhookOrder(o: GqlOrder): Record<string, unknown> {
     discount_codes: o.discountCodes.map((code) => ({ code })),
     line_items: o.lineItems.nodes.map((l) => ({
       title: l.title,
+      name: l.name ?? null,
+      variant_title: l.variantTitle ?? null,
       quantity: l.quantity,
       price: amount(l.originalUnitPriceSet),
       discount_allocations: l.discountAllocations.map((d) => ({ amount: amount(d.allocatedAmountSet) })),

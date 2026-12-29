@@ -26,5 +26,14 @@ export function productOf(titleOrHandle: string | undefined): ProductId | undefi
   return undefined;
 }
 
+/** Boxes in one unit of a variant: "Pack of 2" is 2 boxes. Plain variants are 1. */
+export function packSize(...names: (string | null | undefined)[]): number {
+  for (const n of names) {
+    const m = /\bpack\s+of\s+(\d{1,2})\b/i.exec(n ?? "") ?? /\b(\d{1,2})\s*-?\s*(?:pack|boxes)\b/i.exec(n ?? "");
+    if (m) return Math.max(1, Number(m[1]));
+  }
+  return 1;
+}
+
 /** The one standard commission plan every new expert starts from (they can propose changes). */
 export const STANDARD_PLAN_ID = "plan-standard";

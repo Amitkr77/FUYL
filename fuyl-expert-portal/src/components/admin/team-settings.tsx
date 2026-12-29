@@ -128,6 +128,7 @@ export function SettingsForm({ s }: { s: Settings }) {
         <legend className="mb-3 text-[17px] font-semibold">Team alerts</legend>
         <Field name="adminAlertEmail" type="email" label="Alert email" hint="New requests, expired holds and new applications." value={s.adminAlertEmail} />
         <Field name="adminAlertPhone" type="text" label="Alert WhatsApp number" hint="Optional. Gets the same alerts on WhatsApp." value={s.adminAlertPhone?.replace(/^\+91/, "")} />
+        <Field name="supportWhatsapp" type="text" label="WhatsApp number for experts" hint="“Message us on WhatsApp” on How it works opens this. Leave empty to hide the button." value={s.supportWhatsapp?.replace(/^\+91/, "")} />
       </fieldset>
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 text-[17px] font-semibold">Customer support</legend>

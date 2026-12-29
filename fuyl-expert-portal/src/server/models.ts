@@ -88,6 +88,14 @@ const ExpertSchema = schema(
     agreementText: Schema.Types.Mixed,
     acceptedPlan: Schema.Types.Mixed,
     consultationsOptIn: { type: Boolean, default: false },
+    /** Signed up after the offer flow went live: answers "About your practice" and gets an offer from the score matrix. */
+    offerFlow: Boolean,
+    /** Their "About your practice" answers and the score they gave. */
+    practice: Schema.Types.Mixed,
+    /** What the expert wrote with "Suggest changes". */
+    offerNote: String,
+    /** FUYL compares the rate with actual orders three months after approval. */
+    reviewDueAt: Date,
     submittedAt: Date,
     reviewNote: String,
     availability: { type: Schema.Types.Mixed, required: true },
@@ -189,6 +197,8 @@ const PlanSchema = schema(
     basePlanId: String,
     proposedAt: Date,
     adjustedAt: Date,
+    /** On a plan made from "Request my offer": the rate and score it was offered with. */
+    offer: Schema.Types.Mixed,
     payoutFrequency: String,
     customerDiscountPercent: Number,
     holdDays: Number,
@@ -541,6 +551,32 @@ const NotificationSchema = schema(
   opts,
 );
 export const NotificationModel = model<Record<string, unknown>>("Notification", NotificationSchema, "notifications");
+
+/** "How it works" content the FUYL team publishes for experts: videos, pictures, flowcharts, PDFs and questions. */
+const GuideItemSchema = schema(
+  {
+    _id: str,
+    kind: { type: String, required: true },
+    title: { type: String, default: "" },
+    /** "90 seconds" for videos; shown under the title. */
+    duration: String,
+    /** The caption under a picture, or a question's answer. */
+    body: String,
+    youtubeUrl: String,
+    /** A video uploaded straight to Cloudinary (public, unguessable URL). */
+    videoUrl: String,
+    /** An image, flowchart or PDF kept with the app's other files. */
+    file: { type: new Schema({ fileId: Schema.Types.ObjectId, storage: Schema.Types.Mixed, contentType: String, size: Number, filename: String }, { _id: false }), select: false },
+    contentType: String,
+    audience: { type: String, default: "all" },
+    order: { type: Number, default: 0, index: true },
+    live: { type: Boolean, default: false },
+    createdAt: { type: Date, default: Date.now },
+    updatedBy: String,
+  },
+  opts,
+);
+export const GuideItemModel = model<Record<string, unknown>>("GuideItem", GuideItemSchema, "guide_items");
 
 const SettingsSchema = schema({ _id: str, value: Schema.Types.Mixed, updatedAt: Date, updatedBy: String }, opts);
 export const SettingsModel = model<{ _id: string; value: Record<string, unknown>; updatedAt?: Date; updatedBy?: string }>("Settings", SettingsSchema, "settings");

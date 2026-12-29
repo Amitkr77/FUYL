@@ -34,6 +34,19 @@ describe("linesOf", () => {
       [undefined, 1, 0],
     ]);
   });
+
+  it("counts a pack as its number of boxes", async () => {
+    const { linesOf } = await import("./shopify");
+    const lines = linesOf(
+      [
+        { title: "FUYL Complete+", variant_title: "Pack of 2", quantity: 1, price: "2799.00" },
+        { title: "FUYL Complete+", name: "FUYL Complete+ - Pack of 2", quantity: 3, price: "2799.00" },
+        { title: "FUYL Complete+", variant_title: "Default Title", quantity: 2, price: "1499.00" },
+      ],
+      0,
+    );
+    expect(lines.map((l) => l.units)).toEqual([2, 6, 2]);
+  });
 });
 
 describe("fromShopify commission base", () => {
