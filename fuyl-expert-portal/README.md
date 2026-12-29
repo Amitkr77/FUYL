@@ -54,6 +54,8 @@ Every variable is described in [.env.example](.env.example).
 | `APP_URL` | Public URL, used in links in messages. |
 | `WHATSAPP_PROVIDER` | `log` prints messages to the console (development). `meta` sends through the WhatsApp Cloud API with `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`. **With `log` in production nothing is sent, so nobody can sign in.** |
 | `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | Meta webhook at `/api/webhooks/whatsapp`: delivery and read receipts, failures, and replies (shown under Admin → Messages and emailed to the support address). |
+| `WHATSAPP_API_VERSION` | Meta Graph API version, default `v26.0`. Meta removes old versions (v21.0 on 21 Jan 2027), so keep it current. |
+| `WHATSAPP_FORWARD_URL` | The assessment's webhook, `https://<assessment site>/api/whatsapp/webhook`. Meta allows one webhook URL per app, so status updates for the assessment's report messages and template review results are forwarded there, signed as Meta sent them. |
 | `EMAIL_SMTP_URL`, `EMAIL_FROM`, or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Transactional email over SMTP (either form). Empty: printed to the console in development, failed (and retried) in production. |
 | `CLOUDINARY_URL` | Where uploaded documents and content files are kept: Cloudinary, as private assets. Empty: MongoDB GridFS. |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Lets a super admin connect a Google account in Admin → Settings, so confirming a call creates the Meet link and calendar invite. |

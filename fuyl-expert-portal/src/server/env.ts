@@ -18,11 +18,18 @@ const schema = z.object({
   WHATSAPP_PROVIDER: z.enum(["log", "meta"]).default("log"),
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
-  WHATSAPP_API_VERSION: z.string().default("v21.0"),
+  /** Meta Graph API version. v21.0 is removed on 21 Jan 2027; keep this within Meta's supported versions. */
+  WHATSAPP_API_VERSION: z.string().default("v26.0"),
   /** Any string you choose; type the same one in Meta's webhook "Verify token" box. */
   WHATSAPP_VERIFY_TOKEN: z.string().optional(),
   /** The Meta app's App secret (App settings → Basic), used to check each webhook's signature. */
   WHATSAPP_APP_SECRET: z.string().optional(),
+  /**
+   * The assessment's webhook (https://<assessment site>/api/whatsapp/webhook). Meta allows one webhook
+   * URL per app, so updates that aren't the portal's (report message statuses, template reviews) are
+   * forwarded there, still signed with the same app secret.
+   */
+  WHATSAPP_FORWARD_URL: z.preprocess((v) => (v === "" ? undefined : v), z.string().url().optional()),
   /** smtp://user:pass@host:587 (Amazon SES, SendGrid and Zoho ZeptoMail all offer SMTP). Unset: emails are logged in development. */
   EMAIL_SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().optional(),

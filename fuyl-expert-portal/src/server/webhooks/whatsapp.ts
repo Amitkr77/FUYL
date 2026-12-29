@@ -90,23 +90,41 @@ export async function recordIncoming(m: WaMessage, name?: string): Promise<boole
   return true;
 }
 
-export async function handleWhatsApp(body: WaPayload): Promise<{ statuses: number; messages: number }> {
+/**
+ * Also says whether the payload holds updates that aren't the portal's own:
+ * statuses for messages another FUYL app sent from the same Meta account (the
+ * assessment's report messages), template review results, or another number.
+ * Meta allows one webhook URL per app, so the route forwards those (see forward.ts).
+ */
+export async function handleWhatsApp(body: WaPayload): Promise<{ statuses: number; messages: number; forward: boolean }> {
   await connectDB();
   const mine = env().WHATSAPP_PHONE_NUMBER_ID;
   let statuses = 0;
   let messages = 0;
+  let forward = false;
   for (const entry of body.entry ?? []) {
     for (const change of entry.changes ?? []) {
-      if (change.field !== "messages" || !change.value) continue;
+      if (!change.value) continue;
+      if (change.field !== "messages") {
+        if (change.field === "message_template_status_update") forward = true;
+        continue;
+      }
       const v = change.value;
-      // Ignore events for other numbers on the same Meta account.
-      if (mine && v.metadata?.phone_number_id && v.metadata.phone_number_id !== mine) continue;
-      for (const s of v.statuses ?? []) if (await applyStatus(s)) statuses++;
+      // Events for other numbers on the same Meta account aren't the portal's.
+      if (mine && v.metadata?.phone_number_id && v.metadata.phone_number_id !== mine) {
+        forward = true;
+        continue;
+      }
+      for (const s of v.statuses ?? []) {
+        if (await applyStatus(s)) statuses++;
+        // "sent" is never stored here; any other status that matched nothing belongs to another app.
+        else if (s.status && s.status !== "sent") forward = true;
+      }
       for (const m of v.messages ?? []) {
         const name = v.contacts?.find((c) => c.wa_id === m.from)?.profile?.name;
         if (await recordIncoming(m, name)) messages++;
       }
     }
   }
-  return { statuses, messages };
+  return { statuses, messages, forward };
 }

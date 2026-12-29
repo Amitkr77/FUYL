@@ -57,16 +57,30 @@ describe("WhatsApp webhook", () => {
 
   it("stores a reply once and emails support", async () => {
     const body = wrap({ contacts: [{ wa_id: "919800000001", profile: { name: "Divya" } }], messages: [{ id: "wamid.R", from: "919800000001", type: "text", text: { body: "Is my call still on?" } }] });
-    expect(await handleWhatsApp(body)).toEqual({ statuses: 0, messages: 1 });
-    expect(await handleWhatsApp(body)).toEqual({ statuses: 0, messages: 0 });
+    expect(await handleWhatsApp(body)).toEqual({ statuses: 0, messages: 1, forward: false });
+    expect(await handleWhatsApp(body)).toEqual({ statuses: 0, messages: 0, forward: false });
     expect(notes[1].doc).toMatchObject({ status: "received", recipient: "+919800000001", text: "Is my call still on?", senderName: "Divya" });
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify.mock.calls[0]).toContain("admin@fuyl.in");
   });
 
-  it("ignores events for another phone number", async () => {
-    await handleWhatsApp(wrap({ statuses: [{ id: "wamid.A", status: "read" }] }, "999"));
+  it("ignores events for another phone number (and passes them on)", async () => {
+    const r = await handleWhatsApp(wrap({ statuses: [{ id: "wamid.A", status: "read" }] }, "999"));
     expect(notes[0].doc.delivery).toBeUndefined();
+    expect(r.forward).toBe(true);
+  });
+
+  it("passes on statuses for messages another app sent, but not its own", async () => {
+    expect((await handleWhatsApp(wrap({ statuses: [{ id: "wamid.A", status: "delivered" }] }))).forward).toBe(false);
+    expect((await handleWhatsApp(wrap({ statuses: [{ id: "wamid.A", status: "sent" }] }))).forward).toBe(false);
+    expect((await handleWhatsApp(wrap({ statuses: [{ id: "wamid.REPORT", status: "sent" }] }))).forward).toBe(false);
+    expect((await handleWhatsApp(wrap({ statuses: [{ id: "wamid.REPORT", status: "delivered" }] }))).forward).toBe(true);
+    expect((await handleWhatsApp(wrap({ statuses: [{ id: "wamid.REPORT", status: "failed", errors: [{ code: 131026 }] }] }))).forward).toBe(true);
+  });
+
+  it("passes on template review results", async () => {
+    const body = { object: "whatsapp_business_account", entry: [{ changes: [{ field: "message_template_status_update", value: { event: "APPROVED", message_template_name: "fuyl_wellness_report" } }] }] };
+    expect(await handleWhatsApp(body as never)).toEqual({ statuses: 0, messages: 0, forward: true });
   });
 
   it("turns button and media messages into readable text", () => {

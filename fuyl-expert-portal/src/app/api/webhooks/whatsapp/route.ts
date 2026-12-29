@@ -1,5 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
 import { env } from "@/server/env";
+import { forwardWhatsAppWebhook } from "@/server/webhooks/forward";
 import { hmacMatches } from "@/server/webhooks/verify";
 import { handleWhatsApp, type WaPayload } from "@/server/webhooks/whatsapp";
 
@@ -35,7 +37,11 @@ export async function POST(req: Request) {
   }
   if (body.object !== "whatsapp_business_account") return Response.json({ ok: true, ignored: body.object ?? "unknown" });
   try {
-    return Response.json({ ok: true, ...(await handleWhatsApp(body)) });
+    const result = await handleWhatsApp(body);
+    // Updates for the assessment's report messages: pass the signed body on, after answering Meta.
+    const to = env().WHATSAPP_FORWARD_URL;
+    if (result.forward && to) after(() => forwardWhatsAppWebhook(to, raw, req.headers.get("x-hub-signature-256") ?? ""));
+    return Response.json({ ok: true, ...result });
   } catch (err) {
     // A 500 makes Meta retry later; incoming messages are de-duplicated by id.
     console.error("[webhook:whatsapp]", err);
