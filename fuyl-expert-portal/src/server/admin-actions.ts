@@ -242,6 +242,64 @@ export async function unarchiveExpert(id: string): Promise<ActionResult> {
   return ok(`${e.fullName || "The profile"} is back in the lists.${can}`);
 }
 
+/**
+ * Super admin: delete an archived test profile for good, with its documents, files,
+ * codes and sign-ins. Refused when money or customers are attached to it.
+ */
+export async function deleteExpertPermanently(id: string, confirm: string): Promise<ActionResult> {
+  const a = await guard("super_admin");
+  if (!isAdmin(a)) return a;
+  const e = await expertById(id);
+  if (!e) return fail("Expert not found.");
+  if (!e.archivedAt) return fail("Archive the profile first.");
+  const expected = (e.fullName || "DELETE").trim();
+  if (confirm.trim().toLowerCase() !== expected.toLowerCase()) return fail(`Type ${expected} exactly to confirm.`);
+  const m = await import("./models");
+  const [orders, payouts, calls] = await Promise.all([
+    m.OrderModel.countDocuments({ expertId: id }),
+    m.PayoutModel.countDocuments({ expertId: id }),
+    m.RequestModel.countDocuments({ expertId: id }),
+  ]);
+  const blockers = [
+    orders ? `${orders} order${orders === 1 ? "" : "s"}` : "",
+    payouts ? `${payouts} payout${payouts === 1 ? "" : "s"}` : "",
+    calls ? `${calls} consultation${calls === 1 ? "" : "s"}` : "",
+  ].filter(Boolean);
+  if (blockers.length) return fail(`Can't delete: ${blockers.join(", ")} recorded against this profile. Keep it archived instead.`);
+
+  const { deleteExpertCodes } = await import("./shopify-discounts");
+  const codes = await deleteExpertCodes(id);
+  if (!codes.ok) return fail(`Couldn't remove their code from Shopify (${codes.error}). Nothing was deleted; try again.`);
+
+  const { deleteFile } = await import("./files");
+  const [docs, content, withPhoto, plans] = await Promise.all([
+    m.DocumentModel.find({ expertId: id }).lean<StoredFileDoc[]>(),
+    m.ContentModel.find({ expertId: id }, { file: 1 }).lean<{ file?: StoredFileDoc }[]>(),
+    ExpertModel.findById(id).select("+photo").lean<{ photo?: StoredFileDoc }>(),
+    m.PlanModel.find({ customFor: id }, { _id: 1 }).lean<{ _id: string }[]>(),
+  ]);
+  for (const f of [...docs, ...content.map((c) => c.file), withPhoto?.photo]) await deleteFile(f as never);
+  const planIds = plans.map((p) => p._id);
+  await Promise.all([
+    m.DocumentModel.deleteMany({ expertId: id }),
+    m.ContentModel.deleteMany({ expertId: id }),
+    m.AcceptanceModel.deleteMany({ expertId: id }),
+    m.RecommendationModel.deleteMany({ expertId: id }),
+    m.SupportModel.deleteMany({ expertId: id }),
+    m.NotificationModel.deleteMany({ expertId: id }),
+    m.SessionModel.deleteMany({ expertId: id }),
+    m.TokenModel.deleteMany({ subjectId: id }),
+    m.PlanVersionModel.deleteMany({ planId: { $in: planIds } }),
+    m.PlanModel.deleteMany({ _id: { $in: planIds } }),
+  ]);
+  await ExpertModel.deleteOne({ _id: id });
+  // The audit trail keeps the fact, not the person's details.
+  await audit({ actor: a.id, action: "expert.deleted", object: id, before: { status: e.status, archivedAt: e.archivedAt, phoneLast4: e.phone.slice(-4) } });
+  return ok(`${e.fullName || "The profile"} was deleted permanently.`);
+}
+
+type StoredFileDoc = { fileId?: unknown; storage?: { provider?: string; publicId?: string; resourceType?: string } };
+
 export async function addExtraCode(expertId: string, raw: string): Promise<ActionResult> {
   const a = await guard();
   if (!isAdmin(a)) return a;

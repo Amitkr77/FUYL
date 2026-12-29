@@ -97,6 +97,21 @@ async function deleteCode(id: string) {
   check(d.discountCodeDelete.userErrors);
 }
 
+/** Before an expert is deleted for good: remove all their codes from Shopify and the portal. */
+export async function deleteExpertCodes(expertId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const configured = await shopifyAuto();
+  const rows = await DiscountCodeModel.find({ expertId }).lean<{ _id: string; shopifyId?: string }[]>();
+  for (const r of rows) {
+    try {
+      if (configured && r.shopifyId) await deleteCode(r.shopifyId);
+      await DiscountCodeModel.deleteOne({ _id: r._id });
+    } catch (err) {
+      return { ok: false, error: `${r._id}: ${err instanceof Error ? err.message : "Shopify delete failed"}` };
+    }
+  }
+  return { ok: true };
+}
+
 type Existing = { _id: string; shopifyId?: string; percent?: number; active?: boolean; attempts?: number };
 
 /** Bring one expert's codes in Shopify in line with the portal. Never throws; returns what happened. */

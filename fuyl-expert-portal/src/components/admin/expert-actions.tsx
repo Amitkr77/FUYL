@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,7 @@ import {
   adminSaveProfile,
   approveExpert,
   archiveExpert,
+  deleteExpertPermanently,
   markCodeCreated,
   removeExtraCode,
   requestChanges,
@@ -74,14 +76,38 @@ export function ReviewActions({ expert, plans, defaultPlanId, canApprove }: { ex
   );
 }
 
-export function StatusActions({ expert }: { expert: Expert }) {
+export function StatusActions({ expert, superAdmin = false }: { expert: Expert; superAdmin?: boolean }) {
   const applicant = !expert.code;
-  if (expert.archivedAt)
+  const router = useRouter();
+  if (expert.archivedAt) {
+    const word = (expert.fullName || "DELETE").trim();
     return (
       <div className="flex flex-wrap gap-2">
         <ActButton action={() => unarchiveExpert(expert.id)}>Restore from archive</ActButton>
+        {superAdmin ? (
+          <AskButton
+            label="Delete permanently"
+            variant="destructive"
+            title={`Delete ${expert.fullName || "this profile"} permanently`}
+            description={
+              <>
+                For test users. Their profile, documents and files, agreement records, content, codes (in Shopify too) and sign-ins are deleted and can&apos;t be brought back. It&apos;s refused if any order, payout or consultation is recorded against them.
+                <span className="mt-2 block font-medium">Type {word} to confirm.</span>
+              </>
+            }
+            field="Type to confirm"
+            placeholder={word}
+            submitLabel="Delete permanently"
+            onSubmit={async (typed) => {
+              const r = await deleteExpertPermanently(expert.id, typed);
+              if (r.ok) router.push(applicant ? "/admin/applications?status=archived" : "/admin/experts?status=archived");
+              return r;
+            }}
+          />
+        ) : null}
       </div>
     );
+  }
   return (
     <div className="flex flex-wrap gap-2">
       {expert.status !== "active" && expert.status !== "suspended" && expert.code ? <ActButton action={() => setExpertStatus(expert.id, "active", "")}>Reactivate</ActButton> : null}

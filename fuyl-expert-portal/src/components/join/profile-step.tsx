@@ -421,7 +421,7 @@ export function ProfileForm({
                     Save draft
                   </Button>
                   <Button type="button" size="xl" disabled={pending} className="h-14 rounded-xl px-7 text-[17px]" onClick={() => submit(true)}>
-                    Continue to documents
+                    Save and continue
                   </Button>
                 </>
               ) : (

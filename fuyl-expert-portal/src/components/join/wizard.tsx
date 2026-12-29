@@ -21,9 +21,9 @@ import { DocumentsStep, PayoutStep, StepCard } from "./steps";
 
 export type SignupData = Awaited<ReturnType<typeof getSignup>>;
 
-const LEGACY_STEPS = ["Profession and profile", "Documents", "Agreement and commercials", "Payout details", "FUYL review"];
-/** Since the offer flow: payout details come before the offer, which is worked out from "About your practice". */
-const OFFER_STEPS = ["Profession and profile", "Documents", "Payout details", "Your offer and agreement", "FUYL review"];
+const LEGACY_STEPS = ["Profile and documents", "Agreement and commercials", "Payout details", "FUYL review"];
+/** Since the offer flow: payout details, then "About your practice", which works out the offer. */
+const OFFER_STEPS = ["Profile and documents", "Payout details", "About your practice", "Your offer and agreement", "FUYL review"];
 
 export function JoinWizard({ data }: { data: SignupData }) {
   const { expert, documents, payout, agreement, plan, acceptance } = data;
@@ -33,14 +33,18 @@ export function JoinWizard({ data }: { data: SignupData }) {
   const offerFlow = Boolean(expert.offerFlow);
   const STEPS = offerFlow ? OFFER_STEPS : LEGACY_STEPS;
   // Where each part lives in this expert's step order.
-  const AGREE = offerFlow ? 3 : 2;
-  const PAYOUT = offerFlow ? 2 : 3;
+  const PAYOUT = offerFlow ? 1 : 2;
+  const PRACTICE = offerFlow ? 2 : -1;
+  const AGREE = offerFlow ? 3 : 1;
+  const REVIEW = STEPS.length - 1;
+  const practiceTodo = offerFlow && !expert.practice ? ["answer the questions"] : [];
+  const agreementTodo = m.agreement.filter((x) => x !== "answer About your practice");
   const stepDone = offerFlow
-    ? [!m.profile.length, !m.documents.length, !m.payout.length, !m.agreement.length, expert.status === "under_review"]
-    : [!m.profile.length, !m.documents.length, !m.agreement.length, !m.payout.length, expert.status === "under_review"];
-  const [offerMode, setOfferMode] = useState<"practice" | "offer" | "suggest">(expert.practice ? "offer" : "practice");
-  const firstOpen = locked ? 4 : Math.max(0, stepDone.findIndex((d) => !d));
-  const [step, setStep] = useState(firstOpen === -1 ? 4 : firstOpen);
+    ? [!m.profile.length && !m.documents.length, !m.payout.length, !practiceTodo.length, !m.agreement.length, expert.status === "under_review"]
+    : [!m.profile.length && !m.documents.length, !m.agreement.length, !m.payout.length, expert.status === "under_review"];
+  const [offerMode, setOfferMode] = useState<"offer" | "suggest">("offer");
+  const firstOpen = locked ? REVIEW : stepDone.findIndex((d) => !d);
+  const [step, setStep] = useState(firstOpen === -1 ? REVIEW : firstOpen);
   const [profession, setProfession] = useState<Profession>(expert.profession);
   const [pending, start] = useSafeTransition();
 
@@ -78,7 +82,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
         </div>
       ) : null}
 
-      <ol className="my-8 grid gap-3 sm:grid-cols-5">
+      <ol className={cn("my-8 grid gap-3", STEPS.length === 5 ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
         {STEPS.map((s, i) => {
           const on = i === step;
           const done = stepDone[i];
@@ -104,7 +108,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
         })}
       </ol>
 
-      {step < 4 && expert.email && !expert.emailVerifiedAt ? (
+      {step < REVIEW && expert.email && !expert.emailVerifiedAt ? (
         <p className="glass mb-6 rounded-2xl px-5 py-4 text-[15px]">
           <span className="font-semibold">Confirm {expert.email}</span>: we sent a link to it. You can keep going; the application is sent once it&apos;s confirmed.{" "}
           <ResendVerification devLink={data.verifyLink} />
@@ -120,50 +124,65 @@ export function JoinWizard({ data }: { data: SignupData }) {
             onProfessionChange={setProfession}
             onSaved={(next) => {
               router.refresh();
-              if (next) go(1);
+              if (!next) return;
+              // Documents sit below the profile: go there first if any are still needed.
+              if (m.documents.length) document.getElementById("documents")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              else go(1);
             }}
           />
           <JoinGuide current={profession} />
         </div>
       ) : null}
 
-      {step === 1 ? <DocumentsStep profession={expert.profession} documents={documents} locked={locked} /> : null}
-
-      {step === AGREE && offerFlow && offerMode !== "offer" ? (
-        offerMode === "practice" ? (
-          <PracticeForm
-            questions={data.practiceQuestions}
-            practice={expert.practice}
-            onDone={() => {
-              // One transition, so the offer appears together with its fresh figures.
-              startTransition(() => {
-                setOfferMode("offer");
-                router.refresh();
-              });
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            onCancel={expert.practice ? () => setOfferMode("offer") : undefined}
-          />
-        ) : plan ? (
-          <SuggestForm
-            plan={plan}
-            standardDiscount={data.standard?.customerDiscountPercent ?? 10}
-            consultationsOptIn={expert.consultationsOptIn}
-            offerNote={expert.offerNote}
-            onCancel={() => setOfferMode("offer")}
-            onDone={() => {
-              // One transition, so the offer appears together with its fresh figures.
-              startTransition(() => {
-                setOfferMode("offer");
-                router.refresh();
-              });
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          />
-        ) : null
+      {step === 0 ? (
+        <div id="documents" className="mt-6 scroll-mt-28">
+          <DocumentsStep profession={profession} documents={documents} locked={locked} />
+        </div>
       ) : null}
 
-      {step === AGREE && (!offerFlow || offerMode === "offer") ? (
+      {step === PRACTICE ? (
+        <PracticeForm
+          questions={data.practiceQuestions}
+          practice={expert.practice}
+          onDone={() => {
+            // One transition, so the offer appears together with its fresh figures.
+            startTransition(() => {
+              setOfferMode("offer");
+              setStep(AGREE);
+              router.refresh();
+            });
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          onCancel={expert.practice ? () => go(AGREE) : undefined}
+        />
+      ) : null}
+
+      {step === AGREE && offerFlow && !expert.practice ? (
+        <StepCard title="Your offer and agreement" intro="Your offer is worked out from your answers about your practice.">
+          <Button size="xl" className="h-14 rounded-full px-7 text-[17px]" onClick={() => go(PRACTICE)}>
+            Answer About your practice
+          </Button>
+        </StepCard>
+      ) : null}
+
+      {step === AGREE && offerFlow && expert.practice && offerMode === "suggest" && plan ? (
+        <SuggestForm
+          plan={plan}
+          standardDiscount={data.standard?.customerDiscountPercent ?? 10}
+          consultationsOptIn={expert.consultationsOptIn}
+          offerNote={expert.offerNote}
+          onCancel={() => setOfferMode("offer")}
+          onDone={() => {
+            startTransition(() => {
+              setOfferMode("offer");
+              router.refresh();
+            });
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
+      ) : null}
+
+      {step === AGREE && (!offerFlow || (expert.practice && offerMode === "offer")) ? (
         <AgreementStep
           commissionSlot={
             offerFlow && plan ? (
@@ -179,10 +198,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 onAccept={() => document.getElementById("agreement-rules")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                onChangeAnswers={() => {
-                  setOfferMode("practice");
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
+                onChangeAnswers={() => go(PRACTICE)}
                 howItWorksHref="/join/how-it-works?from=join"
               />
             ) : undefined
@@ -201,7 +217,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
           phoneMasked={maskPhone(expert.phone)}
           locked={locked}
           onAccepted={() => router.refresh()}
-          onContinue={() => go(offerFlow ? 4 : 3)}
+          onContinue={() => go(offerFlow ? REVIEW : PAYOUT)}
         />
       ) : null}
 
@@ -217,7 +233,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
         />
       ) : null}
 
-      {step === 4 ? (
+      {step === REVIEW ? (
         <StepCard
           title="FUYL review"
           intro="FUYL verifies your documents and confirms your commission plan. Once approved, your discount code and referral link are created and we send a welcome on WhatsApp and email."
@@ -226,9 +242,10 @@ export function JoinWizard({ data }: { data: SignupData }) {
             {(
               [
                 ["Profile", m.profile, 0],
-                ["Documents", m.documents, 1],
-                [offerFlow ? "Offer and agreement" : "Agreement", m.agreement, AGREE],
+                ["Documents", m.documents, 0],
                 ["Payout details", m.payout, PAYOUT],
+                ...(offerFlow ? ([["About your practice", practiceTodo, PRACTICE]] as const) : []),
+                [offerFlow ? "Offer and agreement" : "Agreement", offerFlow ? agreementTodo : m.agreement, AGREE],
               ] as const
             )
               .slice()
@@ -259,12 +276,16 @@ export function JoinWizard({ data }: { data: SignupData }) {
         </StepCard>
       ) : null}
 
-      {step > 0 && step < 4 ? (
+      {step < REVIEW ? (
         <div className="mt-6 flex justify-between gap-3">
-          <Button variant="outline" size="xl" onClick={() => go(step - 1)} className="rounded-xl">
-            Back
-          </Button>
-          {step === AGREE && m.agreement.length && !locked ? (
+          {step > 0 ? (
+            <Button variant="outline" size="xl" onClick={() => go(step - 1)} className="rounded-xl">
+              Back
+            </Button>
+          ) : (
+            <span />
+          )}
+          {(step === AGREE && m.agreement.length && !locked) || (step === PRACTICE && practiceTodo.length && !locked) ? (
             <Button variant="ghost" size="xl" onClick={() => go(step + 1)} className="rounded-xl text-muted-foreground">
               Skip for now
             </Button>

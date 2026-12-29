@@ -114,14 +114,14 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
               ) : (
                 <div className="space-y-3">
                   <p className="text-muted-foreground">Approve, Request changes and Reject open once they send the profile for review. Until then you can put it on hold or archive it.</p>
-                  <StatusActions expert={e} />
+                  <StatusActions expert={e} superAdmin={d.admin.role === "super_admin"} />
                 </div>
               )}
             </Panel>
           ) : (
             <Panel>
               <PanelHeader title="Status" />
-              <StatusActions expert={e} />
+              <StatusActions expert={e} superAdmin={d.admin.role === "super_admin"} />
             </Panel>
           )}
 
