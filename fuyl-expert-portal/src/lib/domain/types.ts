@@ -180,6 +180,11 @@ export interface Expert {
   statusNote?: string;
   /** Set when FUYL turned the application down (status "suspended" without ever being approved). */
   rejectedAt?: string;
+  /** The status before FUYL suspended them, so an application can be restored to where it was. */
+  statusBefore?: ExpertStatus;
+  /** Hidden from the lists and unable to sign in, until FUYL restores them. */
+  archivedAt?: string;
+  archiveNote?: string;
   approvedAt?: string;
   /** Approved, but the welcome message waits until their code is live in Shopify. */
   welcomeHeldAt?: string;

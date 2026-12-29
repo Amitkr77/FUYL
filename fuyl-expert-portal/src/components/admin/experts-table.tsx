@@ -42,7 +42,10 @@ export function ExpertsTable({ rows, review = false }: { rows: ExpertListRow[]; 
               </td>
               <td className={td}>{professionName(r)}</td>
               <td className={td}>
-                <Pill tone={STATUS_TONE[r.status]}>{statusLabel(r.status, r.rejected)}</Pill>
+                <span className="flex flex-wrap gap-1.5">
+                  {r.archived ? <Pill tone="neutral">Archived</Pill> : null}
+                  <Pill tone={STATUS_TONE[r.status]}>{statusLabel(r.status, r.rejected)}</Pill>
+                </span>
               </td>
               {review ? (
                 <td className={td}>{r.submittedAt ? dayMonthLong(r.submittedAt) : "—"}</td>

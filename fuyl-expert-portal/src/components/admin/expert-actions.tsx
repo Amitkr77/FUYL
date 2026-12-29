@@ -13,12 +13,15 @@ import {
   addExtraCode,
   adminSaveProfile,
   approveExpert,
+  archiveExpert,
   markCodeCreated,
   removeExtraCode,
   requestChanges,
+  restoreApplication,
   setDocumentVerified,
   setExpertStatus,
   syncCodesAction,
+  unarchiveExpert,
 } from "@/server/admin-actions";
 import { ActButton, AskButton } from "./ui";
 
@@ -72,9 +75,18 @@ export function ReviewActions({ expert, plans, defaultPlanId, canApprove }: { ex
 }
 
 export function StatusActions({ expert }: { expert: Expert }) {
+  const applicant = !expert.code;
+  if (expert.archivedAt)
+    return (
+      <div className="flex flex-wrap gap-2">
+        <ActButton action={() => unarchiveExpert(expert.id)}>Restore from archive</ActButton>
+      </div>
+    );
   return (
     <div className="flex flex-wrap gap-2">
-      {expert.status !== "active" && expert.code ? <ActButton action={() => setExpertStatus(expert.id, "active", "")}>Reactivate</ActButton> : null}
+      {expert.status !== "active" && expert.status !== "suspended" && expert.code ? <ActButton action={() => setExpertStatus(expert.id, "active", "")}>Reactivate</ActButton> : null}
+      {expert.status === "suspended" && expert.code ? <ActButton action={() => setExpertStatus(expert.id, "active", "")}>Reactivate</ActButton> : null}
+      {expert.status === "suspended" && applicant ? <ActButton action={() => restoreApplication(expert.id)}>Restore application</ActButton> : null}
       {expert.status === "active" ? (
         <AskButton
           label="Pause"
@@ -90,11 +102,26 @@ export function StatusActions({ expert }: { expert: Expert }) {
           label="Suspend"
           variant="destructive"
           title={`Suspend ${expert.fullName}`}
-          description="They're signed out and can't sign in. Earned commission is kept for payout."
+          description={
+            applicant
+              ? "Their application is put on hold: they're signed out and can't sign in until you restore it. They're emailed the reason."
+              : "They're signed out and can't sign in, and their code is switched off. Earned commission is kept for payout."
+          }
           field="Reason"
           multiline
           submitLabel="Suspend"
           onSubmit={(note) => setExpertStatus(expert.id, "suspended", note)}
+        />
+      ) : null}
+      {expert.status === "suspended" || expert.status === "draft" || expert.status === "changes_requested" ? (
+        <AskButton
+          label="Archive"
+          title={`Archive ${expert.fullName || "this profile"}`}
+          description="Archived profiles leave the lists (find them under the Archived tab) and can't sign in. Nothing is deleted: orders, earnings and documents are kept, and you can restore it any time. They aren't told."
+          field="Reason, for the team"
+          multiline
+          submitLabel="Archive"
+          onSubmit={(note) => archiveExpert(expert.id, note)}
         />
       ) : null}
     </div>

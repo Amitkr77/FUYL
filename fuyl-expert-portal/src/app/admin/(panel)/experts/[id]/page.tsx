@@ -38,7 +38,8 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
   const d = await getExpertDetail(id);
   if (!d) notFound();
   const { expert: e, stats } = d;
-  const inReview = ["under_review", "changes_requested", "draft"].includes(e.status);
+  const inReview = !e.archivedAt && ["under_review", "changes_requested", "draft"].includes(e.status);
+  const applicant = !e.code;
   const allMissing = [...d.signup.profile, ...d.signup.documents, ...d.signup.agreement, ...d.signup.payout];
   const defaultPlan = e.commissionPlanId ?? d.plans.find((p) => p.id === STANDARD_PLAN_ID)?.id;
   // Approve on the standard, on their own plan, or (already approved) on the plan they're on.
@@ -68,13 +69,24 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
     <>
       <PageHeader
         eyebrow={
-          <Link href={inReview ? "/admin/applications" : "/admin/experts"} className="hover:underline">
-            ← {inReview ? "Applications" : "Experts"}
+          <Link href={applicant ? "/admin/applications" : "/admin/experts"} className="hover:underline">
+            ← {applicant ? "Applications" : "Experts"}
           </Link>
         }
         title={e.fullName || "(no name yet)"}
-        actions={<Pill tone={STATUS_TONE[e.status]}>{statusLabel(e.status, Boolean(e.rejectedAt))}</Pill>}
+        actions={
+          <span className="flex flex-wrap gap-2">
+            {e.archivedAt ? <Pill tone="neutral">Archived</Pill> : null}
+            <Pill tone={STATUS_TONE[e.status]}>{statusLabel(e.status, Boolean(e.rejectedAt))}</Pill>
+          </span>
+        }
       />
+      {e.archivedAt ? (
+        <p className="mb-5 rounded-xl bg-sand p-4">
+          Archived on {dayMonthLong(e.archivedAt)}
+          {e.archiveNote ? `: ${e.archiveNote}` : ""}. They can&apos;t sign in. Use Restore from archive under Status to bring the profile back.
+        </p>
+      ) : null}
       {e.statusNote ? <p className="mb-5 rounded-xl bg-ember-wash p-4 text-ember-ink">Note: {e.statusNote}</p> : null}
       {e.reviewNote && e.status === "changes_requested" ? <p className="mb-5 rounded-xl bg-ember-wash p-4 text-ember-ink">Changes asked for: {e.reviewNote}</p> : null}
 
@@ -100,7 +112,10 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
               {e.status === "under_review" ? (
                 <ReviewActions expert={e} plans={plans} defaultPlanId={defaultPlan} canApprove={!allMissing.length} />
               ) : (
-                <p className="text-muted-foreground">Actions open once they send the profile for review.</p>
+                <div className="space-y-3">
+                  <p className="text-muted-foreground">Approve, Request changes and Reject open once they send the profile for review. Until then you can put it on hold or archive it.</p>
+                  <StatusActions expert={e} />
+                </div>
               )}
             </Panel>
           ) : (

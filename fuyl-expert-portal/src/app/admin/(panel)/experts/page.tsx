@@ -22,7 +22,7 @@ async function List({ searchParams }: { searchParams: PageProps<"/admin/experts"
   const sp = await searchParams;
   const status = typeof sp.status === "string" ? sp.status : "active";
   const q = typeof sp.q === "string" ? sp.q : "";
-  const { rows, counts } = await getExperts({ status, q });
+  const { rows, counts } = await getExperts({ status, q, kind: "experts" });
   return (
     <>
       <form className="mb-4 flex gap-2" action="/admin/experts">
@@ -44,6 +44,7 @@ async function List({ searchParams }: { searchParams: PageProps<"/admin/experts"
           { value: "paused", label: "Paused", count: counts.paused ?? 0 },
           { value: "suspended", label: "Suspended", count: counts.suspended ?? 0 },
           { value: "under_review", label: "Under review", count: counts.under_review ?? 0 },
+          { value: "archived", label: "Archived", count: counts.archived ?? 0 },
           { value: "all", label: "All" },
         ]}
       />

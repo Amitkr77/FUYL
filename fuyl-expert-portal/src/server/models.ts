@@ -75,6 +75,9 @@ const ExpertSchema = schema(
     emailVerifiedAt: Date,
     statusNote: String,
     rejectedAt: Date,
+    statusBefore: String,
+    archivedAt: { type: Date, index: true },
+    archiveNote: String,
     approvedAt: Date,
     /** Approved, but the welcome message waits until their code is live in Shopify. */
     welcomeHeldAt: Date,

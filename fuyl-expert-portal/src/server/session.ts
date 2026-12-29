@@ -62,7 +62,7 @@ export const currentExpert = cache(async (): Promise<Expert | null> => {
 export async function requireExpert(): Promise<Expert> {
   const e = await currentExpert();
   if (!e) redirect("/login");
-  if (e.status === "suspended") redirect("/login?suspended=1");
+  if (e.status === "suspended" || e.archivedAt) redirect("/login?suspended=1");
   return e;
 }
 

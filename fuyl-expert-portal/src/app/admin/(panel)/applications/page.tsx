@@ -21,7 +21,7 @@ export default function ApplicationsPage(props: PageProps<"/admin/applications">
 async function List({ searchParams }: { searchParams: PageProps<"/admin/applications">["searchParams"] }) {
   const sp = await searchParams;
   const status = typeof sp.status === "string" ? sp.status : "under_review";
-  const { rows, counts } = await getExperts({ status });
+  const { rows, counts } = await getExperts({ status, kind: "applicants" });
   return (
     <>
       <ParamTabs
@@ -31,6 +31,8 @@ async function List({ searchParams }: { searchParams: PageProps<"/admin/applicat
           { value: "under_review", label: "Under review", count: counts.under_review ?? 0 },
           { value: "changes_requested", label: "Changes requested", count: counts.changes_requested ?? 0 },
           { value: "draft", label: "Still signing up", count: counts.draft ?? 0 },
+          { value: "suspended", label: "Suspended or not approved", count: counts.suspended ?? 0 },
+          { value: "archived", label: "Archived", count: counts.archived ?? 0 },
         ]}
       />
       <Panel>

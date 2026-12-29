@@ -153,6 +153,7 @@ export async function requestChanges(id: string, note: string): Promise<ActionRe
   if (clean.length < 5) return fail("Tell the expert what to change.");
   const e = await expertById(id);
   if (!e || !["under_review", "changes_requested"].includes(e.status)) return fail("Only an application under review can be sent back.");
+  if (e.archivedAt) return fail("Restore them from the archive first.");
   const res = await ExpertModel.updateOne({ _id: id, status: { $in: ["under_review", "changes_requested"] } }, { $set: { status: "changes_requested", reviewNote: clean } });
   if (!res.modifiedCount) return fail("Someone else just changed this application. Reload the page.");
   await audit({ actor: a.id, action: "expert.changes_requested", object: id, after: { note: clean } });
@@ -170,25 +171,75 @@ export async function setExpertStatus(id: string, status: Extract<ExpertStatus, 
   if (!e) return fail("Expert not found.");
   const clean = note.trim().slice(0, 500);
   if (status !== "active" && clean.length < 3) return fail("Add a reason; the expert sees it.");
+  if (e.archivedAt) return fail("Restore them from the archive first.");
   if (status === "active" && (!e.code || !e.commissionPlanId)) return fail("Approve the application first; it has no code or plan yet.");
+  if (status === "paused" && e.status !== "active") return fail("Only an active expert can be paused.");
   const before = e.status;
+  if (before === status) return fail(`They're already ${status}.`);
   const rejecting = before === "under_review" && status === "suspended";
   await ExpertModel.updateOne(
     { _id: id },
-    status === "active" ? { $set: { status }, $unset: { statusNote: 1, rejectedAt: 1 } } : { $set: { status, statusNote: clean, ...(rejecting ? { rejectedAt: new Date() } : {}) } },
+    status === "active"
+      ? { $set: { status }, $unset: { statusNote: 1, rejectedAt: 1, statusBefore: 1 } }
+      : { $set: { status, statusNote: clean, ...(status === "suspended" ? { statusBefore: before } : {}), ...(rejecting ? { rejectedAt: new Date() } : {}) } },
   );
   if (status === "suspended") {
     const { SessionModel } = await import("./models");
     await SessionModel.deleteMany({ expertId: id });
   }
   await audit({ actor: a.id, action: `expert.${status === "active" ? "reactivated" : status}`, object: id, before: { status: before }, after: { status, note: clean } });
-  const label = before === "under_review" && status === "suspended" ? "not approved" : status === "active" ? "active again" : status;
+  const label = rejecting ? "not approved" : status === "active" ? "active again" : status;
   await notify("expert.status.email", e.email, { name: e.fullName.split(" ")[0], status: label, note: clean }, { expertId: id });
   const sync = e.code ? await syncExpertCodes(id) : null;
   // Calls still assigned to them need another expert; the queue flags them too.
   const calls = status === "active" ? 0 : await RequestModel.countDocuments({ expertId: id, status: { $in: ["requested", "reassigned", "rescheduled", "confirmed"] }, slotStart: { $gte: new Date() } });
   const callsNote = calls ? ` They still have ${calls} upcoming consultation${calls === 1 ? "" : "s"}; reassign ${calls === 1 ? "it" : "them"} in the queue.` : "";
   return ok(`${e.fullName} is now ${label}.${sync ? syncMessage(sync) : ""}${callsNote}`);
+}
+
+/** A suspended or turned-down application goes back to where it was, so they can carry on. */
+export async function restoreApplication(id: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const e = await expertById(id);
+  if (!e) return fail("Expert not found.");
+  if (e.archivedAt) return fail("Restore them from the archive first.");
+  if (e.status !== "suspended" || e.code) return fail("Only a suspended application can be restored this way.");
+  const back = e.statusBefore && ["draft", "changes_requested", "under_review"].includes(e.statusBefore) ? e.statusBefore : "draft";
+  await ExpertModel.updateOne({ _id: id }, { $set: { status: back }, $unset: { statusNote: 1, rejectedAt: 1, statusBefore: 1 } });
+  await audit({ actor: a.id, action: "expert.restored", object: id, before: { status: e.status }, after: { status: back } });
+  const where = back === "under_review" ? "back under review" : back === "changes_requested" ? "back with changes requested" : "back to signing up";
+  return ok(`${e.fullName || "The application"} is ${where}. They can sign in again.`);
+}
+
+/** Archived: hidden from the lists and unable to sign in. Only for profiles with nothing live. */
+export async function archiveExpert(id: string, note: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const e = await expertById(id);
+  if (!e) return fail("Expert not found.");
+  if (e.archivedAt) return fail("Already archived.");
+  if (e.status === "active" || e.status === "paused") return fail("Suspend them first, so their code is switched off.");
+  if (e.status === "under_review") return fail("Reject or send back the application first.");
+  const clean = note.trim().slice(0, 500);
+  if (clean.length < 3) return fail("Add a reason, for the team.");
+  await ExpertModel.updateOne({ _id: id }, { $set: { archivedAt: new Date(), archiveNote: clean } });
+  const { SessionModel } = await import("./models");
+  await SessionModel.deleteMany({ expertId: id });
+  await audit({ actor: a.id, action: "expert.archived", object: id, before: { status: e.status }, after: { note: clean } });
+  return ok(`${e.fullName || "The profile"} is archived. Find it under the Archived tab.`);
+}
+
+export async function unarchiveExpert(id: string): Promise<ActionResult> {
+  const a = await guard();
+  if (!isAdmin(a)) return a;
+  const e = await expertById(id);
+  if (!e) return fail("Expert not found.");
+  if (!e.archivedAt) return fail("They aren't archived.");
+  await ExpertModel.updateOne({ _id: id }, { $unset: { archivedAt: 1, archiveNote: 1 } });
+  await audit({ actor: a.id, action: "expert.unarchived", object: id, after: { status: e.status } });
+  const can = e.status === "suspended" ? " They're still suspended; restore or reactivate them to let them sign in." : " They can sign in again.";
+  return ok(`${e.fullName || "The profile"} is back in the lists.${can}`);
 }
 
 export async function addExtraCode(expertId: string, raw: string): Promise<ActionResult> {

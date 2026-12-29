@@ -37,7 +37,7 @@ export async function verifyLogin(rawPhone: string, code: string, next?: string)
 
   await connectDB();
   const meta = await requestMeta();
-  let expert = await ExpertModel.findOne({ phone }).lean<{ _id: string; status: string }>();
+  let expert = await ExpertModel.findOne({ phone }).lean<{ _id: string; status: string; archivedAt?: Date }>();
   if (!expert) {
     const _id = newId("exp");
     // Upsert, so two tabs verifying at once can't create two profiles.
@@ -46,9 +46,10 @@ export async function verifyLogin(rawPhone: string, code: string, next?: string)
       { $setOnInsert: { _id, phone, status: "draft", offerFlow: true, availability: NEW_EXPERT_AVAILABILITY } },
       { upsert: true },
     );
-    expert = await ExpertModel.findOne({ phone }).lean<{ _id: string; status: string }>();
+    expert = await ExpertModel.findOne({ phone }).lean<{ _id: string; status: string; archivedAt?: Date }>();
     await audit({ actor: expert!._id, action: "expert.signup", object: expert!._id, ip: meta.ip });
   }
+  if (expert!.archivedAt) return { ok: false, error: "This account is closed. Please contact FUYL." };
   if (expert!.status === "suspended") return { ok: false, error: "This account is suspended. Please contact FUYL." };
 
   await createSession(expert!._id, meta);

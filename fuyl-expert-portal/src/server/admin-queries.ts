@@ -122,6 +122,7 @@ export interface ExpertListRow {
   city: string;
   status: Expert["status"];
   rejected?: boolean;
+  archived?: boolean;
   plan?: string;
   code?: string;
   submittedAt?: string;
@@ -131,10 +132,17 @@ export interface ExpertListRow {
   flags: number;
 }
 
-export async function getExperts(filter: { q?: string; status?: string }) {
+/** applicants: never approved (no code); experts: approved at some point. Archived rows only show under "archived". */
+export async function getExperts(filter: { q?: string; status?: string; kind?: "applicants" | "experts" }) {
   const { now } = await start();
   const query: Record<string, unknown> = {};
-  if (filter.status && filter.status !== "all") query.status = filter.status;
+  const kindQ = filter.kind === "applicants" ? { code: { $exists: false } } : filter.kind === "experts" ? { code: { $exists: true } } : {};
+  if (filter.status === "archived") query.archivedAt = { $exists: true };
+  else {
+    query.archivedAt = { $exists: false };
+    if (filter.status && filter.status !== "all") query.status = filter.status;
+  }
+  Object.assign(query, filter.status === "suspended" || filter.status === "archived" ? kindQ : {});
   if (filter.q?.trim()) {
     const rx = new RegExp(filter.q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     const digits = filter.q.replace(/\D/g, "");
@@ -159,7 +167,15 @@ export async function getExperts(filter: { q?: string; status?: string }) {
     o.set(x.expertId!, { n: cur.n + 1, c: cur.c + commissionOf(planOf.get(x.expertId!), x) });
   }
   const l = new Map(leads.map((x) => [x._id, x.n]));
-  const counts = await ExpertModel.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]);
+  const counts = await ExpertModel.aggregate<{ _id: string; n: number }>([
+    { $match: { archivedAt: { $exists: false } } },
+    { $group: { _id: "$status", n: { $sum: 1 } } },
+  ]);
+  // Suspended and archived counts follow the page: applications or experts.
+  const [suspendedN, archivedN] = await Promise.all([
+    ExpertModel.countDocuments({ status: "suspended", archivedAt: { $exists: false }, ...kindQ }),
+    ExpertModel.countDocuments({ archivedAt: { $exists: true }, ...kindQ }),
+  ]);
   const rows: ExpertListRow[] = experts.map((e) => ({
     id: e.id,
     name: e.fullName || "(no name yet)",
@@ -169,6 +185,7 @@ export async function getExperts(filter: { q?: string; status?: string }) {
     city: e.city,
     status: e.status,
     rejected: Boolean(e.rejectedAt),
+    archived: Boolean(e.archivedAt),
     plan: e.commissionPlanId ? plans.get(e.commissionPlanId)?.name : undefined,
     code: e.code,
     submittedAt: e.submittedAt,
@@ -177,7 +194,8 @@ export async function getExperts(filter: { q?: string; status?: string }) {
     leads30: l.get(e.id) ?? 0,
     flags: 0,
   }));
-  return { rows, counts: Object.fromEntries(counts.map((c) => [c._id, c.n])) as Record<string, number> };
+  const byStatus: Record<string, number> = Object.fromEntries(counts.map((c) => [c._id, c.n]));
+  return { rows, counts: { ...byStatus, suspended: suspendedN, archived: archivedN } as Record<string, number> };
 }
 
 /* ------------------------------ Expert detail ------------------------------ */
@@ -389,7 +407,7 @@ export async function getAgreements() {
     await AgreementModel.find().sort({ publishedAt: -1 }).lean(),
   );
   const experts = plainAll<Expert>(
-    await ExpertModel.find({ status: { $in: ["active", "paused", "under_review", "changes_requested"] } }, { fullName: 1, status: 1, agreementVersion: 1, agreementAcceptedAt: 1, profession: 1 })
+    await ExpertModel.find({ status: { $in: ["active", "paused", "under_review", "changes_requested"] }, archivedAt: { $exists: false } }, { fullName: 1, status: 1, agreementVersion: 1, agreementAcceptedAt: 1, profession: 1 })
       .sort({ fullName: 1 })
       .lean(),
   );
