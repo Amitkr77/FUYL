@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Stars } from "@/components/feedback";
 import { Suspense } from "react";
 import { ParamTabs } from "@/components/admin/filters";
 import { QueueActions } from "@/components/admin/queue-actions";
@@ -122,6 +123,17 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/admin/queue">
                           Meeting link
                         </a>
                       </>
+                    ) : null}
+                    {r.feedback ? (
+                      <>
+                        {" · "}
+                        <Link href={`/admin/feedback?expert=${r.expertId ?? ""}`} className="inline-flex items-center gap-1.5 align-middle hover:underline" title={r.feedback.comment || undefined}>
+                          <Stars value={r.feedback.rating} />
+                          <span className="text-[14px]">rated {r.feedback.rating}/5</span>
+                        </Link>
+                      </>
+                    ) : r.status === "completed" ? (
+                      <span className="text-[14px] text-muted-foreground"> · not rated yet</span>
                     ) : null}
                     {r.cancelReason ? <span className="text-muted-foreground"> · {r.cancelReason}</span> : null}
                   </p>

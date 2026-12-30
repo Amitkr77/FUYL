@@ -2,8 +2,9 @@ import "server-only";
 import { retryFailedCodes } from "./shopify-discounts";
 import type { ConsultationRequest, Expert } from "@/lib/domain/types";
 import { audit } from "./audit";
+import { sendQueuedBroadcasts } from "./broadcasts";
 import { addDays, istDate } from "@/lib/time";
-import { alertAdmins, cancelRequest, varsFor } from "./consultations";
+import { alertAdmins, cancelRequest, sendFeedbackReminders, varsFor } from "./consultations";
 import { connectDB } from "./db";
 import { notify, retryFailed } from "./messaging";
 import { ExpertModel, RequestModel } from "./models";
@@ -43,7 +44,7 @@ export function remindersDue(r: Pick<ConsultationRequest, "slotStart" | "reminde
  */
 export async function runCron(now = new Date()) {
   await connectDB();
-  const out = { holdsReleased: 0, expiredCancelled: 0, reminders: 0, outcomePrompts: 0, retried: 0, codesRetried: 0, shopifyOrdersAdded: 0, movedToOfferFlow: 0 };
+  const out = { holdsReleased: 0, expiredCancelled: 0, reminders: 0, outcomePrompts: 0, retried: 0, codesRetried: 0, shopifyOrdersAdded: 0, movedToOfferFlow: 0, bulkSent: 0, feedbackReminders: 0 };
 
   // 0. Open applications that haven't accepted terms use the offer flow.
   const { moveOpenApplications } = await import("./offer-flow");
@@ -110,8 +111,13 @@ export async function runCron(now = new Date()) {
     }
   }
 
+  // 4b. One rating reminder a day after the thank-you, for customers who haven't rated.
+  out.feedbackReminders = await sendFeedbackReminders(now);
+
   // 5. Retries.
   out.retried = await retryFailed();
+  // Bulk WhatsApp sends nobody kept the page open for.
+  out.bulkSent = await sendQueuedBroadcasts();
   // Shopify discount codes that failed to sync.
   out.codesRetried = await retryFailedCodes();
 

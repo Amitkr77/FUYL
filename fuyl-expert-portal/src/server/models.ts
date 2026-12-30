@@ -244,7 +244,7 @@ const RequestSchema = schema(
     remindersSent: { type: [String], default: undefined },
     /** When the visitor was thanked and sent the expert's code (sent once). */
     thankedAt: Date,
-    feedback: { rating: Number, comment: String, at: Date },
+    feedback: { rating: Number, comment: String, tags: { type: [String], default: undefined }, at: Date },
     /** The expert's name when their profile was deleted; the booking itself is kept. */
     removedExpertName: String,
   },
@@ -603,3 +603,55 @@ export const WebhookEventModel = model<{ _id: string; source: string; topic: str
 const RateLimitSchema = schema({ _id: str, count: { type: Number, default: 0 }, expiresAt: { type: Date, required: true } }, opts);
 RateLimitSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export const RateLimitModel = model<{ _id: string; count: number; expiresAt: Date }>("RateLimit", RateLimitSchema, "rate_limits");
+
+/* ---------------------------- Bulk WhatsApp ------------------------------ */
+
+/** One bulk WhatsApp send from an uploaded list, with an approved Meta template. */
+const BroadcastSchema = schema(
+  {
+    _id: str,
+    name: String,
+    templateName: String,
+    language: String,
+    category: String,
+    /** The template's body as approved, kept for the record. */
+    body: String,
+    total: { type: Number, default: 0 },
+    /** Left out before sending: opted out (STOP), invalid numbers, duplicates. */
+    skipped: { optedOut: Number, invalid: Number, duplicate: Number },
+    status: { type: String, index: true },
+    createdBy: String,
+    createdByName: String,
+    createdAt: { type: Date, default: Date.now, index: true },
+    finishedAt: Date,
+  },
+  opts,
+);
+export const BroadcastModel = model<Record<string, unknown>>("Broadcast", BroadcastSchema, "broadcasts");
+
+const BroadcastRecipientSchema = schema(
+  {
+    _id: str,
+    broadcastId: { type: String, required: true },
+    phone: String,
+    name: String,
+    vars: [String],
+    /** queued, sending, sent, logged (development), failed or cancelled. */
+    status: String,
+    error: String,
+    providerId: { type: String, index: { sparse: true } },
+    claimedAt: Date,
+    sentAt: Date,
+    /** From Meta's delivery webhook. */
+    delivery: String,
+    deliveredAt: Date,
+    readAt: Date,
+  },
+  opts,
+);
+BroadcastRecipientSchema.index({ broadcastId: 1, status: 1 });
+export const BroadcastRecipientModel = model<Record<string, unknown>>("BroadcastRecipient", BroadcastRecipientSchema, "broadcast_recipients");
+
+/** People who replied STOP: never included in a bulk send again. */
+const WhatsAppOptOutSchema = schema({ _id: str, at: { type: Date, default: Date.now }, text: String }, opts);
+export const WhatsAppOptOutModel = model<{ _id: string; at: Date; text?: string }>("WhatsAppOptOut", WhatsAppOptOutSchema, "whatsapp_opt_outs");

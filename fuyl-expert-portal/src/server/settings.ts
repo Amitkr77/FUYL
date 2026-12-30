@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS: Settings = {
   supportEmail: "admin@fuyl.in",
   supportReplyWithin: "1 working day",
   shopifyAutoCodes: false,
+  expertsSeeFeedbackComments: false,
 };
 
 async function load(): Promise<Settings> {

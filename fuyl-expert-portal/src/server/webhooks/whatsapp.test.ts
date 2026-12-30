@@ -9,6 +9,7 @@ vi.mock("../db", () => ({ connectDB: async () => {} }));
 vi.mock("../env", () => ({ env: () => ({ WHATSAPP_PHONE_NUMBER_ID: "111", APP_URL: "https://x.test" }) }));
 vi.mock("../settings", () => ({ getSettings: async () => ({ supportEmail: "admin@fuyl.in" }) }));
 vi.mock("../messaging", () => ({ notify: (...a: unknown[]) => notify(...(a as [])) }));
+vi.mock("../broadcasts", () => ({ applyBroadcastStatus: async () => false, recordOptOut: async () => false }));
 vi.mock("./verify", () => ({
   firstDelivery: async (id: string) => (seen.has(id) ? false : (seen.add(id), true)),
   forgetDelivery: async (id: string) => void seen.delete(id),

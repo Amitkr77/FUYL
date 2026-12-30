@@ -1,5 +1,6 @@
 import "server-only";
 import type { ConsultationRequest, ConsultationStatus, Expert, Goal } from "@/lib/domain/types";
+import { LOW_RATING, TAG_LABEL } from "@/lib/feedback";
 import { GOAL_LABEL, longDate, time12 } from "@/lib/format";
 import { clashes, expertCanTake } from "@/lib/slots";
 import { audit } from "./audit";
@@ -326,15 +327,20 @@ export async function answerProposal(token: string, accept: boolean): Promise<Re
 
 /* ------------------------------- Outcome ---------------------------------- */
 
-/** After an expert marks a consultation completed: thank the visitor and share the expert's code. */
+/** After an expert marks a consultation completed: thank the visitor, ask for a rating and share the expert's code. */
 export async function onCompleted(id: string) {
   const r = await loadRequest(id);
   if (!r?.expertId) return;
   const e = await loadExpert(r.expertId);
-  if (!e?.code || !e.refSlug) return;
+  if (!e) return;
   // Thank the visitor once, even if the outcome is changed back and forth.
   const first = await RequestModel.updateOne({ _id: id, thankedAt: { $exists: false } }, { $set: { thankedAt: new Date() } });
   if (!first.modifiedCount) return;
+  if (!e.code || !e.refSlug || e.welcomeHeldAt) {
+    // No working code to share yet: still ask how the call went.
+    await notify("visitor.feedback_ask.whatsapp", r.visitor.phone, { ...varsFor(r, e), feedbackLink: appUrl(`/feedback/${r.id}`) }, { requestId: id, expertId: e.id });
+    return;
+  }
   const plan = e.commissionPlanId ? await PlanModel.findById(e.commissionPlanId, { customerDiscountPercent: 1 }).lean<{ customerDiscountPercent: number }>() : null;
   await notify(
     "visitor.feedback.whatsapp",
@@ -348,4 +354,45 @@ export async function onCompleted(id: string) {
     },
     { requestId: id, expertId: e.id },
   );
+}
+
+/** Feedback a day after the thank-you, once, for customers who haven't rated yet. Returns how many were asked. */
+export async function sendFeedbackReminders(now = new Date()) {
+  await connectDB();
+  const due = plainAll<ConsultationRequest>(
+    await RequestModel.find({
+      status: "completed",
+      thankedAt: { $lte: new Date(now.getTime() - 24 * 3_600_000), $gte: new Date(now.getTime() - 7 * 24 * 3_600_000) },
+      "feedback.at": { $exists: false },
+      remindersSent: { $ne: "feedback_reminder" },
+    })
+      .limit(200)
+      .lean(),
+  );
+  let sent = 0;
+  for (const r of due) {
+    const claim = await RequestModel.updateOne({ _id: r.id, remindersSent: { $ne: "feedback_reminder" } }, { $addToSet: { remindersSent: "feedback_reminder" } });
+    if (!claim.modifiedCount) continue;
+    const e = await loadExpert(r.expertId);
+    await notify("visitor.feedback_ask.whatsapp", r.visitor.phone, { ...varsFor(r, e), feedbackLink: appUrl(`/feedback/${r.id}`) }, { requestId: r.id, expertId: e?.id });
+    sent++;
+  }
+  return sent;
+}
+
+/** After a customer rates a call: email the FUYL team when the rating is low. */
+export async function onFeedback(id: string) {
+  const r = await loadRequest(id);
+  if (!r?.feedback || r.feedback.rating > LOW_RATING) return;
+  const e = await loadExpert(r.expertId);
+  const { emails } = await adminRecipients();
+  const vars = {
+    ...varsFor(r, e),
+    rating: String(r.feedback.rating),
+    comment: r.feedback.comment || "(no comment)",
+    tags: (r.feedback.tags ?? []).map((t) => TAG_LABEL[t] ?? t).join(", ") || "No tags chosen.",
+    visitorPhone: r.visitor.phone,
+    feedbackAdminLink: appUrl("/admin/feedback?rating=low"),
+  };
+  for (const m of emails) await notify("admin.low_rating.email", m, vars, { requestId: id, expertId: e?.id });
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { FeedbackComments, RatingSummaryView } from "@/components/feedback";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, td, th, type Tone } from "@/components/kit";
 import { AcceptingToggle, BookingRules, Overrides, WeeklySchedule } from "@/components/portal/availability";
 import { OutcomeButton } from "@/components/portal/outcome";
@@ -152,6 +153,19 @@ async function Consultations({ searchParams }: { searchParams: PageProps<"/consu
         </p>
       </Panel>
       </>
+      ) : null}
+
+      {d.feedback.summary.count || d.consultations.some((r) => r.status === "completed") ? (
+        <Panel className="mt-6">
+          <PanelHeader title="Your rating" aside="From customers after their Free Consultation" />
+          <RatingSummaryView summary={d.feedback.summary} empty="No ratings yet. Customers are asked to rate their call after you mark it Completed." />
+          {d.feedback.recent.length ? (
+            <div className="mt-6">
+              <h3 className="mb-3 text-[15px] font-semibold">What customers said</h3>
+              <FeedbackComments items={d.feedback.recent} />
+            </div>
+          ) : null}
+        </Panel>
       ) : null}
 
       <Panel className="mt-6">

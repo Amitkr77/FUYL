@@ -283,7 +283,7 @@ export interface ConsultationRequest {
   calendarEventId?: string;
   remindersSent?: string[];
   /** The visitor's rating after a completed call. */
-  feedback?: { rating: number; comment?: string; at: string };
+  feedback?: { rating: number; comment?: string; tags?: string[]; at: string };
   /** The expert's name when their profile was deleted; the booking itself is kept. */
   removedExpertName?: string;
 }
@@ -450,6 +450,8 @@ export interface Settings {
   shopifyAutoCodes: boolean;
   /** "Message us on WhatsApp" on How it works opens this number (E.164). Hidden when empty. */
   supportWhatsapp?: string;
+  /** Experts see the comments customers leave after a consultation, not just their average rating. */
+  expertsSeeFeedbackComments: boolean;
 }
 
 export type SupportCategory = "cant_join" | "expert_no_show" | "change_time" | "no_confirmation" | "products" | "other" | "expert_query";

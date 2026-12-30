@@ -1,26 +1,6 @@
 "use client";
 
-import {
-  BarChart3,
-  Calculator,
-  CirclePlay,
-  CalendarCheck,
-  FileCheck2,
-  FileSignature,
-  FileText,
-  Gauge,
-  History,
-  LifeBuoy,
-  Mail,
-  Receipt,
-  Settings,
-  ShoppingBag,
-  Users,
-  UserCheck,
-  UsersRound,
-  Wallet,
-  TicketPercent,
-} from "lucide-react";
+import { BarChart3, Calculator, CalendarCheck, CirclePlay, FileCheck2, FileSignature, FileText, Gauge, History, LifeBuoy, Mail, Receipt, Send, Settings, ShoppingBag, Star, TicketPercent, UserCheck, Users, UsersRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -30,6 +10,7 @@ const NAV = [
   { href: "/admin/applications", label: "Applications", icon: UserCheck, badge: "applications" },
   { href: "/admin/experts", label: "Experts", icon: Users },
   { href: "/admin/queue", label: "Consultation queue", icon: CalendarCheck, badge: "queue" },
+  { href: "/admin/feedback", label: "Feedback", icon: Star },
   { href: "/admin/support", label: "Support", icon: LifeBuoy, badge: "support" },
   { href: "/admin/content", label: "Content review", icon: FileCheck2, badge: "content" },
   { href: "/admin/how-it-works", label: "How it works", icon: CirclePlay },
@@ -41,6 +22,7 @@ const NAV = [
   { href: "/admin/agreements", label: "Agreements", icon: FileSignature },
   { href: "/admin/templates", label: "Templates", icon: FileText },
   { href: "/admin/messages", label: "Messages", icon: Mail },
+  { href: "/admin/broadcasts", label: "Bulk WhatsApp", icon: Send, superOnly: true },
   { href: "/admin/reports", label: "Reports", icon: BarChart3 },
   { href: "/admin/audit", label: "Audit log", icon: History },
   { href: "/admin/team", label: "Team", icon: UsersRound, superOnly: true },

@@ -41,6 +41,10 @@ import {
 import { plain, plainAll } from "./serialize";
 import { requireActiveExpert, requireExpert } from "./session";
 import { getSettings } from "./settings";
+import { expertFeedback } from "./feedback";
+
+/** Experts never get a booking's rating row by row, so a rating can't be traced to a customer. */
+const NO_FEEDBACK = { feedback: 0 } as const;
 
 export interface OrderRow extends Order {
   commission: number;
@@ -149,7 +153,7 @@ export async function wallet(expert: ActiveExpert, plan: CommissionPlan, all: Or
 
 async function funnel(expertId: string, now: Date, days: number) {
   const leads = plainAll<ConsultationRequest>(
-    await RequestModel.find({ expertId, slotStart: { $gte: new Date(now.getTime() - days * 86_400_000), $lte: now } }).lean(),
+    await RequestModel.find({ expertId, slotStart: { $gte: new Date(now.getTime() - days * 86_400_000), $lte: now } }, NO_FEEDBACK).lean(),
   );
   const completed = leads.filter((r) => r.status === "completed");
   const ordered = completed.filter((r) => r.convertedOrderId);
@@ -176,9 +180,9 @@ export async function getDashboard() {
   const live = all.filter((o) => o.status !== "reversed");
   const todays = live.filter((o) => istDate(o.placedAt) === today);
   const month = live.filter((o) => istDate(o.placedAt).slice(0, 7) === today.slice(0, 7));
-  const leadsToday = plainAll<ConsultationRequest>(await RequestModel.find({ expertId: expert.id, createdAt: istDayRange(today) }).lean());
+  const leadsToday = plainAll<ConsultationRequest>(await RequestModel.find({ expertId: expert.id, createdAt: istDayRange(today) }, NO_FEEDBACK).lean());
   const consultationsToday = plainAll<ConsultationRequest>(
-    await RequestModel.find({ expertId: expert.id, slotStart: istDayRange(today), status: { $ne: "cancelled" } }).sort({ slotStart: 1 }).lean(),
+    await RequestModel.find({ expertId: expert.id, slotStart: istDayRange(today), status: { $ne: "cancelled" } }, NO_FEEDBACK).sort({ slotStart: 1 }).lean(),
   );
 
   return {
@@ -276,7 +280,7 @@ export async function getConsultations(boardDate?: string) {
   const av = expert.availability;
   const today = istDate(now);
   const mine = plainAll<ConsultationRequest>(
-    await RequestModel.find({ expertId: expert.id, slotStart: { $gte: new Date(now.getTime() - 45 * 86_400_000) } }).lean(),
+    await RequestModel.find({ expertId: expert.id, slotStart: { $gte: new Date(now.getTime() - 45 * 86_400_000) } }, NO_FEEDBACK).lean(),
   );
 
   // The board covers every day visitors can book: today through the booking horizon.
@@ -298,6 +302,7 @@ export async function getConsultations(boardDate?: string) {
     board: { date, slots: slotBoard(av, date, mine), dateIso: istInstant(date, "12:00").toISOString() },
     boardDates,
     pool: leadPool(expert),
+    feedback: await expertFeedback(expert.id, { comments: (await getSettings()).expertsSeeFeedbackComments, limit: 20 }),
     consultations: [...upcoming, ...recent],
     orders: Object.fromEntries(orders.map((o) => [o.id, o])),
   };
@@ -308,7 +313,7 @@ export async function getRecommendContext() {
   return {
     expert,
     plan,
-    leads: plainAll<ConsultationRequest>(await RequestModel.find({ expertId: expert.id, status: "completed" }).sort({ slotStart: -1 }).limit(10).lean()),
+    leads: plainAll<ConsultationRequest>(await RequestModel.find({ expertId: expert.id, status: "completed" }, NO_FEEDBACK).sort({ slotStart: -1 }).limit(10).lean()),
     recommendations: plainAll<Recommendation>(await RecommendationModel.find({ expertId: expert.id }).sort({ sentAt: -1 }).limit(50).lean()),
   };
 }

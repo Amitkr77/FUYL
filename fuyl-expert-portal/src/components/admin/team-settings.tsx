@@ -147,6 +147,18 @@ export function SettingsForm({ s }: { s: Settings }) {
           </span>
         </label>
       </fieldset>
+      <fieldset className="space-y-2">
+        <legend className="mb-3 text-[17px] font-semibold">Consultation feedback</legend>
+        <label className="flex items-start gap-3 text-[15px]">
+          <input type="checkbox" name="expertsSeeFeedbackComments" defaultChecked={s.expertsSeeFeedbackComments} className="mt-1 size-4" />
+          <span>
+            Let experts read their customers&apos; comments
+            <span className="block text-sm text-muted-foreground">
+              Experts always see their average rating. On: they also see each rating with its comment and tags, without the customer&apos;s name or number.
+            </span>
+          </span>
+        </label>
+      </fieldset>
       <Button type="submit" disabled={pending}>
         Save settings
       </Button>

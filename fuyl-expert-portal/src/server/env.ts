@@ -18,6 +18,8 @@ const schema = z.object({
   WHATSAPP_PROVIDER: z.enum(["log", "meta"]).default("log"),
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  /** The WhatsApp Business Account: lists the approved templates for bulk sends. */
+  WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().optional(),
   /** Meta Graph API version. v21.0 is removed on 21 Jan 2027; keep this within Meta's supported versions. */
   WHATSAPP_API_VERSION: z.string().default("v26.0"),
   /** Any string you choose; type the same one in Meta's webhook "Verify token" box. */

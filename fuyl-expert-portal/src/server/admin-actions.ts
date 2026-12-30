@@ -889,6 +889,7 @@ const settingsSchema = z.object({
   supportReplyWithin: z.string().trim().min(2, "Say how soon you reply, e.g. 1 working day.").max(40),
   shopifyAutoCodes: z.boolean(),
   supportWhatsapp: z.string().trim().optional(),
+  expertsSeeFeedbackComments: z.boolean(),
 });
 
 /** Forget the connected Google account; confirming then asks for a meeting link again. */
@@ -906,7 +907,7 @@ export async function disconnectGoogleAction(): Promise<ActionResult> {
 export async function saveSettings(form: FormData): Promise<ActionResult> {
   const a = await guard("super_admin");
   if (!isAdmin(a)) return a;
-  const p = settingsSchema.safeParse({ ...Object.fromEntries(form), shopifyAutoCodes: form.get("shopifyAutoCodes") === "on" });
+  const p = settingsSchema.safeParse({ ...Object.fromEntries(form), shopifyAutoCodes: form.get("shopifyAutoCodes") === "on", expertsSeeFeedbackComments: form.get("expertsSeeFeedbackComments") === "on" });
   if (!p.success) return fail(`${p.error.issues[0]?.path.join(".")}: ${p.error.issues[0]?.message}`);
   const phone = p.data.adminAlertPhone ? toE164(p.data.adminAlertPhone) : "";
   if (phone === null) return fail("The alert phone must be a 10-digit Indian mobile number.");

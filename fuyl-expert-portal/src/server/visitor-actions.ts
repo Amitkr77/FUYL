@@ -3,7 +3,8 @@
 import { z } from "zod";
 import type { ActionResult } from "./actions";
 import { audit } from "./audit";
-import { answerProposal } from "./consultations";
+import { cleanTags } from "@/lib/feedback";
+import { answerProposal, onFeedback } from "./consultations";
 import { connectDB } from "./db";
 import { RequestModel } from "./models";
 import { rateLimitShared, requestMeta } from "./rate-limit";
@@ -28,12 +29,14 @@ export async function submitFeedback(id: string, form: FormData): Promise<Action
   if (!(await rateLimitShared(`feedback:${ip}`, 20, 60 * 60_000)).ok) return { ok: false, error: "Too many tries. Please try again later." };
   const p = feedbackSchema.safeParse({ rating: form.get("rating"), comment: form.get("comment") ?? "" });
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the form." };
+  const tags = cleanTags(form.getAll("tags"));
   await connectDB();
   const res = await RequestModel.updateOne(
     { _id: String(id), status: "completed", "feedback.at": { $exists: false } },
-    { $set: { feedback: { rating: p.data.rating, comment: p.data.comment || undefined, at: new Date() } } },
+    { $set: { feedback: { rating: p.data.rating, comment: p.data.comment || undefined, tags: tags.length ? tags : undefined, at: new Date() } } },
   );
   if (!res.modifiedCount) return { ok: false, error: "Feedback for this call is already in, or the link isn't valid." };
-  await audit({ actor: "visitor", action: "consultation.feedback", object: String(id), after: { rating: p.data.rating } });
+  await audit({ actor: "visitor", action: "consultation.feedback", object: String(id), after: { rating: p.data.rating, tags } });
+  await onFeedback(String(id)).catch((err) => console.error("[feedback] low-rating alert failed", err));
   return { ok: true, message: "Thank you!" };
 }

@@ -3,6 +3,7 @@ import { newId } from "../crypto";
 import { connectDB } from "../db";
 import { env } from "../env";
 import { notify } from "../messaging";
+import { applyBroadcastStatus, recordOptOut } from "../broadcasts";
 import { NotificationModel } from "../models";
 import { getSettings } from "../settings";
 import { firstDelivery, forgetDelivery } from "./verify";
@@ -57,18 +58,18 @@ export async function applyStatus(s: WaStatus): Promise<boolean> {
   if (s.status === "delivered") {
     // Statuses can arrive out of order: never step "read" back to "delivered".
     const r = await NotificationModel.updateOne({ providerId: s.id, delivery: { $ne: "read" } }, { $set: { delivery: "delivered", deliveredAt: when } });
-    return r.matchedCount > 0;
+    return r.matchedCount > 0 || applyBroadcastStatus(s.id, s.status, when);
   }
   if (s.status === "read") {
     const r = await NotificationModel.updateOne({ providerId: s.id }, { $set: { delivery: "read", readAt: when } });
-    return r.matchedCount > 0;
+    return r.matchedCount > 0 || applyBroadcastStatus(s.id, s.status, when);
   }
   if (s.status === "failed") {
     const e = s.errors?.[0];
     const error = [e?.title ?? "WhatsApp couldn't deliver this message", e?.error_data?.details, e?.code ? `(code ${e.code})` : ""].filter(Boolean).join(" ").slice(0, 500);
     // Meta has given up on it (number not on WhatsApp, blocked, template paused...): don't resend automatically.
     const r = await NotificationModel.updateOne({ providerId: s.id }, { $set: { status: "failed", error, attempts: 3 } });
-    return r.matchedCount > 0;
+    return r.matchedCount > 0 || applyBroadcastStatus(s.id, s.status, when, error);
   }
   return false; // "sent" is already recorded when the API accepted the message.
 }
@@ -85,6 +86,7 @@ export async function recordIncoming(m: WaMessage, name?: string): Promise<boole
     await forgetDelivery(m.id, "whatsapp"); // so Meta's retry is processed
     throw err;
   }
+  await recordOptOut(from, text);
   const settings = await getSettings();
   await notify("support.whatsapp_reply.email", settings.supportEmail, { senderName, from, text, link: `${env().APP_URL}/admin/messages?status=received` });
   return true;

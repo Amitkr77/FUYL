@@ -94,6 +94,12 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
     body: "Thanks for speaking with {{expertName}} today, {{name}}!\n\nTell us how your consultation went: {{feedbackLink}}\n\nYour expert's code {{code}} gives you {{discount}}% off FUYL Complete+: {{link}}\n\nTeam FUYL",
     params: ["expertName", "name", "feedbackLink", "code", "discount", "link"],
   }),
+  "visitor.feedback_ask.whatsapp": wa({
+    description: "Visitor: asks for a rating (a day later if they haven't rated, or after the call when the expert has no live code yet)",
+    providerName: "fuyl_consult_feedback_ask",
+    body: "Hi {{name}}, how was your free consultation with {{expertName}}?\n\nPlease rate your call. It takes a few seconds: {{feedbackLink}}\n\nTeam FUYL",
+    params: ["name", "expertName", "feedbackLink"],
+  }),
 
   /* ------------------------------- Expert --------------------------------- */
   "expert.confirmed.whatsapp": wa({
@@ -214,6 +220,11 @@ const DEFS: Record<string, ReturnType<typeof wa> | ReturnType<typeof em>> = {
     description: "Admin: consultation confirmed",
     subject: "Confirmed: {{visitorName}} with {{expertName}}, {{date}} {{time}}",
     body: "{{visitorName}} is confirmed with {{expertName}} on {{date}} at {{time}} IST.\n\n{{queueLink}}",
+  }),
+  "admin.low_rating.email": em({
+    description: "Admin: a customer gave a low rating after a consultation",
+    subject: "Low rating: {{rating}}/5 for {{expertName}}",
+    body: "{{visitorName}} rated their consultation with {{expertName}} on {{date}} at {{rating}} out of 5.\n\n{{tags}}\n\nComment: {{comment}}\n\nCustomer: {{visitorName}}, {{visitorPhone}}\n\nSee all feedback: {{feedbackAdminLink}}",
   }),
   "admin.cancelled.email": em({
     description: "Admin: consultation cancelled",

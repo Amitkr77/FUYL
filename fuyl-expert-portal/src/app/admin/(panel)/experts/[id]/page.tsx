@@ -10,6 +10,7 @@ import { ExpertCommercialsForm } from "@/components/admin/expert-commercials-for
 import { PracticePanel } from "@/components/admin/practice-panel";
 import { TextDiffView } from "@/components/admin/text-diff-view";
 import { Commercials } from "@/components/commercials";
+import { FeedbackComments, RatingSummaryView } from "@/components/feedback";
 import { PayoutSummaryView } from "@/components/join/steps";
 import { PageHeader, PageSkeleton, Panel, PanelHeader, Pill, Stat, td, th } from "@/components/kit";
 import { AcceptingToggle, AvailabilityTarget, BookingRules, Overrides, WeeklySchedule } from "@/components/portal/availability";
@@ -20,6 +21,7 @@ import { STANDARD_PLAN_ID } from "@/lib/products";
 import { DOC_LABEL } from "@/lib/signup";
 import { slotsInWindows } from "@/lib/slots";
 import { deleteInfo, getExpertDetail } from "@/server/admin-queries";
+import { expertFeedback } from "@/server/feedback";
 
 export const metadata: Metadata = { title: "Expert" };
 
@@ -35,7 +37,7 @@ export default function ExpertPage(props: PageProps<"/admin/experts/[id]">) {
 
 async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["params"] }) {
   const { id } = await params;
-  const d = await getExpertDetail(id);
+  const [d, fb] = await Promise.all([getExpertDetail(id), expertFeedback(id, { comments: true, limit: 5 })]);
   if (!d) notFound();
   const { expert: e, stats } = d;
   const inReview = !e.archivedAt && ["under_review", "changes_requested", "draft"].includes(e.status);
@@ -197,6 +199,28 @@ async function Detail({ params }: { params: PageProps<"/admin/experts/[id]">["pa
                   <Overrides overrides={av.overrides} today={d.today} />
                 </div>
               </AvailabilityTarget>
+            </Panel>
+          ) : null}
+
+          {e.code || fb.summary.count ? (
+            <Panel>
+              <PanelHeader
+                title="Customer feedback"
+                aside={
+                  fb.summary.count ? (
+                    <Link href={`/admin/feedback?expert=${e.id}`} className="text-pine hover:underline">
+                      See all {fb.summary.count}
+                    </Link>
+                  ) : undefined
+                }
+              />
+              <RatingSummaryView summary={fb.summary} empty="No customer has rated a consultation with this expert yet." />
+              {fb.recent.length ? (
+                <div className="mt-6">
+                  <h3 className="mb-3 text-[15px] font-semibold">Latest</h3>
+                  <FeedbackComments items={fb.recent} />
+                </div>
+              ) : null}
             </Panel>
           ) : null}
         </div>
