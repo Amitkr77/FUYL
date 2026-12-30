@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Calculator, CalendarCheck, CirclePlay, FileCheck2, FileSignature, FileText, Gauge, History, LifeBuoy, Mail, Receipt, Send, Settings, ShoppingBag, Star, TicketPercent, UserCheck, Users, UsersRound, Wallet } from "lucide-react";
+import { BarChart3, Calculator, CalendarCheck, CirclePlay, ClipboardList, FileCheck2, FileSignature, FileText, Gauge, History, LifeBuoy, Mail, Receipt, Send, Settings, ShoppingBag, Star, TicketPercent, UserCheck, Users, UsersRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ const NAV = [
   { href: "/admin/applications", label: "Applications", icon: UserCheck, badge: "applications" },
   { href: "/admin/experts", label: "Experts", icon: Users },
   { href: "/admin/queue", label: "Consultation queue", icon: CalendarCheck, badge: "queue" },
+  { href: "/admin/consultations", label: "Consultation records", icon: ClipboardList },
   { href: "/admin/feedback", label: "Feedback", icon: Star },
   { href: "/admin/support", label: "Support", icon: LifeBuoy, badge: "support" },
   { href: "/admin/content", label: "Content review", icon: FileCheck2, badge: "content" },
