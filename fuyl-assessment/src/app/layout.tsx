@@ -9,7 +9,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "sw
 export const metadata: Metadata = {
   title: { default: "FUYL Wellness Assessment", template: "%s · FUYL Wellness Assessment" },
   description:
-    "A 3-minute personalised wellness assessment that shows how FUYL COMPLETE+ fits your body, lifestyle and goals.",
+    "A 3-minute personalised wellness assessment.",
   icons: { icon: "/favicon-white.webp" },
   robots: { index: true, follow: true },
 };
