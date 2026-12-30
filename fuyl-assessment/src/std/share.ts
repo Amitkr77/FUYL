@@ -37,7 +37,19 @@ const LINK_MINUTES = 10;
 export const REF_RE = /^[A-Za-z0-9_-]{32,64}$/;
 export const BOOKING_RE = /^[A-Za-z0-9_-]{4,64}$/;
 
-export const partnerSecret = (): string | null => env().PARTNER_API_SECRET ?? null;
+let warned = false;
+
+/** The shared secret, or null when linking is off. A value under 32 characters is ignored (logged once), not fatal. */
+export function partnerSecret(): string | null {
+  const s = env().PARTNER_API_SECRET;
+  if (!s) return null;
+  if (s.length < 32) {
+    if (!warned) console.warn(`[partner] PARTNER_API_SECRET is ${s.length} characters; it needs at least 32 (the same value as the expert portal). Bookings aren't linked until it's fixed.`);
+    warned = true;
+    return null;
+  }
+  return s;
+}
 
 /** Constant-time check of the portal's `Authorization: Bearer <secret>`. */
 export function partnerAuthorised(req: Request): boolean {

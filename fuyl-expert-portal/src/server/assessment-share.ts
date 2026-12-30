@@ -13,12 +13,26 @@ export const REF_RE = /^[A-Za-z0-9_-]{32,64}$/;
 
 const TIMEOUT_MS = 6000;
 
-export const linkingOn = () => Boolean(env().PARTNER_API_SECRET);
+let warned = false;
+
+/** The shared secret, or null when linking is off. A value under 32 characters is ignored (logged once), not fatal. */
+function partnerSecret(): string | null {
+  const s = env().PARTNER_API_SECRET;
+  if (!s) return null;
+  if (s.length < 32) {
+    if (!warned) console.warn(`[assessment] PARTNER_API_SECRET is ${s.length} characters; it needs at least 32 (the same value as the assessment). Reports aren't linked until it's fixed.`);
+    warned = true;
+    return null;
+  }
+  return s;
+}
+
+export const linkingOn = () => partnerSecret() !== null;
 
 type Call<T> = { ok: true; data: T } | { ok: false; status: number };
 
 async function call<T>(path: string, init?: { method?: "GET" | "POST"; body?: unknown }): Promise<Call<T>> {
-  const secret = env().PARTNER_API_SECRET;
+  const secret = partnerSecret();
   if (!secret) return { ok: false, status: 503 };
   try {
     const res = await fetch(new URL(path, env().ASSESSMENT_URL), {

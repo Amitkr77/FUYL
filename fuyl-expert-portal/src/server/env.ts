@@ -68,7 +68,8 @@ const schema = z.object({
   /** The FUYL assessment (MyFuel). Customers are asked to take it before their free consultation. */
   ASSESSMENT_URL: z.string().url().default("https://myfuel.fuyl.in/"),
   /** Shared with the assessment app (same value in both): lets a booking carry the visitor's wellness report. Unset or blank: bookings aren't linked. */
-  PARTNER_API_SECRET: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(32, "PARTNER_API_SECRET must be at least 32 characters").optional()),
+  /** Checked where it's used (assessment-share.ts): a value under 32 characters turns linking off with a warning instead of failing the build. */
+  PARTNER_API_SECRET: z.preprocess((v) => (typeof v === "string" ? v.trim() || undefined : v), z.string().optional()),
   /** The Complete+ product page on the store; expert links and recommendations open it. */
   PRODUCT_PATH: z.string().startsWith("/").default("/products/fuyl-complete"),
   /** "true": demo mode (see isDemo). DEMO_PASSWORD puts the whole site behind a browser password prompt. */
