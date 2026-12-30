@@ -176,16 +176,30 @@ export function GoogleCalendarCard({ status, redirectUri, result }: { status: Ca
         </p>
       ) : null}
       {status.mode === "service_account" ? (
-        <p>Connected through the Google Workspace service account. Confirming a video call creates the Meet link and sends the calendar invite.</p>
+        <>
+          <p>Connected through the Google Workspace service account. Confirming a video call creates the Meet link and sends the calendar invite.</p>
+          <MeetRoomLine meet={status.meet} />
+        </>
       ) : status.mode === "oauth" ? (
         <>
           <p>
             Connected as <span className="font-medium">{status.email ?? "a Google account"}</span> since {dayMonthLong(status.connectedAt)}. Confirming a video call creates
             the event on this account&apos;s calendar with a Meet link, and invites the customer and the expert.
           </p>
-          <ActButton action={disconnectGoogleAction} confirm="Disconnect Google? Confirming calls will ask for a meeting link until you connect again.">
-            Disconnect
-          </ActButton>
+          <MeetRoomLine meet={status.meet} />
+          {status.meetOpen ? null : (
+            <p className="rounded-xl bg-ember-wash p-3 text-ember-ink">
+              Reconnect to let the customer and the expert each join the call without waiting to be let in. Google will ask for one more permission, to create Meet rooms.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <a href="/api/admin/google/connect" className={buttonVariants({ size: "sm", variant: status.meetOpen ? "outline" : "default" })}>
+              Reconnect Google account
+            </a>
+            <ActButton action={disconnectGoogleAction} confirm="Disconnect Google? Confirming calls will ask for a meeting link until you connect again.">
+              Disconnect
+            </ActButton>
+          </div>
         </>
       ) : status.canConnect ? (
         <>
@@ -204,5 +218,18 @@ export function GoogleCalendarCard({ status, redirectUri, result }: { status: Ca
         </p>
       )}
     </div>
+  );
+}
+
+/** Whether the last confirmed call got an open Meet room (anyone with the link joins straight away). */
+function MeetRoomLine({ meet }: { meet?: { ok: boolean; at: string; error?: string } }) {
+  if (!meet) return <p className="text-muted-foreground">Open Meet rooms: not tried yet. The next confirmed video call will show here whether it worked.</p>;
+  return meet.ok ? (
+    <p>Open Meet rooms are working: the customer and the expert can each join without waiting. Last checked {dayMonthLong(meet.at)}.</p>
+  ) : (
+    <p className="rounded-xl bg-rose p-3 text-rose-ink">
+      The last call ({dayMonthLong(meet.at)}) got a normal Meet link, where people may have to wait to be let in. Google said: {meet.error}. Check that the Google Meet REST API is turned on
+      in Google Cloud, then reconnect.
+    </p>
   );
 }

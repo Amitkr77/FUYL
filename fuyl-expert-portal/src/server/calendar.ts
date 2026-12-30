@@ -37,13 +37,19 @@ function key(): ServiceKey | null {
 /* ------------------------- Connected Google account ----------------------- */
 
 const CONNECTION_ID = "google_calendar";
-const SCOPES = "openid email https://www.googleapis.com/auth/calendar.events";
+const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+/** Lets FUYL create Meet rooms with open access, so the customer and the expert can each join without waiting to be let in. */
+const MEET_SCOPE = "https://www.googleapis.com/auth/meetings.space.created";
+const SCOPES = `openid email ${CALENDAR_SCOPE} ${MEET_SCOPE}`;
+const MEET_STATUS_ID = "meet_open_rooms";
 
 interface Connection {
   refreshToken: string; // encrypted
   email?: string;
   connectedAt: string;
   connectedBy: string;
+  /** Google granted the Meet permission at connect time. */
+  meetOpen?: boolean;
 }
 
 export const oauthConfigured = () => Boolean(env().GOOGLE_OAUTH_CLIENT_ID && env().GOOGLE_OAUTH_CLIENT_SECRET);
@@ -57,15 +63,15 @@ async function connection(): Promise<Connection | null> {
 }
 
 export type CalendarStatus =
-  | { mode: "service_account" }
-  | { mode: "oauth"; email?: string; connectedAt: string }
+  | { mode: "service_account"; meet?: MeetRoomStatus }
+  | { mode: "oauth"; email?: string; connectedAt: string; meetOpen: boolean; meet?: MeetRoomStatus }
   | { mode: "none"; canConnect: boolean };
 
 /** How Meet links are made right now, for Admin → Settings. */
 export async function calendarStatus(): Promise<CalendarStatus> {
-  if (key()) return { mode: "service_account" };
+  if (key()) return { mode: "service_account", meet: await meetStatus() };
   const c = oauthConfigured() ? await connection() : null;
-  if (c) return { mode: "oauth", email: c.email, connectedAt: c.connectedAt };
+  if (c) return { mode: "oauth", email: c.email, connectedAt: c.connectedAt, meetOpen: Boolean(c.meetOpen), meet: await meetStatus() };
   return { mode: "none", canConnect: oauthConfigured() };
 }
 
@@ -121,7 +127,7 @@ export async function connectGoogle(code: string, adminId: string): Promise<{ em
   } catch {
     email = undefined;
   }
-  const value: Connection = { refreshToken: encrypt(t.refresh_token), email, connectedAt: new Date().toISOString(), connectedBy: adminId };
+  const value: Connection = { refreshToken: encrypt(t.refresh_token), email, connectedAt: new Date().toISOString(), connectedBy: adminId, meetOpen: t.scope.includes(MEET_SCOPE) };
   await connectDB();
   await SettingsModel.updateOne({ _id: CONNECTION_ID }, { $set: { value, updatedAt: new Date(), updatedBy: adminId } }, { upsert: true });
   oauthToken = { value: t.access_token!, exp: Date.now() + (t.expires_in ?? 3600) * 1000 };
@@ -162,7 +168,7 @@ async function accessToken(): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const claims: Record<string, unknown> = {
     iss: k.client_email,
-    scope: "https://www.googleapis.com/auth/calendar.events",
+    scope: `${CALENDAR_SCOPE} ${MEET_SCOPE}`,
     aud: "https://oauth2.googleapis.com/token",
     iat: now,
     exp: now + 3600,
@@ -210,9 +216,64 @@ export interface CalendarEventInput {
 /** The service account uses GOOGLE_CALENDAR_ID; a connected account uses its own main calendar. */
 const cal = () => encodeURIComponent(key() ? env().GOOGLE_CALENDAR_ID : "primary");
 
+/* ------------------------------ Open Meet rooms --------------------------- */
+
+export interface MeetRoomStatus {
+  ok: boolean;
+  at: string;
+  error?: string;
+}
+
+async function meetStatus(): Promise<MeetRoomStatus | undefined> {
+  await connectDB();
+  return (await SettingsModel.findById(MEET_STATUS_ID).lean())?.value as MeetRoomStatus | undefined;
+}
+
+async function saveMeetStatus(s: MeetRoomStatus) {
+  await SettingsModel.updateOne({ _id: MEET_STATUS_ID }, { $set: { value: s, updatedAt: new Date() } }, { upsert: true }).catch(() => {});
+}
+
+/** A Meet room anyone with the link can join straight away, without knocking or waiting for someone to let them in. */
+export async function createOpenMeetRoom(): Promise<string> {
+  const res = await fetch("https://meet.googleapis.com/v2/spaces", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ config: { accessType: "OPEN", entryPointAccess: "ALL" } }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const json = (await res.json().catch(() => ({}))) as { meetingUri?: string; config?: { accessType?: string }; error?: { message?: string } };
+  if (!res.ok || !json.meetingUri) throw new Error(`Google Meet ${res.status}: ${json.error?.message ?? "no meeting link returned"}`);
+  if (json.config?.accessType && json.config.accessType !== "OPEN") throw new Error(`Google made the room ${json.config.accessType.toLowerCase()}, not open. Check the Meet settings in the Google Workspace admin console.`);
+  return json.meetingUri;
+}
+
 /** Create the event and invite everyone. Returns the event id and Meet link. */
 export async function createEvent(e: CalendarEventInput): Promise<{ eventId: string; meetLink?: string }> {
   const end = new Date(e.start.getTime() + e.minutes * 60_000);
+  // Prefer an open room, so neither person waits to be let in. If Google refuses, fall back to Calendar's own Meet link.
+  let room: string | undefined;
+  if (e.meet) {
+    try {
+      room = await createOpenMeetRoom();
+      await saveMeetStatus({ ok: true, at: new Date().toISOString() });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("[calendar] open Meet room failed, using Calendar's Meet link", msg);
+      await saveMeetStatus({ ok: false, at: new Date().toISOString(), error: msg.slice(0, 300) });
+    }
+  }
+  if (room) {
+    const ev = await call<{ id: string }>("POST", `/calendars/${cal()}/events?sendUpdates=all`, {
+      summary: e.summary,
+      description: `${e.description}\n\nJoin on Google Meet: ${room}`,
+      start: { dateTime: e.start.toISOString(), timeZone: "Asia/Kolkata" },
+      end: { dateTime: end.toISOString(), timeZone: "Asia/Kolkata" },
+      attendees: e.attendees.filter(Boolean).map((email) => ({ email })),
+      location: room,
+      guestsCanSeeOtherGuests: false,
+    });
+    return { eventId: ev.id, meetLink: room };
+  }
   const ev = await call<{ id: string; hangoutLink?: string }>("POST", `/calendars/${cal()}/events?conferenceDataVersion=1&sendUpdates=all`, {
     summary: e.summary,
     description: e.description,
