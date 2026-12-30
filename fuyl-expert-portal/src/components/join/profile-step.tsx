@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, Dumbbell, HeartPulse, MessageSquareText, PersonStanding, Soup, Sparkles, Stethoscope, type LucideIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useSafeTransition } from "@/components/use-action";
 import { Button } from "@/components/ui/button";
@@ -138,7 +138,42 @@ const AFTER_APPLYING = [
 ];
 
 /** Beside the signup: what to keep ready and what happens next. The same for every profession. */
-export function JoinGuide({ current }: { current?: Profession }) {
+export function JoinGuide({ current, part }: { current?: Profession; part?: "keep" | "after" }) {
+  if (part === "keep")
+    return (
+      <aside className="glass h-full rounded-[20px] p-5 sm:p-6">
+        <h2 className="mb-3 text-[17px] font-semibold">Keep these ready</h2>
+        <ul className="list-disc space-y-1.5 pl-5 text-[15px] text-muted-foreground">
+          {KEEP_READY.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+          {current === "doctor" ? <li>Your medical council registration</li> : null}
+        </ul>
+        <h2 className="mt-5 mb-3 border-t border-line pt-5 text-[17px] font-semibold">After you fill in your details</h2>
+        <ol className="space-y-2 text-[15px]">
+          {AFTER_APPLYING.map((x, i) => (
+            <li key={x} className="flex items-start gap-3">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white/70 text-[13px] font-semibold ring-1 ring-line">{i + 1}</span>
+              <span className="text-muted-foreground">{x}</span>
+            </li>
+          ))}
+        </ol>
+      </aside>
+    );
+  if (part === "after")
+    return (
+      <aside className="glass rounded-[20px] p-5 sm:p-6">
+        <h2 className="mb-3 text-[17px] font-semibold">After you fill in your details</h2>
+        <ol className="space-y-2.5 text-[15px]">
+          {AFTER_APPLYING.map((x, i) => (
+            <li key={x} className="flex items-start gap-3">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white/70 text-[13px] font-semibold ring-1 ring-line">{i + 1}</span>
+              <span className="text-muted-foreground">{x}</span>
+            </li>
+          ))}
+        </ol>
+      </aside>
+    );
   return (
     <aside className="h-fit glass space-y-6 rounded-[20px] p-6 sm:p-7">
       <section>
@@ -200,6 +235,7 @@ export function ProfileForm({
   onSaved,
   onProfessionChange,
   save,
+  beside,
 }: {
   initial: ProfileInitial;
   /** join: signup step 1. edit: an approved expert (profession locked). admin: FUYL editing on the expert's behalf. */
@@ -208,6 +244,8 @@ export function ProfileForm({
   locked?: boolean;
   onSaved?: (andContinue: boolean) => void;
   onProfessionChange?: (p: Profession) => void;
+  /** Signup: shown beside the form. `top` matches the profession card's height; `side` sits under it, next to the profile. */
+  beside?: { top: ReactNode; side: ReactNode };
 }) {
   const fresh = initial.status === "draft" && !initial.fullName;
   const [profession, setProfession] = useState<Profession>(initial.profession);
@@ -244,8 +282,8 @@ export function ProfileForm({
   };
 
   return (
-    <div className="space-y-6">
-      <section className="glass rounded-[20px] p-5 sm:p-6">
+    <div className={beside ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]" : "space-y-6"}>
+      <section className="glass self-stretch rounded-[20px] p-5 sm:p-6">
         <h2 className="mb-4 text-[21px] font-semibold">{mode === "edit" ? "Your profession" : "What is your profession?"}</h2>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label="Profession">
           {(PROFESSION_ORDER.includes(initial.profession) ? PROFESSION_ORDER : [...PROFESSION_ORDER.slice(0, -1), initial.profession, "other" as const]).map((p) => {
@@ -302,6 +340,8 @@ export function ProfileForm({
           </p>
         ) : null}
       </section>
+
+      {beside ? <div className="self-stretch">{beside.top}</div> : null}
 
       <form
         ref={form}
@@ -444,6 +484,7 @@ export function ProfileForm({
           )}
         </fieldset>
       </form>
+      {beside ? <div className="space-y-6">{beside.side}</div> : null}
     </div>
   );
 }

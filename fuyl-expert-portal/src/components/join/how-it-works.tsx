@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  * FUYL team publishes in Admin → How it works; the flowchart is built in.
  */
 
-type Tab = "videos" | "flowchart" | "pictures" | "questions";
+export type Tab = "videos" | "flowchart" | "pictures" | "questions";
 const TABS: [Tab, string][] = [
   ["videos", "Videos"],
   ["flowchart", "Flowchart"],
@@ -54,8 +54,20 @@ function Flow({ title, steps }: { title: string; steps: [string, string, "you" |
   );
 }
 
-export function HowItWorks({ items, values, back, whatsapp }: { items: GuideItem[]; values: Record<GuideToken, string>; back: { href: string; label: string }; whatsapp?: string }) {
-  const [tab, setTab] = useState<Tab>("videos");
+export function HowItWorks({
+  items,
+  values,
+  back,
+  whatsapp,
+  initialTab = "videos",
+}: {
+  items: GuideItem[];
+  values: Record<GuideToken, string>;
+  back: { href: string; label: string };
+  whatsapp?: string;
+  initialTab?: Tab;
+}) {
+  const [tab, setTab] = useState<Tab>(initialTab);
   const videos = items.filter((i) => i.kind === "video");
   const pictures = items.filter((i) => i.kind === "image");
   const charts = items.filter((i) => i.kind === "flowchart" || i.kind === "pdf");

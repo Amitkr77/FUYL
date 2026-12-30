@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CirclePlay, RotateCcw } from "lucide-react";
+import { ArrowRight, Images, MessageCircleQuestion, Play, RotateCcw, Workflow, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -157,18 +157,44 @@ export function OfferView({
 
   return (
     <div className="space-y-8">
-      <Link
-        href={howItWorksHref}
-        className="flex items-center gap-4 rounded-[24px] bg-mint p-5 text-mint-ink ring-1 ring-sage/50 transition-colors hover:bg-mint/80 sm:p-6"
-        data-testid="how-it-works-banner"
-      >
-        <CirclePlay className="size-12 shrink-0 fill-forest text-mint" aria-hidden />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[20px] font-semibold">See how it works</span>
-          <span className="block text-[15px]">Short videos, a flowchart and answers to common questions, before you decide.</span>
-        </span>
-        <span className="hidden rounded-full bg-forest px-5 py-2.5 text-[16px] font-medium text-white sm:inline">Watch now</span>
-      </Link>
+      <section className="rounded-[24px] bg-mint p-5 text-mint-ink ring-1 ring-sage/50 sm:p-6" aria-labelledby="how-title" data-testid="how-it-works-banner">
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href={`${howItWorksHref}&tab=videos`} aria-label="Play the videos" className="grid size-14 shrink-0 place-items-center rounded-full bg-forest text-white transition-transform hover:scale-105 motion-reduce:transition-none">
+            <Play className="ml-0.5 size-6 fill-white" aria-hidden />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <h4 id="how-title" className="text-[20px] font-semibold">
+              See how it works
+            </h4>
+            <p className="text-[15px]">Not sure about something? Watch, follow the flowchart or find your question before you decide.</p>
+          </div>
+          <Link
+            href={`${howItWorksHref}&tab=videos`}
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-forest px-6 text-[16px] font-medium text-white hover:bg-forest/90 sm:w-auto"
+          >
+            Watch now <ArrowRight className="size-5" aria-hidden />
+          </Link>
+        </div>
+        <nav aria-label="Jump to a part of How it works" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(
+            [
+              ["videos", "Videos", Play],
+              ["flowchart", "Flowchart", Workflow],
+              ["pictures", "Picture guide", Images],
+              ["questions", "Questions", MessageCircleQuestion],
+            ] as [string, string, LucideIcon][]
+          ).map(([tab, label, Icon]) => (
+            <Link
+              key={tab}
+              href={`${howItWorksHref}&tab=${tab}`}
+              className="flex min-h-12 items-center gap-2.5 rounded-2xl bg-white/80 px-4 py-2.5 text-[15px] font-medium text-forest ring-1 ring-line hover:bg-white hover:ring-sage"
+            >
+              <Icon className="size-[18px] shrink-0 text-pine" aria-hidden />
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </section>
 
       {asked ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-dusk/70 p-4 text-[15px] text-dusk-ink">

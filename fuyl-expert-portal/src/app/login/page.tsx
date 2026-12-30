@@ -13,7 +13,8 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       <aside className="glass-dark m-4 hidden flex-col justify-between rounded-[32px] p-12 text-white lg:flex">
         <Logo tagline="Expert partner programme" light />
         <div>
-          <p className="max-w-md text-[34px] leading-tight font-semibold tracking-[-0.025em]">Take Free Consultations, share your code and see what you earn every day.</p>
+          <p className="max-w-md text-[40px] leading-tight font-semibold tracking-[-0.025em]">Become a FUYL Expert</p>
+          <p className="mt-3 text-[20px] text-white/80">For Health and Fitness Professionals</p>
         </div>
         <p className="text-sm text-white/60">Your number is used only to sign you in and to send FUYL messages you agree to.</p>
       </aside>

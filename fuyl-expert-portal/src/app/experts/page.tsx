@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "FUYL experts", robots: { index: fals
 const PATHS: { href: string; title: string; body: string; cta: string; icon: LucideIcon; primary?: boolean }[] = [
   {
     href: "/join",
-    title: "Become a FUYL expert",
-    body: "For health and fitness professionals. Take Free Consultations and earn on every order your customers place.",
+    title: "Become a FUYL Expert",
+    body: "Apply in a few minutes and earn on every box your customers buy.",
     cta: "Apply",
     icon: UserRoundPlus,
     primary: true,
@@ -19,7 +19,7 @@ const PATHS: { href: string; title: string; body: string; cta: string; icon: Luc
   {
     href: "/login",
     title: "Expert sign in",
-    body: "See your consultations, your code and link, what you've earned and your payouts.",
+    body: "Your code, consultations and earnings, in one place.",
     cta: "Sign in",
     icon: LogIn,
   },

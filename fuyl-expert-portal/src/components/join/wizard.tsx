@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, Circle, Clock } from "lucide-react";
+import { CheckCircle2, Circle, Clock, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { startTransition, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSafeTransition } from "@/components/use-action";
 import { Button } from "@/components/ui/button";
@@ -42,16 +42,37 @@ export function JoinWizard({ data }: { data: SignupData }) {
   const stepDone = offerFlow
     ? [!m.profile.length && !m.documents.length, !practiceTodo.length, !m.agreement.length, expert.status === "under_review"]
     : [!m.profile.length && !m.documents.length, !m.agreement.length, !m.payout.length, expert.status === "under_review"];
+  // What must be finished before the next tab opens (payout details are optional).
+  const required = offerFlow
+    ? [!m.profile.length && !m.documents.length, !practiceTodo.length, !m.agreement.length, true]
+    : [!m.profile.length && !m.documents.length, !m.agreement.length, true, true];
+  const todoFor = (i: number) =>
+    i === 0 ? [...m.profile, ...m.documents] : i === PRACTICE ? ["answer About your practice"] : i === AGREE ? agreementTodo : [];
+  // Sent back or under review: every tab stays open to look through or edit.
+  const open = (i: number) => locked || expert.status === "changes_requested" || required.slice(0, i).every(Boolean);
   const [offerMode, setOfferMode] = useState<"offer" | "suggest">("offer");
   const firstOpen = locked ? REVIEW : stepDone.findIndex((d) => !d);
   const [step, setStep] = useState(firstOpen === -1 ? REVIEW : firstOpen);
   const [profession, setProfession] = useState<Profession>(expert.profession);
   const [pending, start] = useSafeTransition();
 
-  const go = (i: number) => {
+  // `force` right after a save: the page's data catches up a moment later.
+  const go = (i: number, force = false) => {
+    if (!force && !open(i)) {
+      const first = required.findIndex((d) => !d);
+      toast.error(`Finish "${STEPS[first]}" first: ${todoFor(first).join(", ") || "it isn't complete yet"}.`);
+      return;
+    }
     setStep(i);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  // Coming back from the email link in another tab: pick up the confirmed email without a reload.
+  useEffect(() => {
+    const onFocus = () => router.refresh();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [router]);
 
   const submit = () =>
     start(async () => {
@@ -82,31 +103,38 @@ export function JoinWizard({ data }: { data: SignupData }) {
         </div>
       ) : null}
 
-      <ol className="my-8 grid gap-3 sm:grid-cols-4">
+      <ol className="mt-8 mb-3 grid grid-cols-4 gap-2 sm:mb-8 sm:gap-3">
         {STEPS.map((s, i) => {
           const on = i === step;
           const done = stepDone[i];
+          const shut = !open(i);
           return (
             <li key={s}>
               <button
                 type="button"
                 onClick={() => go(i)}
                 aria-current={on ? "step" : undefined}
+                aria-disabled={shut || undefined}
+                title={shut ? "Finish the earlier steps first" : undefined}
                 className={cn(
-                  "flex h-full min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left text-[16px]",
+                  "flex h-full min-h-14 w-full items-center justify-center gap-3 rounded-2xl border px-2 py-2.5 text-left text-[16px] sm:min-h-16 sm:justify-start sm:px-4 sm:py-3",
                   on ? "border-forest bg-forest font-semibold text-white" : "border-line bg-white/70 text-muted-foreground hover:border-sage",
                   done && !on && "text-foreground",
+                  shut && "cursor-not-allowed opacity-60 hover:border-line",
                 )}
               >
                 <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold", on ? "bg-ember text-forest" : done ? "bg-mint text-mint-ink" : "bg-sand")}>
-                  {done && !on ? "✓" : i + 1}
+                  {shut ? <Lock className="size-3.5" aria-label="Locked" /> : done && !on ? "✓" : i + 1}
                 </span>
-                {s}
+                <span className="hidden sm:inline">{s}</span>
               </button>
             </li>
           );
         })}
       </ol>
+      <p className="mb-6 text-[15px] text-muted-foreground sm:hidden">
+        Step {step + 1} of {STEPS.length}: <span className="font-semibold text-foreground">{STEPS[step]}</span>
+      </p>
 
       {step < REVIEW && expert.email && !expert.emailVerifiedAt ? (
         <p className="glass mb-6 rounded-2xl px-5 py-4 text-[15px]">
@@ -116,60 +144,64 @@ export function JoinWizard({ data }: { data: SignupData }) {
       ) : null}
 
       {step === 0 ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-          <ProfileForm
-            initial={expert}
-            mode="join"
-            locked={locked}
-            onProfessionChange={setProfession}
-            onSaved={(next) => {
-              router.refresh();
-              if (!next) return;
-              // Documents sit below the profile: go there first if any are still needed.
-              if (m.documents.length) document.getElementById("documents")?.scrollIntoView({ behavior: "smooth", block: "start" });
-              else go(1);
-            }}
-          />
-          <JoinGuide current={profession} />
-        </div>
-      ) : null}
-
-      {step === 0 ? (
-        <div id="documents" className="mt-6 scroll-mt-28">
-          <DocumentsStep profession={profession} documents={documents} locked={locked} />
-        </div>
-      ) : null}
-
-      {step === PRACTICE ? (
-        <div className="mb-6">
-          <PayoutStep
-            payout={payout}
-            tds={agreement.tds}
-            locked={locked}
-            optional
-            onSaved={() => {
-              router.refresh();
-              document.getElementById("practice-title")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }}
-          />
-        </div>
-      ) : null}
-
-      {step === PRACTICE ? (
-        <PracticeForm
-          questions={data.practiceQuestions}
-          practice={expert.practice}
-          onDone={() => {
-            // One transition, so the offer appears together with its fresh figures.
-            startTransition(() => {
-              setOfferMode("offer");
-              setStep(AGREE);
-              router.refresh();
-            });
-            window.scrollTo({ top: 0, behavior: "smooth" });
+        <ProfileForm
+          initial={expert}
+          mode="join"
+          locked={locked}
+          onProfessionChange={setProfession}
+          onSaved={(next) => {
+            router.refresh();
+            if (!next) return;
+            // Documents sit beside the profile: go there first if any are still needed.
+            if (m.documents.length) document.getElementById("documents")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            else go(1, true);
           }}
-          onCancel={expert.practice ? () => go(AGREE) : undefined}
+          beside={{
+            top: <JoinGuide current={profession} part="keep" />,
+            side: (
+              <div id="documents" className="scroll-mt-28">
+                <DocumentsStep profession={profession} documents={documents} locked={locked} compact />
+              </div>
+            ),
+          }}
         />
+      ) : null}
+
+      {step === PRACTICE ? (
+        <div className="space-y-6">
+          <PracticeForm
+            questions={data.practiceQuestions}
+            practice={expert.practice}
+            onDone={() => {
+              // Payout details come next on the same step; once they're in, straight on to the offer.
+              if (!payout) {
+                router.refresh();
+                document.getElementById("payout-details")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                return;
+              }
+              // One transition, so the offer appears together with its fresh figures.
+              startTransition(() => {
+                setOfferMode("offer");
+                setStep(AGREE);
+                router.refresh();
+              });
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onCancel={expert.practice ? () => go(AGREE) : undefined}
+          />
+          <div id="payout-details" className="scroll-mt-28">
+            <PayoutStep
+              payout={payout}
+              tds={agreement.tds}
+              locked={locked}
+              onSkip={expert.practice && !payout ? () => go(AGREE) : undefined}
+              onSaved={() => {
+                router.refresh();
+                if (expert.practice) go(AGREE, true);
+              }}
+            />
+          </div>
+        </div>
       ) : null}
 
       {step === AGREE && offerFlow && !expert.practice ? (
@@ -231,7 +263,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
           phoneMasked={maskPhone(expert.phone)}
           locked={locked}
           onAccepted={() => router.refresh()}
-          onContinue={() => go(offerFlow ? REVIEW : PAYOUT)}
+          onContinue={() => go(offerFlow ? REVIEW : PAYOUT, true)}
         />
       ) : null}
 
@@ -268,7 +300,7 @@ export function JoinWizard({ data }: { data: SignupData }) {
               <li key={label} className="flex flex-wrap items-center gap-3 rounded-xl bg-white/70 p-4 text-[16px] ring-1 ring-line">
                 {todo.length ? <Circle className="size-5 text-muted-foreground" aria-hidden /> : <CheckCircle2 className="size-5 text-pine" aria-hidden />}
                 <span className="font-semibold">{label}</span>
-                <span className="text-muted-foreground">{todo.length ? (label === "Payout details" ? "Optional: you can add them after you're approved" : `Still needed: ${todo.join(", ")}`) : "Done"}</span>
+                <span className="text-muted-foreground">{todo.length ? (label === "Payout details" ? "Not added yet. You can add them later." : `Still needed: ${todo.join(", ")}`) : "Done"}</span>
                 {todo.length && !locked ? (
                   <button type="button" onClick={() => go(i)} className="ml-auto font-medium text-pine hover:underline">
                     Go to step {i + 1}
@@ -299,14 +331,20 @@ export function JoinWizard({ data }: { data: SignupData }) {
           ) : (
             <span />
           )}
-          {(step === AGREE && m.agreement.length && !locked) || (step === PRACTICE && practiceTodo.length && !locked) ? (
-            <Button variant="ghost" size="xl" onClick={() => go(step + 1)} className="rounded-xl text-muted-foreground">
-              Skip for now
-            </Button>
-          ) : (
+          {open(step + 1) ? (
             <Button size="xl" onClick={() => go(step + 1)} className="rounded-xl">
               Next
             </Button>
+          ) : (
+            <div className="flex flex-wrap items-center justify-end gap-3 text-right">
+              <p className="max-w-xs text-[14px] text-muted-foreground">
+                Still needed: {todoFor(step).slice(0, 3).join(", ")}
+                {todoFor(step).length > 3 ? ` and ${todoFor(step).length - 3} more` : ""}
+              </p>
+              <Button size="xl" disabled className="rounded-xl">
+                <Lock className="size-4" aria-hidden /> Next
+              </Button>
+            </div>
           )}
         </div>
       ) : null}

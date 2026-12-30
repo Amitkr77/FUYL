@@ -35,15 +35,30 @@ export function DocumentsStep({
   profession,
   documents,
   locked,
+  compact,
 }: {
   profession: Profession;
   documents: ExpertDocument[];
   locked: boolean;
+  /** A narrow column beside the profile: shorter intro, tighter rows. */
+  compact?: boolean;
 }) {
   const required = requiredDocs(profession);
   // Older applications may still hold a cancelled cheque; show it so it can be removed.
   const legacy: DocumentType[] = documents.some((d) => d.type === "cheque") ? ["cheque"] : [];
   const types: DocumentType[] = [...required, ...UPLOADABLE_DOCS.filter((t) => !required.includes(t)), ...legacy];
+  if (compact)
+    return (
+      <section className="glass rounded-[20px] p-5 sm:p-6">
+        <h2 className="text-[17px] font-semibold">Documents</h2>
+        <p className="mt-1 text-[14px] text-muted-foreground">PDF or photo, up to {DOC_LIMIT_MB} MB each. Seen only by FUYL&apos;s review team.</p>
+        <ul className="mt-4 divide-y divide-line rounded-2xl bg-white/60 ring-1 ring-line">
+          {types.map((t) => (
+            <DocRow key={t} type={t} required={required.includes(t)} files={documents.filter((d) => d.type === t)} locked={locked} compact />
+          ))}
+        </ul>
+      </section>
+    );
   return (
     <StepCard
       title="Documents"
@@ -58,7 +73,7 @@ export function DocumentsStep({
   );
 }
 
-function DocRow({ type, required, files, locked }: { type: DocumentType; required: boolean; files: ExpertDocument[]; locked: boolean }) {
+function DocRow({ type, required, files, locked, compact }: { type: DocumentType; required: boolean; files: ExpertDocument[]; locked: boolean; compact?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, start] = useSafeTransition();
   const has = files.length > 0;
@@ -89,12 +104,12 @@ function DocRow({ type, required, files, locked }: { type: DocumentType; require
   };
 
   return (
-    <li className="flex flex-wrap items-center gap-3 px-5 py-3.5">
-      <span className={cn("mt-0.5 grid size-9 shrink-0 place-items-center rounded-full", has ? "bg-mint text-mint-ink" : "bg-sand text-muted-foreground")}>
-        {has ? <CheckCircle2 className="size-5" aria-hidden /> : <FileText className="size-5" aria-hidden />}
+    <li className={cn("flex flex-wrap items-center gap-3", compact ? "px-3.5 py-3" : "px-5 py-3.5")}>
+      <span className={cn("mt-0.5 grid shrink-0 place-items-center rounded-full", compact ? "size-7" : "size-9", has ? "bg-mint text-mint-ink" : "bg-sand text-muted-foreground")}>
+        {has ? <CheckCircle2 className="size-4" aria-hidden /> : <FileText className="size-4" aria-hidden />}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[17px] font-semibold">
+        <p className={cn("font-semibold", compact ? "text-[15px] leading-snug" : "text-[17px]")}>
           {DOC_LABEL[type]}{" "}
           {type === "cheque" ? (
             <span className="text-sm font-normal text-muted-foreground">No longer needed</span>
@@ -104,7 +119,7 @@ function DocRow({ type, required, files, locked }: { type: DocumentType; require
             <span className="text-sm font-normal text-muted-foreground">Optional</span>
           )}
         </p>
-        {DOC_HINT[type] ? <p className="mt-1 text-[15px] text-muted-foreground">{DOC_HINT[type]}</p> : null}
+        {DOC_HINT[type] && !compact ? <p className="mt-1 text-[15px] text-muted-foreground">{DOC_HINT[type]}</p> : null}
         {files.map((f) => (
           <div key={f.id} className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
             <a href={`/api/documents/${f.id}`} target="_blank" rel="noopener" className="inline-flex min-w-0 items-center gap-1.5 font-medium text-pine underline-offset-4 hover:underline">
@@ -133,7 +148,7 @@ function DocRow({ type, required, files, locked }: { type: DocumentType; require
               if (f) upload(f);
             }}
           />
-          <Button type="button" variant="outline" size="lg" disabled={pending} onClick={() => input.current?.click()} className="rounded-xl">
+          <Button type="button" variant="outline" size={compact ? "sm" : "lg"} disabled={pending} onClick={() => input.current?.click()} className="rounded-xl">
             {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
             {has ? "Add another" : "Upload"}
           </Button>
@@ -277,12 +292,25 @@ export function PayoutForm({
   );
 }
 
-export function PayoutStep({ payout, tds, locked, onSaved, optional }: { payout: PayoutSummary | null; tds: { percent: number; threshold: number }; locked: boolean; onSaved: () => void; optional?: boolean }) {
+export function PayoutStep({
+  payout,
+  tds,
+  locked,
+  onSaved,
+  onSkip,
+}: {
+  payout: PayoutSummary | null;
+  tds: { percent: number; threshold: number };
+  locked: boolean;
+  onSaved: () => void;
+  /** Payout details can wait: carry on without them. */
+  onSkip?: () => void;
+}) {
   const [editing, setEditing] = useState(!payout);
   return (
     <StepCard
       title="Payout details"
-      intro={optional ? "Where FUYL sends your monthly commission. Optional for now: you can send your application without them and add them later. Payouts start once they're added." : "Where FUYL sends your monthly commission."}
+      intro="Where FUYL sends your monthly commission."
     >
       {payout && (!editing || locked) ? (
         <div className="space-y-4">
@@ -299,13 +327,18 @@ export function PayoutStep({ payout, tds, locked, onSaved, optional }: { payout:
         <PayoutForm
           payout={payout}
           tds={tds}
-          submitLabel={optional ? "Save payout details" : "Save and continue"}
+          submitLabel="Save and continue"
           onSaved={() => {
             setEditing(false);
             onSaved();
           }}
         />
       )}
+      {onSkip && !locked ? (
+        <button type="button" onClick={onSkip} className="mt-4 inline-flex min-h-11 items-center text-[16px] font-medium text-pine hover:underline">
+          Add them later and continue
+        </button>
+      ) : null}
     </StepCard>
   );
 }

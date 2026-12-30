@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/kit";
-import { HowItWorks } from "@/components/join/how-it-works";
+import { HowItWorks, type Tab } from "@/components/join/how-it-works";
+
+const TAB_IDS: Tab[] = ["videos", "flowchart", "pictures", "questions"];
 import { planProducts } from "@/lib/commission";
 import { inr } from "@/lib/format";
 import { ordinal, type GuideToken } from "@/lib/guide";
@@ -14,11 +16,11 @@ import { currentExpert } from "@/server/session";
 
 export const metadata: Metadata = { title: "How it works" };
 
-async function Content({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+async function Content({ searchParams }: { searchParams: Promise<{ from?: string; tab?: string }> }) {
   const e = await currentExpert();
   if (!e) redirect("/login");
   const live = e.status === "active" || e.status === "paused";
-  const [{ from }, items, settings, prices, plan] = await Promise.all([
+  const [{ from, tab }, items, settings, prices, plan] = await Promise.all([
     searchParams,
     guideFor(live ? "active" : "applicants"),
     getSettings(),
@@ -41,10 +43,10 @@ async function Content({ searchParams }: { searchParams: Promise<{ from?: string
     : from === "wait" || e.status === "under_review"
       ? { href: "/join/welcome", label: "Back" }
       : { href: "/join", label: "Back to your terms" };
-  return <HowItWorks items={items} values={values} back={back} whatsapp={settings.supportWhatsapp} />;
+  return <HowItWorks items={items} values={values} back={back} whatsapp={settings.supportWhatsapp} initialTab={TAB_IDS.find((t) => t === tab) ?? "videos"} />;
 }
 
-export default function HowItWorksPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+export default function HowItWorksPage({ searchParams }: { searchParams: Promise<{ from?: string; tab?: string }> }) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Content searchParams={searchParams} />

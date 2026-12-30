@@ -442,7 +442,7 @@ export function AgreementStep({
       title={commissionSlot ? "Your offer and agreement" : "Agreement and commercials"}
       intro={
         commissionSlot
-          ? "What you earn with FUYL, worked out from your practice, and the rules you agree to."
+          ? "What you earn with FUYL, and the rules you agree to."
           : signup
             ? "This is your deal with FUYL: what you earn, and the rules you agree to. It takes about two minutes. Your progress is saved as you go."
             : "Check what you earn and the rules, then accept."
