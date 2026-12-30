@@ -9,6 +9,7 @@ export const E2E = {
   dbName: "fuyl_assessment_e2e",
   sessionSecret: "e2e-only-session-secret-0123456789-abcdefghijklmnop",
   cronSecret: "e2e-only-cron-secret",
+  partnerSecret: "e2e-only-partner-secret-0123456789-abcdefghijkl",
   admin: { email: "admin@e2e.test", name: "E2E Admin", role: "admin" },
   reviewer: { email: "reviewer@e2e.test", name: "E2E Reviewer", role: "reviewer" },
   authFile: (who: "admin" | "reviewer") => `e2e/.auth/${who}.json`,

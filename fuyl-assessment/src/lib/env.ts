@@ -28,6 +28,8 @@ const schema = z.object({
   /** Same as EMAIL_FROM (the name the expert portal uses); EMAIL_FROM wins if both are set. */
   SMTP_FROM: optional(z.string()),
   CRON_SECRET: z.string().optional(),
+  /** Shared with the expert portal (same value in both apps): it signs the server-to-server calls that attach a report to a consultation booking. Unset: bookings aren't linked. */
+  PARTNER_API_SECRET: optional(z.string().min(32, "PARTNER_API_SECRET must be at least 32 characters")),
   /** Cloudflare Turnstile secret. When set, starting an assessment and unlocking a report require the human check. */
   TURNSTILE_SECRET_KEY: optional(z.string()),
   // Report writer AI providers (both OpenAI-compatible); chosen in Admin → AI settings.

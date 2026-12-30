@@ -3,7 +3,7 @@ import type { Types } from "mongoose";
 import { connectDB } from "@/lib/db";
 import { countOrders, shopifyConfigured } from "@/lib/shopify";
 import { AppSetting } from "@/models/admin";
-import { Company, Consent, Contact, Delivery, FunnelEvent, StdAssessment, StdReport } from "@/models/std";
+import { Company, Consent, ConsultShare, Contact, Delivery, FunnelEvent, StdAssessment, StdReport } from "@/models/std";
 import { AREA, CONCERN, DISCOUNT, type AreaId } from "./rules";
 import { AGE_OPTIONS, CURRENT_SUPPLEMENTS, PILLARS, QUESTION } from "./questions";
 import { screens } from "./flow";
@@ -471,6 +471,7 @@ export async function completeDeletion(contactId: string) {
   await Promise.all([
     StdReport.deleteMany({ contactId: c._id }),
     Delivery.deleteMany({ contactId: c._id }),
+    ConsultShare.deleteMany({ contactId: c._id }),
     Consent.deleteMany({ contactId: c._id }),
     StdAssessment.deleteMany({ _id: { $in: assessments.map((a) => a._id) } }),
   ]);

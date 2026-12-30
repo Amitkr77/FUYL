@@ -119,6 +119,7 @@ async function main() {
       SESSION_SECRET: E2E.sessionSecret,
       APP_URL: E2E.baseURL,
       CRON_SECRET: E2E.cronSecret,
+      PARTNER_API_SECRET: E2E.partnerSecret,
       ALLOW_AUTOMATION: "true", // the suite drives a real browser — never set in production
       RATE_LIMIT_MULTIPLIER: "50",
       SMTP_HOST: "127.0.0.1",

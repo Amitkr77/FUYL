@@ -122,6 +122,32 @@ DeliverySchema.index({ createdAt: -1 });
 /** WhatsApp status webhooks find the delivery by Meta's message id. */
 DeliverySchema.index({ providerId: 1 }, { sparse: true });
 
+/**
+ * A report shared with a free consultation in the expert portal. Created when
+ * "Book a Free Consultation" is clicked (or the booking's verified phone
+ * matches a report) as a pending hand-off; the portal attaches its booking
+ * once the person agrees. Removed automatically at expiresAt (TTL), when the
+ * person's data is deleted, and withdrawn as soon as deletion is requested.
+ */
+const ConsultShareSchema = new Schema(
+  {
+    /** sha256 of the hand-off reference the portal holds (never the report's own link). */
+    refHash: { type: String, required: true, unique: true },
+    reportId: { type: Schema.Types.ObjectId, required: true, index: true },
+    contactId: { type: Schema.Types.ObjectId, required: true, index: true },
+    /** How it started: a button (report, email, pdf, whatsapp) or "phone" (matched at booking). */
+    via: String,
+    bookingId: { type: String, index: true },
+    slotStart: Date,
+    sharedAt: Date,
+    /** Each time an expert opened the full report. */
+    views: { type: [{ _id: false, at: Date, by: String }], default: undefined },
+    expiresAt: { type: Date, required: true },
+  },
+  { timestamps: true, collection: "std_consult_shares" },
+);
+ConsultShareSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
 /** Funnel steps; anonymous (a random browser id, never contact details). */
 const EventSchema = new Schema(
   {
@@ -162,6 +188,7 @@ export type StdReportDoc = InferSchemaType<typeof ReportSchema>;
 export type DeliveryDoc = InferSchemaType<typeof DeliverySchema>;
 export type EventDoc = InferSchemaType<typeof EventSchema>;
 export type CompanyDoc = InferSchemaType<typeof CompanySchema>;
+export type ConsultShareDoc = InferSchemaType<typeof ConsultShareSchema>;
 
 const model = <T>(name: string, schema: Schema): Model<T> => (mongoose.models[name] ?? mongoose.model(name, schema)) as unknown as Model<T>;
 
@@ -172,6 +199,7 @@ export const StdReport = model<StdReportDoc>("StdReport", ReportSchema);
 export const Delivery = model<DeliveryDoc>("StdDelivery", DeliverySchema);
 export const FunnelEvent = model<EventDoc>("StdEvent", EventSchema);
 export const Company = model<CompanyDoc>("StdCompany", CompanySchema);
+export const ConsultShare = model<ConsultShareDoc>("StdConsultShare", ConsultShareSchema);
 
 /** Report limit (R20): 2 new reports per phone number or email in 30 days. */
 export const REPORT_LIMIT = { count: 2, days: 30 } as const;

@@ -1,6 +1,6 @@
 import "server-only";
 import { connectDB } from "@/lib/db";
-import { Consent, Contact, Delivery, StdAssessment, StdReport } from "@/models/std";
+import { Consent, ConsultShare, Contact, Delivery, StdAssessment, StdReport } from "@/models/std";
 
 /**
  * Retention (Data, Consent and Delivery v1):
@@ -59,6 +59,7 @@ export async function runRetention(opts: { now?: Date; dryRun?: boolean } = {}):
     deliveries = await Delivery.countDocuments({ reportId: { $in: reportIds } });
     if (!dryRun) {
       await Delivery.deleteMany({ reportId: { $in: reportIds } });
+      await ConsultShare.deleteMany({ reportId: { $in: reportIds } });
       await StdReport.deleteMany({ _id: { $in: reportIds } });
       await StdAssessment.collection.updateMany(
         { _id: { $in: expiredIds } },
@@ -90,6 +91,7 @@ export async function runRetention(opts: { now?: Date; dryRun?: boolean } = {}):
       await Promise.all([
         Consent.deleteMany({ contactId: id }),
         Delivery.deleteMany({ contactId: id }),
+        ConsultShare.deleteMany({ contactId: id }),
         StdReport.deleteMany({ contactId: id }),
       ]);
       await Contact.updateOne(

@@ -28,11 +28,15 @@ export const trackedShopUrl = (appUrl: string, token: string, medium: Medium) =>
 /** The free consultation booking page on the FUYL experts site. */
 export const CONSULT_URL = "https://fuyl-experts.fuyl.in/book";
 
-/** Booking link with UTM tags, so bookings can be counted by channel (utm_medium: report, pdf, email or whatsapp). */
-export function consultLink(medium: Medium): string {
+/**
+ * Booking link with UTM tags, so bookings can be counted by channel (utm_medium: report, pdf, email or whatsapp).
+ * `ref` is a report hand-off (std/share.ts): the booking page prefills the form and offers to share the report.
+ */
+export function consultLink(medium: Medium, ref?: string | null): string {
   const url = new URL(CONSULT_URL);
   url.searchParams.set("utm_source", "assessment");
   url.searchParams.set("utm_medium", medium);
+  if (ref) url.searchParams.set("ar", ref);
   return url.toString();
 }
 

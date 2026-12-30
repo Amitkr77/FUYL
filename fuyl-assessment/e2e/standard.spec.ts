@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { browserFetch, readMail } from "./helpers";
+import { E2E } from "./constants";
 
 /**
  * The standard assessment (Frozen Spec v1): one-tap screens → contact step →
@@ -121,7 +122,9 @@ test("full standard assessment on a phone → report, PDF, share card, shop link
   expect(to).toContain("utm_campaign=stdfull");
   const consult = await page.request.get(`/report/${token}/consult?m=pdf`, { maxRedirects: 0 });
   expect(consult.status()).toBe(302);
-  expect(consult.headers().location).toBe("https://fuyl-experts.fuyl.in/book?utm_source=assessment&utm_medium=pdf");
+  // With linking on, the booking link carries a hand-off reference (never the report's own token).
+  expect(consult.headers().location).toMatch(/^https:\/\/fuyl-experts\.fuyl\.in\/book\?utm_source=assessment&utm_medium=pdf&ar=[A-Za-z0-9_-]{32,}$/);
+  expect(consult.headers().location).not.toContain(token);
 
   // Email with the PDF attached and an unsubscribe link.
   await expect.poll(async () => (await readMail(page, email)).filter((m) => /Your FUYL Wellness Report/.test(m.raw)).length, { timeout: 30_000 }).toBeGreaterThan(0);
@@ -167,6 +170,78 @@ test("third report in 30 days → latest report again with the limit message", a
   await expect(page.getByRole("heading", { name: "You already have a recent report" })).toBeVisible();
   await page.getByRole("button", { name: /See my latest report/ }).click();
   await page.waitForURL(/\/report\//);
+});
+
+test("Book a Free Consultation shares the report with the expert portal, only with the shared secret", async ({ page }) => {
+  test.slow(); // a whole quiz, then every partner call, then delete-my-data
+  await answerQuiz(page);
+  await submitContact(page, { name: "Kavya Rao", phone: "9876500011", email: "std.partner@example.com" });
+  await page.waitForURL(/\/report\/[A-Za-z0-9_-]{40,}$/);
+  const token = page.url().split("/report/")[1];
+  const auth = { Authorization: `Bearer ${E2E.partnerSecret}` };
+
+  // The button's redirect carries a hand-off reference once the report is ready.
+  let ref = "";
+  await expect
+    .poll(
+      async () => {
+        const r = await page.request.get(`/report/${token}/consult?m=report`, { maxRedirects: 0 });
+        ref = new URL(r.headers().location).searchParams.get("ar") ?? "";
+        return ref;
+      },
+      { timeout: 60_000 },
+    )
+    .toMatch(/^[A-Za-z0-9_-]{32,}$/);
+
+  // Only the portal, with the shared secret, can read it.
+  expect((await page.request.get(`/api/partner/handoff?ref=${ref}`)).status()).toBe(401);
+  expect((await page.request.get(`/api/partner/handoff?ref=${ref}`, { headers: { Authorization: "Bearer not-the-secret" } })).status()).toBe(401);
+  const handoff = await page.request.get(`/api/partner/handoff?ref=${ref}`, { headers: auth });
+  expect(handoff.status()).toBe(200);
+  expect(await handoff.json()).toMatchObject({ ok: true, name: "Kavya Rao", email: "std.partner@example.com", phone: "9876500011", wellness: expect.any(Number) });
+
+  // Nothing is shared until the booking is attached.
+  expect((await page.request.get("/api/partner/summary?booking=req_e2e_1", { headers: auth })).status()).toBe(404);
+  const slotStart = new Date(Date.now() + 2 * 86_400_000).toISOString();
+  const share = await page.request.post("/api/partner/share", { headers: auth, data: { ref, bookingId: "req_e2e_1", slotStart } });
+  expect(share.status()).toBe(200);
+  // A used hand-off no longer prefills, and can't move to another booking.
+  expect((await page.request.get(`/api/partner/handoff?ref=${ref}`, { headers: auth })).status()).toBe(404);
+  expect((await page.request.post("/api/partner/share", { headers: auth, data: { ref, bookingId: "req_e2e_2", slotStart } })).status()).toBe(409);
+
+  const summary = await page.request.get("/api/partner/summary?booking=req_e2e_1", { headers: auth });
+  expect(summary.status()).toBe(200);
+  const s = (await summary.json()).summary;
+  expect(s).toMatchObject({ firstName: "Kavya", wellness: expect.any(Number), safety: { conditions: expect.any(Array) } });
+  expect(s.pillars.length).toBeGreaterThan(0);
+  expect(s.focus.length).toBeGreaterThan(0);
+
+  // The full report: a signed link that works on its own; a changed signature doesn't.
+  const link = await page.request.post("/api/partner/report-link", { headers: auth, data: { bookingId: "req_e2e_1", viewer: "expert e2e (E2E Expert)" } });
+  expect(link.status()).toBe(200);
+  const { url } = await link.json();
+  expect(url).not.toContain(token);
+  const pdf = await page.request.get(url);
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  const tampered = new URL(url);
+  tampered.searchParams.set("s", "A".repeat(43));
+  expect((await page.request.get(tampered.toString())).status()).toBe(403);
+
+  // The phone match finds this report by its number (and nothing for another number).
+  const match = await page.request.post("/api/partner/match", { headers: auth, data: { phone: "+919876500011" } });
+  expect(match.status()).toBe(200);
+  expect(await match.json()).toMatchObject({ ok: true, ref: expect.stringMatching(/^[A-Za-z0-9_-]{32,}$/), wellness: s.wellness });
+  expect((await page.request.post("/api/partner/match", { headers: auth, data: { phone: "+919000000999" } })).status()).toBe(404);
+
+  // Asking to delete their data withdraws the share at once. (Leave the page first: a hash-only change doesn't reload it.)
+  await page.goto("/");
+  await page.goto(`/report/${token}#delete`);
+  await page.getByRole("button", { name: "Yes, delete my data" }).click({ timeout: 90_000 });
+  await expect(page.getByText(/Request received/)).toBeVisible();
+  expect((await page.request.get("/api/partner/summary?booking=req_e2e_1", { headers: auth })).status()).toBe(410);
+  expect((await page.request.post("/api/partner/match", { headers: auth, data: { phone: "+919876500011" } })).status()).toBe(404);
+  expect((await page.request.get(url)).status()).toBe(410);
 });
 
 test("unsubscribe and delete-my-data from the report link", async ({ page }) => {
