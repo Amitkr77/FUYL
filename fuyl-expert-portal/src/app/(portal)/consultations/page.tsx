@@ -192,7 +192,14 @@ async function Consultations({ searchParams }: { searchParams: PageProps<"/consu
                   return (
                     <tr key={r.id}>
                       <td className={cn(td, "whitespace-nowrap")}>{when(r, now)}</td>
-                      <td className={td}>{r.visitor.name}</td>
+                      <td className={td}>
+                        {r.visitor.name}
+                        {r.assessment ? (
+                          <Link href={`/consultations/${encodeURIComponent(r.id)}/report`} className="mt-1 block text-[14px] font-semibold text-pine underline underline-offset-4">
+                            Wellness report · {r.assessment.wellness}
+                          </Link>
+                        ) : null}
+                      </td>
                       <td className={td}>
                         {r.visitor.goals.map((g) => GOAL_LABEL[g]).join(", ")}, {r.visitor.language}
                       </td>

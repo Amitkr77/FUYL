@@ -286,6 +286,8 @@ export interface ConsultationRequest {
   feedback?: { rating: number; comment?: string; tags?: string[]; at: string };
   /** The expert's name when their profile was deleted; the booking itself is kept. */
   removedExpertName?: string;
+  /** The visitor's FUYL Wellness Report, shared with the expert: from the report's button ("link") or found by phone ("phone"). */
+  assessment?: { sharedAt: string; takenAt: string; wellness: number; via: "link" | "phone" };
 }
 
 export type OrderSource = "code" | "link" | "fuyl_lead";

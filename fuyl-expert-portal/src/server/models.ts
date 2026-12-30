@@ -247,6 +247,10 @@ const RequestSchema = schema(
     feedback: { rating: Number, comment: String, tags: { type: [String], default: undefined }, at: Date },
     /** The expert's name when their profile was deleted; the booking itself is kept. */
     removedExpertName: String,
+    /** The visitor's FUYL Wellness Report, shared with their expert (the report itself stays in the assessment app). */
+    assessment: { type: new Schema({ sharedAt: Date, takenAt: Date, wellness: Number, via: String }, { _id: false }), default: undefined },
+    /** A report found by the verified phone, offered on the confirmation screen and not shared yet. */
+    assessmentOffer: { type: new Schema({ ref: String, takenAt: Date, wellness: Number }, { _id: false }), select: false },
   },
   opts,
 );

@@ -7,12 +7,13 @@ import { toE164 } from "@/lib/phone";
 import { occupies, pooledSlots } from "@/lib/slots";
 import { istDate, toMinutes } from "@/lib/time";
 import { adminFor } from "./admin-session";
+import { REF_RE, matchByPhone, shareWithBooking } from "./assessment-share";
 import { audit } from "./audit";
 import { onCompleted, onRequestCreated } from "./consultations";
 import { env } from "./env";
 import { notify } from "./messaging";
 import { getSettings } from "./settings";
-import { newId } from "./crypto";
+import { hmac, newId, safeEqualHex } from "./crypto";
 import { connectDB } from "./db";
 import { ExpertModel, PlanModel, RecommendationModel, RequestModel } from "./models";
 import { issueOtp, verifyOtp } from "./otp";
@@ -22,7 +23,10 @@ import { PRODUCT } from "@/lib/products";
 import { plainAll } from "./serialize";
 import { requireActiveExpert } from "./session";
 
-export type ActionResult = { ok: true; message?: string; devCode?: string; id?: string } | { ok: false; error: string };
+/** The visitor's wellness report on a new booking: shared (they ticked it), or found by their phone and offered (offerToken answers it). */
+export type BookingReport = { shared: true; takenAt: string; wellness: number } | { shared: false; takenAt: string; wellness: number; offerToken: string };
+
+export type ActionResult = { ok: true; message?: string; devCode?: string; id?: string; report?: BookingReport } | { ok: false; error: string };
 
 const done = (message?: string): ActionResult => {
   revalidatePath("/", "layout");
@@ -244,7 +248,14 @@ const bookingSchema = z.object({
   goals: z.array(z.enum(GOALS)).min(1, "Pick at least one goal"),
   language: z.string().min(2).max(30),
   consent: z.literal(true, { error: "Please tick the consent box" }),
+  /** From the report's "Book a Free Consultation" button, sent only while "Share my report" stays ticked. */
+  assessmentRef: z.string().regex(REF_RE).optional(),
+  /** They unticked "Share my report": don't offer one found by their phone either. */
+  assessmentDeclined: z.boolean().optional(),
 });
+
+/** Answers the "we found your report" offer on the confirmation screen; only the visitor who booked has it. */
+const reportOfferToken = (bookingId: string) => hmac(`report-offer:${bookingId}`);
 
 export async function requestConsultation(input: z.input<typeof bookingSchema>): Promise<ActionResult> {
   const p = bookingSchema.safeParse(input);
@@ -292,7 +303,61 @@ export async function requestConsultation(input: z.input<typeof bookingSchema>):
     return { ok: false, error: "Someone just took that slot. Please pick another time." };
   }
   await audit({ actor: "visitor", action: "consultation.requested", object: id, ip });
+  const report = await attachReport(id, slotStart, phone, v.assessmentRef, v.assessmentDeclined);
   await onRequestCreated(id);
   done("Request received");
-  return { ok: true, message: "Request received", id };
+  return { ok: true, message: "Request received", id, ...(report ? { report } : {}) };
+}
+
+/**
+ * The wellness report for a new booking. With a hand-off (the report's button) and "Share my report" ticked, it is
+ * attached now. Otherwise the phone they just verified is looked up, and a report found there is only offered: it is
+ * attached if they say yes on the confirmation screen (shareFoundReport). The booking never waits on, or fails for, this.
+ */
+async function attachReport(id: string, slotStart: Date, phone: string, ref: string | undefined, declined: boolean | undefined): Promise<BookingReport | null> {
+  try {
+    if (ref) {
+      const s = await shareWithBooking(ref, id, slotStart);
+      if (s) {
+        await RequestModel.updateOne({ _id: id }, { $set: { assessment: { sharedAt: new Date(), takenAt: new Date(s.takenAt), wellness: s.wellness, via: "link" } } });
+        await audit({ actor: "visitor", action: "consultation.report_shared", object: id, after: { via: "link" } });
+        return { shared: true, takenAt: s.takenAt, wellness: s.wellness };
+      }
+    }
+    if (declined) return null;
+    const m = await matchByPhone(phone);
+    if (!m) return null;
+    await RequestModel.updateOne({ _id: id }, { $set: { assessmentOffer: { ref: m.ref, takenAt: new Date(m.takenAt), wellness: m.wellness } } });
+    return { shared: false, takenAt: m.takenAt, wellness: m.wellness, offerToken: reportOfferToken(id) };
+  } catch (err) {
+    console.warn("[booking] report link failed:", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+/** "Share it with your expert?" on the confirmation screen, for a report found by the visitor's phone. */
+export async function shareFoundReport(bookingId: string, token: string): Promise<ActionResult> {
+  if (typeof bookingId !== "string" || typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token) || !safeEqualHex(token, reportOfferToken(bookingId))) {
+    return { ok: false, error: "This link isn't valid." };
+  }
+  const { ip } = await requestMeta();
+  if (!(await rateLimitShared(`report-offer:${ip}`, 20, 60 * 60_000)).ok) return { ok: false, error: "Too many tries. Please try again later." };
+  await connectDB();
+  const r = await RequestModel.findById(bookingId, { assessmentOffer: 1, assessment: 1, slotStart: 1, status: 1 }).lean<{
+    assessmentOffer?: { ref?: string };
+    assessment?: { sharedAt?: Date };
+    slotStart: Date;
+    status: string;
+  }>();
+  if (!r) return { ok: false, error: "This link isn't valid." };
+  if (r.assessment?.sharedAt) return { ok: true, message: "Your report is already shared with your expert." };
+  if (!r.assessmentOffer?.ref || r.status === "cancelled") return { ok: false, error: "This report can't be shared any more." };
+  const s = await shareWithBooking(r.assessmentOffer.ref, bookingId, new Date(r.slotStart));
+  if (!s) return { ok: false, error: "We couldn't share your report just now. Please try again." };
+  await RequestModel.updateOne(
+    { _id: bookingId },
+    { $set: { assessment: { sharedAt: new Date(), takenAt: new Date(s.takenAt), wellness: s.wellness, via: "phone" } }, $unset: { assessmentOffer: 1 } },
+  );
+  await audit({ actor: "visitor", action: "consultation.report_shared", object: bookingId, after: { via: "phone" }, ip });
+  return { ok: true, message: "Shared. Your expert will see your report before the call." };
 }

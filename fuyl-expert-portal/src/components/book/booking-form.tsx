@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Dumbbell,
+  FileText,
   HeartPulse,
   Leaf,
   Moon,
@@ -30,7 +31,7 @@ import { Label } from "@/components/ui/label";
 import type { Goal } from "@/lib/domain/types";
 import { clock12, GOAL_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { requestConsultation, sendOtp } from "@/server/actions";
+import { requestConsultation, sendOtp, shareFoundReport, type BookingReport } from "@/server/actions";
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -66,6 +67,19 @@ export interface PoolDay {
 }
 
 type Gender = (typeof GENDERS)[number][0];
+
+/** The visitor's wellness report, from the report's "Book a Free Consultation" button. */
+export interface ReportHandoff {
+  ref: string;
+  name: string;
+  email: string;
+  phone: string;
+  takenAt: string;
+  wellness: number;
+}
+
+/** "12 Dec 2026", in IST so the server and browser agree. */
+const reportDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 type Errors = Partial<Record<"slot" | "goals" | "name" | "gender" | "email" | "phone" | "otp" | "consent", string>>;
 
 const ymd = (date: string) => date.split("-").map(Number) as [number, number, number];
@@ -82,7 +96,7 @@ function FieldError({ id, children }: { id: string; children?: string }) {
 }
 
 /** `confirmWithin`: the promise from Admin → Settings, e.g. "4 working hours". */
-export function BookingForm({ days, confirmWithin, assessmentUrl }: { days: PoolDay[]; confirmWithin: string; assessmentUrl?: string }) {
+export function BookingForm({ days, confirmWithin, assessmentUrl, report }: { days: PoolDay[]; confirmWithin: string; assessmentUrl?: string; report?: ReportHandoff }) {
   const router = useRouter();
   const firstOpen = days.findIndex((d) => d.slots.length);
   const [step, setStep] = useState(0);
@@ -90,16 +104,19 @@ export function BookingForm({ days, confirmWithin, assessmentUrl }: { days: Pool
   const [slot, setSlot] = useState<string | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [language, setLanguage] = useState("English");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(report?.name ?? "");
   const [gender, setGender] = useState<Gender | null>(null);
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState(report?.email ?? "");
+  const [phone, setPhone] = useState(report?.phone ?? "");
   const [otp, setOtp] = useState("");
   const [otpFor, setOtpFor] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [consent, setConsent] = useState(false);
+  const [shareReport, setShareReport] = useState(true);
   const [errors, setErrors] = useState<Errors>({});
-  const [done, setDone] = useState<null | { when: string; id?: string }>(null);
+  const [done, setDone] = useState<null | { when: string; id?: string; report?: BookingReport }>(null);
+  const [offer, setOffer] = useState<"open" | "shared" | "declined">("open");
+  const [sharing, startShare] = useTransition();
   const [pending, start] = useTransition();
   const [sending, startSend] = useTransition();
   const topRef = useRef<HTMLDivElement>(null);
@@ -170,9 +187,20 @@ export function BookingForm({ days, confirmWithin, assessmentUrl }: { days: Pool
     setErrors(e);
     if (Object.keys(e).length || !chosen || !gender) return;
     start(async () => {
-      const r = await requestConsultation({ slotStart: chosen.start, name, email: email.trim(), phone: digits, otp, gender, goals, language, consent: true });
+      const r = await requestConsultation({
+        slotStart: chosen.start,
+        name,
+        email: email.trim(),
+        phone: digits,
+        otp,
+        gender,
+        goals,
+        language,
+        consent: true,
+        ...(report ? (shareReport ? { assessmentRef: report.ref } : { assessmentDeclined: true }) : {}),
+      });
       if (r.ok) {
-        setDone({ when: `${whenLong}, ${clock12(chosen.time)}`, id: r.id });
+        setDone({ when: `${whenLong}, ${clock12(chosen.time)}`, id: r.id, report: r.report });
         requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
         return;
       }
@@ -206,7 +234,42 @@ export function BookingForm({ days, confirmWithin, assessmentUrl }: { days: Pool
           <NextStep n={2}>We match you with an expert for your goals and language.</NextStep>
           <NextStep n={3}>You get their name and the video link on WhatsApp and email, usually within {confirmWithin}.</NextStep>
         </ol>
-        {assessmentUrl ? (
+        {done.report?.shared || (done.report && offer === "shared") ? (
+          <p className="mx-auto mt-8 flex max-w-md items-start gap-3 rounded-2xl bg-mint/70 p-5 text-left text-[16px] ring-1 ring-white">
+            <FileText className="mt-0.5 size-5 shrink-0 text-pine" aria-hidden />
+            <span>
+              <strong>Your FUYL Wellness Report is shared with your expert</strong>, so they can prepare for your call.
+            </span>
+          </p>
+        ) : done.report && offer === "open" ? (
+          <div className="mx-auto mt-8 max-w-md rounded-2xl bg-mint/70 p-5 text-left ring-1 ring-white">
+            <p className="text-[17px] font-semibold">We found your FUYL Wellness Report</p>
+            <p className="mt-1 text-[15px] text-foreground/80">
+              From {reportDate(done.report.takenAt)}, Wellness Score {done.report.wellness} out of 100. Share it with your expert, so they can prepare for your call? They&apos;ll see your
+              answers, including any health conditions and medicines you mentioned.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <Button
+                type="button"
+                disabled={sharing}
+                onClick={() => {
+                  const token = done.report && !done.report.shared ? done.report.offerToken : "";
+                  startShare(async () => {
+                    const r = await shareFoundReport(done.id ?? "", token);
+                    if (r.ok) setOffer("shared");
+                    else toast.error(r.error);
+                  });
+                }}
+                className="h-12 rounded-xl px-5 text-[16px] font-semibold"
+              >
+                {sharing ? "Sharing…" : "Share my report"}
+              </Button>
+              <Button type="button" variant="ghost" disabled={sharing} onClick={() => setOffer("declined")} className="h-12 rounded-xl px-4 text-[16px]">
+                No thanks
+              </Button>
+            </div>
+          </div>
+        ) : done.report ? null : assessmentUrl ? (
           <div className="mx-auto mt-8 max-w-md rounded-2xl bg-mint/70 p-5 text-left ring-1 ring-white">
             <p className="text-[17px] font-semibold">Get more from your call</p>
             <p className="mt-1 text-[15px] text-foreground/80">
@@ -241,6 +304,21 @@ export function BookingForm({ days, confirmWithin, assessmentUrl }: { days: Pool
   return (
     <div ref={topRef} className="grid scroll-mt-6 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
       <div className="glass min-w-0 rounded-[24px] p-5 sm:p-8">
+        {report ? (
+          <p className="mb-6 flex items-start gap-3 rounded-2xl bg-mint/70 px-4 py-3.5 text-[15px] ring-1 ring-white">
+            <FileText className="mt-0.5 size-5 shrink-0 text-pine" aria-hidden />
+            <span>
+              {shareReport ? (
+                <>
+                  <strong>Your FUYL Wellness Report</strong> ({reportDate(report.takenAt)}, score {report.wellness}) will be shared with your expert. You can change this before you confirm.
+                </>
+              ) : (
+                <>Your FUYL Wellness Report won&apos;t be shared. You can tick it again before you confirm.</>
+              )}
+            </span>
+          </p>
+        ) : null}
+
         {/* Progress */}
         <ol className="mb-8 grid grid-cols-3 gap-2" aria-label="Booking steps">
           {STEPS.map((label, i) => {
@@ -541,6 +619,20 @@ export function BookingForm({ days, confirmWithin, assessmentUrl }: { days: Pool
               <FieldError id="e-otp">{errors.otp}</FieldError>
             </div>
 
+            {report ? (
+              <div>
+                <label className="flex items-start gap-3.5 text-[15px] leading-relaxed">
+                  <Checkbox className="mt-0.5 size-6 rounded-md" checked={shareReport} onCheckedChange={(v) => setShareReport(Boolean(v))} />
+                  <span>
+                    <span className="font-semibold">Share my FUYL Wellness Report ({reportDate(report.takenAt)}) with my expert</span>
+                    <span className="block text-muted-foreground">
+                      They&apos;ll see your score, focus areas and answers, including any health conditions and medicines you mentioned, until shortly after your call.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            ) : null}
+
             <div>
               <label className="flex items-start gap-3.5 text-[15px] leading-relaxed text-muted-foreground">
                 <Checkbox
@@ -599,6 +691,11 @@ export function BookingForm({ days, confirmWithin, assessmentUrl }: { days: Pool
             {goals.length ? goals.map((g) => GOAL_LABEL[g]).join(", ") : <span className="text-muted-foreground">Your goals</span>}
             <span className="text-muted-foreground"> · {language}</span>
           </SummaryRow>
+          {report ? (
+            <SummaryRow icon={FileText} label="Wellness report">
+              {shareReport ? `Shared, score ${report.wellness}` : <span className="text-muted-foreground">Not shared</span>}
+            </SummaryRow>
+          ) : null}
         </dl>
         <div className="mt-6 border-t border-line pt-5">
           <p className="text-[15px] font-medium">What happens next</p>
