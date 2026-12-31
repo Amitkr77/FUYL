@@ -158,6 +158,13 @@ export function BulkComposer({ templates, templatesError }: { templates: BulkTem
   return (
     <div className="grid gap-6 [&>*]:min-w-0">
       <Step n={1} title="Upload your list" done={list.ok.length > 0}>
+        <p className="mb-4 text-[14px] text-muted-foreground">
+          Not sure how to lay out the file?{" "}
+          <a href="/api/admin/broadcasts/sample" className="font-medium text-pine underline underline-offset-4">
+            Download a sample Excel file
+          </a>
+          , fill it in and upload it here.
+        </p>
         <input ref={fileRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" aria-label="CSV file" onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
         {!file ? (
           <button
