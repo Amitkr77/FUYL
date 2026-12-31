@@ -65,8 +65,25 @@ export function BulkComposer({ templates, templatesError }: { templates: BulkTem
 
   const read = async (f: File) => {
     if (f.size > 5 * 1024 * 1024) return void toast.error("That file is over 5 MB. Split the list into smaller files.");
-    const { headers: h, rows: r } = parseCsv(await f.text());
-    if (!h.length || !r.length) return void toast.error("That file has no rows. Save it from Excel or Google Sheets as CSV, with a header row.");
+    const bytes = new Uint8Array(await f.slice(0, 1024).arrayBuffer());
+    const isXlsx = bytes[0] === 0x50 && bytes[1] === 0x4b; // .xlsx files are zip archives
+    const isOldExcel = bytes[0] === 0xd0 && bytes[1] === 0xcf; // .xls (Excel 97-2003)
+    if (isOldExcel) return void toast.error("That's an old Excel file (.xls). In Excel, choose File → Save As → Excel Workbook (.xlsx) or CSV, then upload that.");
+    let h: string[];
+    let r: string[][];
+    if (isXlsx) {
+      const fd = new FormData();
+      fd.append("file", f);
+      const res = await fetch("/api/admin/broadcasts/read", { method: "POST", body: fd }).catch(() => null);
+      const body = (await res?.json().catch(() => null)) as { headers?: string[]; rows?: string[][]; error?: string } | null;
+      if (!res?.ok || !body?.headers) return void toast.error(body?.error ?? "Couldn't read that file. Try again.");
+      h = body.headers;
+      r = body.rows ?? [];
+    } else {
+      if (bytes.includes(0)) return void toast.error("That isn't a CSV or Excel file. Upload a .csv or .xlsx file.");
+      ({ headers: h, rows: r } = parseCsv(await f.text()));
+    }
+    if (!h.length || !r.length) return void toast.error("That file has no rows. Use a header row (name, phone…), then one person a row.");
     const g = guessColumns(h);
     setFile(f.name);
     setHeaders(h);
@@ -141,7 +158,7 @@ export function BulkComposer({ templates, templatesError }: { templates: BulkTem
   return (
     <div className="grid gap-6 [&>*]:min-w-0">
       <Step n={1} title="Upload your list" done={list.ok.length > 0}>
-        <input ref={fileRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label="CSV file" onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
+        <input ref={fileRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" aria-label="CSV file" onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
         {!file ? (
           <button
             type="button"
@@ -155,8 +172,8 @@ export function BulkComposer({ templates, templatesError }: { templates: BulkTem
             className="flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-line bg-white/60 px-6 py-10 text-center hover:border-sage"
           >
             <FileUp className="size-8 text-pine" aria-hidden />
-            <span className="text-[17px] font-semibold">Choose a CSV file, or drop it here</span>
-            <span className="text-[14px] text-muted-foreground">A header row, then one person a row: name, phone, email… Save it from Excel or Google Sheets as CSV.</span>
+            <span className="text-[17px] font-semibold">Choose an Excel or CSV file, or drop it here</span>
+            <span className="text-[14px] text-muted-foreground">A header row, then one person a row: name, phone, email… Excel (.xlsx) and CSV both work.</span>
           </button>
         ) : (
           <div className="space-y-4">

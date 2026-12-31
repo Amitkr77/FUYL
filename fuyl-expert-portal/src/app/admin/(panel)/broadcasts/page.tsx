@@ -26,7 +26,7 @@ async function Content() {
     <>
       <PageHeader
         title="Bulk WhatsApp"
-        eyebrow={`Send an approved WhatsApp template to a list from a CSV. ${optOuts ? `${n(optOuts)} ${optOuts === 1 ? "person has" : "people have"} replied STOP and are always left out.` : "Anyone who replies STOP is left out of every future send."}`}
+        eyebrow={`Send an approved WhatsApp template to a list from an Excel or CSV file. ${optOuts ? `${n(optOuts)} ${optOuts === 1 ? "person has" : "people have"} replied STOP and are always left out.` : "Anyone who replies STOP is left out of every future send."}`}
         actions={
           <Link href="/admin/broadcasts/new" className={buttonVariants()}>
             New bulk message
